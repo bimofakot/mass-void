@@ -25,7 +25,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Pengunci `ScanMutex`, *adaptive thermal throttling* (`PowerManager`), & `ScanForegroundService` dengan ETA (*EMA*).
   - Deteksi **MicroSD / USB OTG**, tips penghemat baterai OEM, & **Peta Ruang Interaktif (*Treemap*)**.
 
-- [ ] **v0.4.0 — Pemindai Sampah Aman & *Messenger Cleaner***
+- [x] **v0.4.0 — Pemindai Sampah Aman & *Messenger Cleaner***
   - Pemisahan tegas **Zona Aman** (otomatis tercentang) dan **Zona Tinjau Dulu** (tidak tercentang).
   - Pemindai `.thumbnails`, file temp (masa tenggang 10 menit), `0 Byte`, folder kosong, `.trashed-*`, `.nomedia`, & *Large/Old Files*.
   - ***Messenger Cleaner***: **WA Pribadi**, **WA Business**, & **Telegram** (lindungi `Sent/`, *Voice Notes*, *Stickers*, `.Statuses`, `msgstore-*.crypt*`).

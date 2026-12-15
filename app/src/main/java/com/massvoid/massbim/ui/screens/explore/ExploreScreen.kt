@@ -1,24 +1,37 @@
 package com.massvoid.massbim.ui.screens.explore
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,117 +41,465 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.massvoid.massbim.R
+import com.massvoid.massbim.domain.scanner.ExploreToolCategory
+import com.massvoid.massbim.domain.scanner.FindingTypeFilter
+import com.massvoid.massbim.domain.scanner.LargeOldFilterConfig
+import com.massvoid.massbim.domain.scanner.ScanFindingItem
+import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
+import com.massvoid.massbim.domain.scanner.ZoneFilter
 import com.massvoid.massbim.ui.components.ModulePreviewBottomSheet
+import com.massvoid.massbim.ui.components.SkeletonShimmerCard
+import com.massvoid.massbim.ui.components.rememberStoragePermissionLauncher
 import com.massvoid.massbim.ui.model.RoadmapCatalog
 import com.massvoid.massbim.ui.model.UpcomingModuleSpec
 
+private data class ActiveToolCardSpec(
+    val category: ExploreToolCategory,
+    val titleRes: Int,
+    val descRes: Int,
+    val icon: ImageVector,
+)
+
+private val ACTIVE_TOOL_CARDS = listOf(
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.SAFE_JUNK,
+        titleRes = R.string.explore_tool_safe_junk_title,
+        descRes = R.string.explore_tool_safe_junk_desc,
+        icon = Icons.Outlined.CleaningServices,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.MESSENGER_CLEANER,
+        titleRes = R.string.explore_tool_messenger_title,
+        descRes = R.string.explore_tool_messenger_desc,
+        icon = Icons.AutoMirrored.Outlined.Chat,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.LARGE_OLD_FILES,
+        titleRes = R.string.explore_tool_large_old_title,
+        descRes = R.string.explore_tool_large_old_desc,
+        icon = Icons.Outlined.Schedule,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.NOMEDIA_AUDITOR,
+        titleRes = R.string.explore_tool_nomedia_title,
+        descRes = R.string.explore_tool_nomedia_desc,
+        icon = Icons.Outlined.VisibilityOff,
+    ),
+)
+
 @Composable
 fun ExploreScreen(
+    exploreState: ExploreScanUiState,
+    hasStoragePermission: Boolean,
+    selectedVolumeLabel: String,
+    onRefreshPermission: () -> Unit,
+    onStartToolScan: (ExploreToolCategory) -> Unit,
+    onPullToRefresh: () -> Unit,
+    onCloseResults: () -> Unit,
+    onToggleItemSelection: (String) -> Unit,
+    onLongPressItem: (String) -> Unit,
+    onExitMultiSelect: () -> Unit,
+    onSelectSafeZoneOnly: () -> Unit,
+    onClearAllSelection: () -> Unit,
+    onSelectAllInFolder: (String) -> Unit,
+    onProtectFolderToWhitelist: (ScanFindingItem) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onZoneFilterChange: (ZoneFilter) -> Unit,
+    onTypeFilterChange: (FindingTypeFilter) -> Unit,
+    onSortOrderChange: (ScanResultSortOrder) -> Unit,
+    onResetFilters: () -> Unit,
+    onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedModule by remember { mutableStateOf<UpcomingModuleSpec?>(null) }
+    val permissionLauncher = rememberStoragePermissionLauncher {
+        onRefreshPermission()
+    }
+    var selectedUpcomingModule by remember { mutableStateOf<UpcomingModuleSpec?>(null) }
 
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "explore_header") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = stringResource(R.string.explore_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.explore_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+    when (exploreState) {
+        is ExploreScanUiState.Ready -> {
+            ExploreResultsView(
+                state = exploreState,
+                onNavigateBack = onCloseResults,
+                onPullToRefresh = onPullToRefresh,
+                onToggleItemSelection = onToggleItemSelection,
+                onLongPressItem = onLongPressItem,
+                onExitMultiSelect = onExitMultiSelect,
+                onSelectSafeZoneOnly = onSelectSafeZoneOnly,
+                onClearAllSelection = onClearAllSelection,
+                onSelectAllInFolder = onSelectAllInFolder,
+                onProtectFolderToWhitelist = onProtectFolderToWhitelist,
+                onSearchQueryChange = onSearchQueryChange,
+                onZoneFilterChange = onZoneFilterChange,
+                onTypeFilterChange = onTypeFilterChange,
+                onSortOrderChange = onSortOrderChange,
+                onResetFilters = onResetFilters,
+                onLargeOldConfigChange = onLargeOldConfigChange,
+                modifier = modifier,
+            )
+        }
 
-            item(key = "explore_empty_banner") {
-                Card(
+        is ExploreScanUiState.Scanning -> {
+            BackHandler { onCloseResults() }
+            Box(
+                modifier = modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics(mergeDescendants = true) {},
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    shape = MaterialTheme.shapes.large,
+                        .widthIn(max = 680.dp)
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Column(
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .testTag("explore_scanning_card"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
+                        shape = MaterialTheme.shapes.large,
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.medium,
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Explore,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier
-                                    .padding(12.dp)
-                                    .size(28.dp),
+                            Text(
+                                text = stringResource(
+                                    R.string.explore_scanning_title,
+                                    toolTitleForCategory(exploreState.category),
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            Text(
+                                text = "${exploreState.volumeLabel} • ${stringResource(R.string.explore_scanning_desc)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
+                    }
+                    SkeletonShimmerCard()
+                }
+            }
+        }
+
+        is ExploreScanUiState.Error -> {
+            BackHandler { onCloseResults() }
+            Box(
+                modifier = modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 680.dp)
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("explore_error_card"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(28.dp),
+                            )
+                            Text(
+                                text = exploreState.message,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = onCloseResults,
+                                    modifier = Modifier.height(48.dp),
+                                ) {
+                                    Text(text = stringResource(R.string.explore_results_back_desc))
+                                }
+                                Button(
+                                    onClick = { onStartToolScan(exploreState.category) },
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("explore_error_retry_button"),
+                                ) {
+                                    Text(text = stringResource(R.string.explore_error_retry))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        is ExploreScanUiState.Idle -> {
+            BoxWithConstraints(
+                modifier = modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                val isWideLayout = maxWidth >= 600.dp
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 920.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    item(key = "explore_header") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.explore_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${stringResource(R.string.explore_subtitle)} • $selectedVolumeLabel",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (!hasStoragePermission) {
+                        item(key = "explore_perm_banner") {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("explore_permission_banner"),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                                shape = MaterialTheme.shapes.medium,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.FolderOff,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.home_perm_banner_title),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.home_perm_banner_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { permissionLauncher.launch() },
+                                        modifier = Modifier.height(48.dp),
+                                    ) {
+                                        Text(text = stringResource(R.string.home_perm_banner_action))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "explore_active_header") {
                         Text(
-                            text = stringResource(R.string.explore_empty_title),
-                            style = MaterialTheme.typography.titleLarge,
+                            text = stringResource(R.string.explore_active_tools_header),
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+
+                    if (isWideLayout) {
+                        val rows = ACTIVE_TOOL_CARDS.chunked(2)
+                        items(
+                            items = rows,
+                            key = { pair -> pair.joinToString("_") { it.category.id } },
+                        ) { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                for (tool in rowItems) {
+                                    ActiveScannerToolCard(
+                                        tool = tool,
+                                        onClick = { onStartToolScan(tool.category) },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("explore_tool_${tool.category.id}"),
+                                    )
+                                }
+                                if (rowItems.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    } else {
+                        items(
+                            items = ACTIVE_TOOL_CARDS,
+                            key = { it.category.id },
+                        ) { tool ->
+                            ActiveScannerToolCard(
+                                tool = tool,
+                                onClick = { onStartToolScan(tool.category) },
+                                modifier = Modifier.testTag("explore_tool_${tool.category.id}"),
+                            )
+                        }
+                    }
+
+                    item(key = "explore_scan_all_cta") {
+                        Button(
+                            onClick = { onStartToolScan(ExploreToolCategory.ALL) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("explore_scan_all_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Radar,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.explore_scan_all_cta))
+                        }
+                    }
+
+                    item(key = "explore_upcoming_label") {
                         Text(
-                            text = stringResource(R.string.explore_empty_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = stringResource(R.string.explore_upcoming_header),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+
+                    items(
+                        items = RoadmapCatalog.exploreModules,
+                        key = { it.id },
+                    ) { module ->
+                        UpcomingModuleCard(
+                            module = module,
+                            onClick = { selectedUpcomingModule = module },
+                            modifier = Modifier.testTag("explore_module_${module.id}"),
                         )
                     }
                 }
             }
-
-            item(key = "explore_upcoming_label") {
-                Text(
-                    text = stringResource(R.string.explore_upcoming_header),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-
-            items(
-                items = RoadmapCatalog.exploreModules,
-                key = { it.id },
-            ) { module ->
-                UpcomingModuleCard(
-                    module = module,
-                    onClick = { selectedModule = module },
-                    modifier = Modifier.testTag("explore_module_${module.id}"),
-                )
-            }
         }
     }
 
-    selectedModule?.let { module ->
+    selectedUpcomingModule?.let { module ->
         ModulePreviewBottomSheet(
             module = module,
-            onDismiss = { selectedModule = null },
+            onDismiss = { selectedUpcomingModule = null },
         )
+    }
+}
+
+@Composable
+private fun ActiveScannerToolCard(
+    tool: ActiveToolCardSpec,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Icon(
+                    imageVector = tool.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(24.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.extraSmall,
+                ) {
+                    Text(
+                        text = stringResource(R.string.explore_tool_active_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(tool.titleRes),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(tool.descRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

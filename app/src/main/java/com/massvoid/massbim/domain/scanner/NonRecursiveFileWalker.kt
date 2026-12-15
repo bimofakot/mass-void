@@ -285,6 +285,170 @@ object NonRecursiveFileWalker {
         )
     }
 
+    data class TraversalStats(
+        val scannedFilesCount: Int,
+        val skippedProtectedCount: Int,
+        val durationMs: Long,
+        val completedAtEpochMs: Long,
+    )
+
+    interface WalkVisitor {
+        suspend fun onDirectoryEntered(
+            directory: File,
+            canonicalPath: String,
+            parentCanonical: String?,
+            depth: Int,
+        ) {}
+
+        suspend fun onDirectoryHasProtectedChild(dirCanonical: String) {}
+
+        suspend fun onFileVisited(
+            file: File,
+            canonicalPath: String,
+            parentDirCanonical: String,
+            measured: com.massvoid.massbim.core.util.DiskBlockMeasurement,
+        )
+    }
+
+    suspend fun traverseVolume(
+        rootDirectory: File,
+        whitelistedPaths: Set<String>,
+        visitedDirs: MutableSet<String> = HashSet(),
+        visitedFiles: MutableSet<String> = HashSet(),
+        throttlePolicyProvider: () -> ThrottlePolicySnapshot = {
+            ThrottlePolicySnapshot(ThermalLevel.NORMAL, isPowerSaveMode = false, recommendedBatchDelayMs = 0L)
+        },
+        nowMsProvider: () -> Long = { System.currentTimeMillis() },
+        visitor: WalkVisitor,
+    ): TraversalStats = withContext(Dispatchers.IO) {
+        val startMs = nowMsProvider()
+        val rootCanonical = WhitelistMatcher.toCanonicalPath(rootDirectory)
+
+        if (!rootDirectory.exists() || !rootDirectory.isDirectory || !rootDirectory.canRead()) {
+            val endMs = nowMsProvider()
+            return@withContext TraversalStats(
+                scannedFilesCount = 0,
+                skippedProtectedCount = if (rootDirectory.exists()) 1 else 0,
+                durationMs = (endMs - startMs).coerceAtLeast(0L),
+                completedAtEpochMs = endMs,
+            )
+        }
+
+        val queue = ArrayDeque<WalkFrame>()
+        var totalFiles = 0
+        var skippedProtectedCount = 0
+        var batchFiles = 0
+
+        if (!WhitelistMatcher.isWhitelisted(rootCanonical, whitelistedPaths) &&
+            !isTrashVaultDirectory(rootCanonical) &&
+            !isSymbolicLink(rootDirectory)
+        ) {
+            if (visitedDirs.add(rootCanonical)) {
+                queue.addLast(WalkFrame(rootDirectory, depth = 0))
+                visitor.onDirectoryEntered(
+                    directory = rootDirectory,
+                    canonicalPath = rootCanonical,
+                    parentCanonical = null,
+                    depth = 0,
+                )
+            }
+        } else {
+            skippedProtectedCount++
+        }
+
+        while (queue.isNotEmpty()) {
+            coroutineContext.ensureActive()
+            val frame = queue.removeFirst()
+            val dir = frame.directory
+            val dirCanonical = WhitelistMatcher.toCanonicalPath(dir)
+
+            val children = runCatching { dir.listFiles() }.getOrNull()
+            if (children == null) {
+                skippedProtectedCount++
+                visitor.onDirectoryHasProtectedChild(dirCanonical)
+                continue
+            }
+
+            for (child in children) {
+                coroutineContext.ensureActive()
+
+                if (isSymbolicLink(child)) {
+                    skippedProtectedCount++
+                    visitor.onDirectoryHasProtectedChild(dirCanonical)
+                    continue
+                }
+
+                val childCanonical = WhitelistMatcher.toCanonicalPath(child)
+                if (childCanonical.isEmpty()) continue
+
+                if (WhitelistMatcher.isWhitelisted(childCanonical, whitelistedPaths) ||
+                    isTrashVaultDirectory(childCanonical) ||
+                    isLockedCrossProfilePath(childCanonical, rootCanonical)
+                ) {
+                    skippedProtectedCount++
+                    visitor.onDirectoryHasProtectedChild(dirCanonical)
+                    continue
+                }
+
+                if (child.isDirectory) {
+                    if (!child.canRead()) {
+                        skippedProtectedCount++
+                        visitor.onDirectoryHasProtectedChild(dirCanonical)
+                        continue
+                    }
+                    if (frame.depth < MAX_DEPTH) {
+                        if (visitedDirs.add(childCanonical)) {
+                            queue.addLast(WalkFrame(child, frame.depth + 1))
+                            visitor.onDirectoryEntered(
+                                directory = child,
+                                canonicalPath = childCanonical,
+                                parentCanonical = dirCanonical,
+                                depth = frame.depth + 1,
+                            )
+                        } else {
+                            skippedProtectedCount++
+                            visitor.onDirectoryHasProtectedChild(dirCanonical)
+                        }
+                    } else {
+                        skippedProtectedCount++
+                        visitor.onDirectoryHasProtectedChild(dirCanonical)
+                    }
+                } else if (child.isFile) {
+                    if (!visitedFiles.add(childCanonical)) {
+                        continue
+                    }
+
+                    val measured = DiskBlockStat.measureFile(child)
+                    totalFiles++
+                    batchFiles++
+
+                    visitor.onFileVisited(
+                        file = child,
+                        canonicalPath = childCanonical,
+                        parentDirCanonical = dirCanonical,
+                        measured = measured,
+                    )
+
+                    if (batchFiles >= ThermalThrottleMonitor.DEFAULT_BATCH_SIZE) {
+                        batchFiles = 0
+                        val throttle = throttlePolicyProvider()
+                        if (throttle.recommendedBatchDelayMs > 0L) {
+                            delay(throttle.recommendedBatchDelayMs)
+                        }
+                    }
+                }
+            }
+        }
+
+        val endMs = nowMsProvider()
+        TraversalStats(
+            scannedFilesCount = totalFiles,
+            skippedProtectedCount = skippedProtectedCount,
+            durationMs = (endMs - startMs).coerceAtLeast(0L),
+            completedAtEpochMs = endMs,
+        )
+    }
+
     internal fun isSymbolicLink(file: File): Boolean {
         val osSymlink = runCatching {
             val lstat = Os.lstat(file.absolutePath)

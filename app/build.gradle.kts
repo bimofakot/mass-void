@@ -14,8 +14,8 @@ android {
     applicationId = "com.massvoid.massbim"
     minSdk = 26
     targetSdk = 37
-    versionCode = 300
-    versionName = "0.3.0"
+    versionCode = 400
+    versionName = "0.4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -118,8 +118,8 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
 
-  // Modul rilis lanjutan (v0.2.0+) diaktifkan saat fiturnya rilis agar ukuran APK v0.1.0 optimal:
-  // implementation(libs.coil.compose)
+  // Modul rilis aktif & rilis lanjutan agar ukuran APK tetap optimal:
+  implementation(libs.coil.compose)
   // implementation(libs.androidx.glance.appwidget)
   // implementation(libs.androidx.work.runtime.ktx)
   // implementation(libs.rikka.shizuku.api)

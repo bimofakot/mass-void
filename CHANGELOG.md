@@ -2,6 +2,15 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-16
+
+### Ditambahkan
+- **Pemisahan Tegas Zona Aman vs Zona Tinjau Dulu:** Seluruh hasil pemindaian dipisahkan menjadi **Zona Aman** (tercentang otomatis) dan **Zona Tinjau Dulu** (tidak tercentang otomatis untuk mencegah penghapusan keliru).
+- **Pemindai Sampah Aman & Temp (`SafeJunkScanner`):** Terintegrasi ke `NonRecursiveFileWalker` dengan `WhitelistMatcher`, anti-*double counting* (`canonicalPath`), dan `DiskBlockStat`. Mendeteksi `.thumbnails`, file sementara (`.tmp`, `.temp`, `.log`, `.bak`, `.crdownload`, `.part`) dengan **masa tenggang wajib 10 menit** (`600_000 ms`) serta helper `isStillValidForCleanup`, file `0 Byte` (mengecualikan `.nomedia`), folder kosong bertingkat *bottom-up*, residu `.trashed-*`, **Auditor `.nomedia`** pada folder media umum, serta **File Besar & Lama** (`>= 50 MB` atau `>= 180 hari`) dengan ambang yang dapat disesuaikan.
+- ***Messenger Cleaner* (`MessengerCleanerAnalyzer`):** Pemindaian terpisah untuk **WhatsApp Pribadi (`com.whatsapp`)**, **WhatsApp Business (`com.whatsapp.w4b`)**, dan **Telegram (`org.telegram.messenger` / `Telegram/`)** pada jalur `Android/media/` maupun folder klasik Android 8–10. Mengklasifikasikan *Voice Notes*, *Stickers*, `.Statuses`, database backup lama `msgstore-*.crypt*` (selalu melindungi `msgstore.db.crypt*` dan backup terbaru), serta perlindungan wajib subfolder `Sent/` ke **Zona Tinjau Dulu**.
+- **Tab "Jelajah & Alat", Pratinjau In-App Aman, & Gestur Interaksi:** Mengaktifkan kartu kategori pemindai, pencarian, filter & pengurutan real-time, *Pull-to-Refresh*, *Long-Press* multi-select dengan *haptic feedback*, menu titik tiga (`⋮`) (*Pratinjau Detail*, *Lindungi Folder ke Whitelist*, *Pilih Semua di Folder Ini*), pratinjau foto via Coil `3.7.0` dan pemutar audio `MediaPlayer` untuk *Voice Notes* (`DisposableEffect` -> `onDispose`), serta bar aksi bawah dengan ringkasan audit transparan menjelang eksekusi *Hybrid Safe Trash* di `v0.6.0`.
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `SafeJunkScannerTest`, `MessengerCleanerAnalyzerTest`, dan `ScanResultFilterSortTest`.
+
 ## [0.3.0] - 2026-12-15
 
 ### Ditambahkan

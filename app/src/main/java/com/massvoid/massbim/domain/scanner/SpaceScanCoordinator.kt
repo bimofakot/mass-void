@@ -133,4 +133,43 @@ class SpaceScanCoordinator(
             }
         }
     }
+
+    suspend fun executeExploreScan(
+        category: ExploreToolCategory,
+        volume: DetectedStorageVolume,
+        largeOldConfig: LargeOldFilterConfig = LargeOldFilterConfig(),
+        overrideRoot: File? = null,
+    ): Result<ExploreScanResult> {
+        val targetRoot = overrideRoot ?: volume.rootDirectory
+            ?: return Result.failure(IllegalStateException("Folder volume tidak dapat diakses langsung."))
+
+        val lockedResult = scanMutex.withScanLock {
+            val thermalMonitor = AndroidThermalMonitor(appContext)
+            thermalMonitor.start()
+            try {
+                val whitelistPaths = whitelistRepository.getAllSnapshot()
+                    .map { it.canonicalPath }
+                    .toSet()
+
+                val scanResult = SafeJunkScanner.scanCategory(
+                    category = category,
+                    rootDirectory = targetRoot,
+                    volumeLabel = volume.label,
+                    whitelistedPaths = whitelistPaths,
+                    largeOldConfig = largeOldConfig,
+                    throttlePolicyProvider = { thermalMonitor.currentPolicy() },
+                )
+                Result.success(scanResult)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (throwable: Throwable) {
+                Result.failure(throwable)
+            } finally {
+                thermalMonitor.stop()
+            }
+        }
+
+        return lockedResult
+            ?: Result.failure(IllegalStateException("Proses audit lain sedang berjalan. Tunggu sebentar."))
+    }
 }

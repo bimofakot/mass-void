@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
             val whitelistEntries by viewModel.whitelistEntries.collectAsStateWithLifecycle()
             val pendingRestorePayload by viewModel.pendingRestorePayload.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+            val exploreState by viewModel.exploreUiState.collectAsStateWithLifecycle()
 
             MassVoidTheme(
                 themeMode = preferences.themeMode,
@@ -82,6 +83,23 @@ class MainActivity : ComponentActivity() {
                             onStartSpaceAuditSafUri = viewModel::startSpaceAuditFromSafUri,
                             onStopSpaceAudit = viewModel::stopSpaceAudit,
                             onDismissOemAdvice = viewModel::dismissOemBatteryAdvice,
+                            exploreState = exploreState,
+                            onStartExploreToolScan = { category -> viewModel.startExploreScan(category) },
+                            onRefreshExploreScan = viewModel::refreshActiveExploreScan,
+                            onCloseExploreResults = viewModel::closeExploreResults,
+                            onToggleExploreItem = viewModel::toggleExploreItemSelection,
+                            onLongPressExploreItem = viewModel::enterExploreMultiSelect,
+                            onExitExploreMultiSelect = viewModel::exitExploreMultiSelect,
+                            onSelectExploreSafeOnly = viewModel::selectExploreSafeZoneOnly,
+                            onClearExploreSelection = viewModel::clearExploreSelection,
+                            onSelectAllInFolder = viewModel::selectAllInFolder,
+                            onProtectFolderFromExplore = viewModel::protectFolderFromExplore,
+                            onExploreSearchQueryChange = viewModel::updateExploreSearchQuery,
+                            onExploreZoneFilterChange = viewModel::updateExploreZoneFilter,
+                            onExploreTypeFilterChange = viewModel::updateExploreTypeFilter,
+                            onExploreSortOrderChange = viewModel::updateExploreSortOrder,
+                            onResetExploreFilters = viewModel::resetExploreFilters,
+                            onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                             onSelectLauncherIcon = viewModel::setLauncherIconStyle,

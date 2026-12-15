@@ -29,11 +29,20 @@ import com.massvoid.massbim.domain.SafUriResolver
 import com.massvoid.massbim.domain.SettingsBackupManager
 import com.massvoid.massbim.domain.WhitelistMatcher
 import com.massvoid.massbim.domain.scanner.DetectedStorageVolume
+import com.massvoid.massbim.domain.scanner.ExploreToolCategory
+import com.massvoid.massbim.domain.scanner.FindingTypeFilter
+import com.massvoid.massbim.domain.scanner.LargeOldFilterConfig
+import com.massvoid.massbim.domain.scanner.ScanFilterSortState
+import com.massvoid.massbim.domain.scanner.ScanFindingItem
 import com.massvoid.massbim.domain.scanner.ScanProgressState
+import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
+import com.massvoid.massbim.domain.scanner.ScanZone
 import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
 import com.massvoid.massbim.domain.scanner.StorageVolumeDetector
+import com.massvoid.massbim.domain.scanner.ZoneFilter
 import com.massvoid.massbim.service.ScanForegroundService
+import com.massvoid.massbim.ui.screens.explore.ExploreScanUiState
 import com.massvoid.massbim.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,6 +121,12 @@ class MainViewModel(
 
     private val _snackbarEvents = MutableSharedFlow<UiSnackbarMessage>(extraBufferCapacity = 8)
     val snackbarEvents: SharedFlow<UiSnackbarMessage> = _snackbarEvents.asSharedFlow()
+
+    private val _exploreUiState = MutableStateFlow<ExploreScanUiState>(ExploreScanUiState.Idle)
+    val exploreUiState: StateFlow<ExploreScanUiState> = _exploreUiState.asStateFlow()
+
+    private var activeLargeOldConfig = LargeOldFilterConfig()
+    private var activeExploreCategory: ExploreToolCategory? = null
 
     val storageDashboardState: StateFlow<StorageDashboardUiState> = combine(
         _rawOverview,
@@ -217,6 +232,205 @@ class MainViewModel(
         ScanForegroundService.stopScan(appContext)
         scanCoordinator.cancelActiveScan()
         emitSnackbar(R.string.home_audit_cancelled)
+    }
+
+    fun startExploreScan(
+        category: ExploreToolCategory,
+        isPullRefresh: Boolean = false,
+    ) {
+        val volumes = _detectedVolumes.value
+        val activeVolume = volumes.firstOrNull { it.id == _selectedVolumeId.value }
+            ?: volumes.firstOrNull()
+        if (activeVolume == null) {
+            refreshStorageStats()
+            return
+        }
+
+        activeExploreCategory = category
+        val currentState = _exploreUiState.value
+        if (isPullRefresh && currentState is ExploreScanUiState.Ready) {
+            _exploreUiState.value = currentState.copy(isRefreshing = true)
+        } else {
+            _exploreUiState.value = ExploreScanUiState.Scanning(
+                category = category,
+                volumeLabel = activeVolume.label,
+            )
+        }
+
+        viewModelScope.launch {
+            val result = scanCoordinator.executeExploreScan(
+                category = category,
+                volume = activeVolume,
+                largeOldConfig = activeLargeOldConfig,
+            )
+            result.onSuccess { scanResult ->
+                val defaultSelected = scanResult.items
+                    .filter { it.zone == ScanZone.SAFE && it.isDefaultChecked }
+                    .map { it.id }
+                    .toSet()
+                val preservedFilter = (currentState as? ExploreScanUiState.Ready)?.takeIf { isPullRefresh }?.filterSort
+                    ?: ScanFilterSortState()
+                _exploreUiState.value = ExploreScanUiState.Ready(
+                    result = scanResult,
+                    selectedIds = defaultSelected,
+                    isMultiSelectMode = false,
+                    filterSort = preservedFilter,
+                    largeOldConfig = activeLargeOldConfig,
+                    isRefreshing = false,
+                )
+            }.onFailure { throwable ->
+                _exploreUiState.value = ExploreScanUiState.Error(
+                    category = category,
+                    message = throwable.message ?: "Gagal memindai kategori ini.",
+                )
+            }
+        }
+    }
+
+    fun refreshActiveExploreScan() {
+        val category = activeExploreCategory ?: return
+        startExploreScan(category = category, isPullRefresh = true)
+    }
+
+    fun closeExploreResults() {
+        activeExploreCategory = null
+        _exploreUiState.value = ExploreScanUiState.Idle
+    }
+
+    fun toggleExploreItemSelection(itemId: String) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val nextIds = if (itemId in ready.selectedIds) {
+            ready.selectedIds - itemId
+        } else {
+            ready.selectedIds + itemId
+        }
+        _exploreUiState.value = ready.copy(selectedIds = nextIds)
+    }
+
+    fun enterExploreMultiSelect(itemId: String) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val nextIds = if (!ready.isMultiSelectMode) {
+            ready.selectedIds + itemId
+        } else if (itemId in ready.selectedIds) {
+            ready.selectedIds - itemId
+        } else {
+            ready.selectedIds + itemId
+        }
+        _exploreUiState.value = ready.copy(
+            isMultiSelectMode = true,
+            selectedIds = nextIds,
+        )
+    }
+
+    fun exitExploreMultiSelect() {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(isMultiSelectMode = false)
+    }
+
+    fun selectExploreSafeZoneOnly() {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val safeIds = ready.result.items
+            .filter { it.zone == ScanZone.SAFE }
+            .map { it.id }
+            .toSet()
+        _exploreUiState.value = ready.copy(selectedIds = safeIds)
+    }
+
+    fun clearExploreSelection() {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(selectedIds = emptySet())
+    }
+
+    fun selectAllInFolder(folderPath: String) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val normalizedTarget = WhitelistMatcher.normalizePath(folderPath)
+        val matchingIds = ready.result.items
+            .filter { WhitelistMatcher.normalizePath(it.parentFolderPath) == normalizedTarget }
+            .map { it.id }
+            .toSet()
+        if (matchingIds.isEmpty()) return
+        _exploreUiState.value = ready.copy(
+            selectedIds = ready.selectedIds + matchingIds,
+            isMultiSelectMode = true,
+        )
+        val folderName = WhitelistMatcher.extractFolderDisplayName(normalizedTarget)
+        emitSnackbar(R.string.explore_folder_selected_snackbar, listOf(matchingIds.size, folderName))
+    }
+
+    fun protectFolderFromExplore(item: ScanFindingItem) {
+        val folderToProtect = if (item.isDirectory) item.canonicalPath else item.parentFolderPath
+        viewModelScope.launch {
+            val normalized = WhitelistMatcher.normalizePath(folderToProtect)
+            val displayName = WhitelistMatcher.extractFolderDisplayName(normalized)
+            when (
+                val outcome = whitelistRepository.addFolder(
+                    rawPath = normalized,
+                    displayName = displayName,
+                    treeUriString = null,
+                )
+            ) {
+                is AddWhitelistOutcome.Added,
+                is AddWhitelistOutcome.Duplicate -> {
+                    val protectedSet = setOf(normalized)
+                    val ready = _exploreUiState.value as? ExploreScanUiState.Ready
+                    if (ready != null) {
+                        val remainingItems = ready.result.items.filterNot { candidate ->
+                            WhitelistMatcher.isWhitelisted(candidate.canonicalPath, protectedSet)
+                        }
+                        val remainingIds = remainingItems.map { it.id }.toSet()
+                        _exploreUiState.value = ready.copy(
+                            result = ready.result.copy(items = remainingItems),
+                            selectedIds = ready.selectedIds.intersect(remainingIds),
+                        )
+                    }
+                    emitSnackbar(R.string.explore_whitelist_protected_snackbar, listOf(displayName))
+                }
+                is AddWhitelistOutcome.InvalidPath -> {
+                    emitSnackbar(R.string.whitelist_saf_unresolvable)
+                }
+            }
+        }
+    }
+
+    fun updateExploreSearchQuery(query: String) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(
+            filterSort = ready.filterSort.copy(searchQuery = query),
+        )
+    }
+
+    fun updateExploreZoneFilter(zoneFilter: ZoneFilter) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(
+            filterSort = ready.filterSort.copy(zoneFilter = zoneFilter),
+        )
+    }
+
+    fun updateExploreTypeFilter(typeFilter: FindingTypeFilter) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(
+            filterSort = ready.filterSort.copy(typeFilter = typeFilter),
+        )
+    }
+
+    fun updateExploreSortOrder(sortOrder: ScanResultSortOrder) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(
+            filterSort = ready.filterSort.copy(sortOrder = sortOrder),
+        )
+    }
+
+    fun resetExploreFilters() {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(filterSort = ScanFilterSortState())
+    }
+
+    fun updateLargeOldConfig(config: LargeOldFilterConfig) {
+        activeLargeOldConfig = config
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(largeOldConfig = config)
+        val category = activeExploreCategory ?: ExploreToolCategory.LARGE_OLD_FILES
+        startExploreScan(category = category, isPullRefresh = true)
     }
 
     fun acceptConsent() {

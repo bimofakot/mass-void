@@ -50,10 +50,17 @@ import com.massvoid.massbim.data.local.entity.WhitelistEntity
 import com.massvoid.massbim.data.preferences.UserPreferencesState
 import com.massvoid.massbim.domain.MassVoidBackupPayload
 import com.massvoid.massbim.domain.scanner.DetectedStorageVolume
+import com.massvoid.massbim.domain.scanner.ExploreToolCategory
+import com.massvoid.massbim.domain.scanner.FindingTypeFilter
+import com.massvoid.massbim.domain.scanner.LargeOldFilterConfig
+import com.massvoid.massbim.domain.scanner.ScanFindingItem
 import com.massvoid.massbim.domain.scanner.ScanProgressState
+import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.SpaceAuditResult
+import com.massvoid.massbim.domain.scanner.ZoneFilter
 import com.massvoid.massbim.ui.StorageDashboardUiState
 import com.massvoid.massbim.ui.UiSnackbarMessage
+import com.massvoid.massbim.ui.screens.explore.ExploreScanUiState
 import com.massvoid.massbim.ui.screens.explore.ExploreScreen
 import com.massvoid.massbim.ui.screens.home.HomeScreen
 import com.massvoid.massbim.ui.screens.settings.SettingsScreen
@@ -138,6 +145,23 @@ fun MassVoidMainShell(
     onStartSpaceAuditSafUri: (Uri) -> Unit,
     onStopSpaceAudit: () -> Unit,
     onDismissOemAdvice: () -> Unit,
+    exploreState: ExploreScanUiState,
+    onStartExploreToolScan: (ExploreToolCategory) -> Unit,
+    onRefreshExploreScan: () -> Unit,
+    onCloseExploreResults: () -> Unit,
+    onToggleExploreItem: (String) -> Unit,
+    onLongPressExploreItem: (String) -> Unit,
+    onExitExploreMultiSelect: () -> Unit,
+    onSelectExploreSafeOnly: () -> Unit,
+    onClearExploreSelection: () -> Unit,
+    onSelectAllInFolder: (String) -> Unit,
+    onProtectFolderFromExplore: (ScanFindingItem) -> Unit,
+    onExploreSearchQueryChange: (String) -> Unit,
+    onExploreZoneFilterChange: (ZoneFilter) -> Unit,
+    onExploreTypeFilterChange: (FindingTypeFilter) -> Unit,
+    onExploreSortOrderChange: (ScanResultSortOrder) -> Unit,
+    onResetExploreFilters: () -> Unit,
+    onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
@@ -266,7 +290,37 @@ fun MassVoidMainShell(
                             }
 
                             is ExploreKey -> NavEntry(key) {
-                                ExploreScreen()
+                                val hasPermission = (storageDashboardState as? StorageDashboardUiState.Ready)
+                                    ?.snapshot
+                                    ?.hasStoragePermission
+                                    ?: true
+                                val activeVolLabel = detectedVolumes
+                                    .firstOrNull { it.id == selectedVolumeId }
+                                    ?.label
+                                    ?: stringResource(R.string.home_volume_internal)
+
+                                ExploreScreen(
+                                    exploreState = exploreState,
+                                    hasStoragePermission = hasPermission,
+                                    selectedVolumeLabel = activeVolLabel,
+                                    onRefreshPermission = onRefreshStorage,
+                                    onStartToolScan = onStartExploreToolScan,
+                                    onPullToRefresh = onRefreshExploreScan,
+                                    onCloseResults = onCloseExploreResults,
+                                    onToggleItemSelection = onToggleExploreItem,
+                                    onLongPressItem = onLongPressExploreItem,
+                                    onExitMultiSelect = onExitExploreMultiSelect,
+                                    onSelectSafeZoneOnly = onSelectExploreSafeOnly,
+                                    onClearAllSelection = onClearExploreSelection,
+                                    onSelectAllInFolder = onSelectAllInFolder,
+                                    onProtectFolderToWhitelist = onProtectFolderFromExplore,
+                                    onSearchQueryChange = onExploreSearchQueryChange,
+                                    onZoneFilterChange = onExploreZoneFilterChange,
+                                    onTypeFilterChange = onExploreTypeFilterChange,
+                                    onSortOrderChange = onExploreSortOrderChange,
+                                    onResetFilters = onResetExploreFilters,
+                                    onLargeOldConfigChange = onUpdateLargeOldConfig,
+                                )
                             }
 
                             is TrashKey -> NavEntry(key) {

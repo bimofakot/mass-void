@@ -30,15 +30,6 @@ data class UpcomingModuleSpec(
 object RoadmapCatalog {
     val exploreModules: List<UpcomingModuleSpec> = listOf(
         UpcomingModuleSpec(
-            id = "junk_cache_scanner",
-            title = "Pemindai Sampah Aman & Messenger",
-            summary = "Scan residu .thumbnails/.tmp/.nomedia dan media WhatsApp/Telegram dengan zona aman vs tinjau dulu.",
-            details = "Memisahkan Zona Aman dan Zona Tinjau Dulu serta melindungi folder Sent/ agar dokumen terkirim tidak terhapus keliru.",
-            targetVersion = "v0.4.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.CleaningServices,
-        ),
-        UpcomingModuleSpec(
             id = "smart_duplicate_finder",
             title = "Deteksi Duplikat & Foto Serupa (dHash64)",
             summary = "3-Stage Progressive Hashing, deteksi foto mirip/buram dHash64, Smart APK, dan CorpseFinder.",
