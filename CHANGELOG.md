@@ -2,6 +2,13 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-16
+
+### Diperbaiki
+- **Ikon Notifikasi Monokrom (`ic_notification.xml`):** Mengganti ikon notifikasi pada layanan pemindaian latar depan dan ringkasan pembersihan Trash dari `mipmap/ic_launcher` menjadi vektor monokrom `#FFFFFF` `24dp` agar tampil rapi di bilah status semua ROM Android.
+- **Ketahanan Pemeriksaan Yatim MediaStore (`MediaStoreUriStatus`):** Memisahkan status `MISSING` (baris benar-benar terhapus) dari `UNAVAILABLE` (gagal kueri sementara / *storage* sedang *mount* ulang) sehingga pembersih yatim di Room 3 dan `completeMediaStoreConsentBatch` tidak keliru menghapus catatan Trash saat penyimpanan sibuk.
+- **Pesan Snackbar Parsial di Tab Trash:** Menambahkan pelaporan jumlah item gagal/dibatalkan saat *Restore* atau hapus permanen campuran item *Private Trash* dan *MediaStore*.
+
 ## [0.6.0] - 2026-12-16
 
 ### Ditambahkan

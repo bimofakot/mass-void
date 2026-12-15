@@ -617,7 +617,13 @@ class MainViewModel(
                     if (outcome.pendingMediaStoreConsent != null) {
                         _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
                     } else {
-                        if (outcome.succeededCount > 0) {
+                        if (outcome.succeededCount > 0 && outcome.failedCount > 0) {
+                            val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
+                            emitSnackbar(
+                                R.string.trash_restore_partial,
+                                listOf(outcome.succeededCount, sizeDisplay, outcome.failedCount),
+                            )
+                        } else if (outcome.succeededCount > 0) {
                             val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
                             emitSnackbar(R.string.trash_restore_success, listOf(outcome.succeededCount, sizeDisplay))
                         } else {
@@ -630,7 +636,13 @@ class MainViewModel(
                     if (outcome.pendingMediaStoreConsent != null) {
                         _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
                     } else {
-                        if (outcome.succeededCount > 0) {
+                        if (outcome.succeededCount > 0 && outcome.failedCount > 0) {
+                            val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
+                            emitSnackbar(
+                                R.string.trash_purge_partial,
+                                listOf(outcome.succeededCount, sizeDisplay, outcome.failedCount),
+                            )
+                        } else if (outcome.succeededCount > 0) {
                             val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
                             emitSnackbar(R.string.trash_purge_success, listOf(outcome.succeededCount, sizeDisplay))
                         } else {
@@ -738,7 +750,13 @@ class MainViewModel(
                 if (outcome.pendingMediaStoreConsent != null) {
                     _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
                 } else {
-                    if (outcome.succeededCount > 0) {
+                    if (outcome.succeededCount > 0 && outcome.failedCount > 0) {
+                        val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.affectedBytes)
+                        emitSnackbar(
+                            R.string.trash_restore_partial,
+                            listOf(outcome.succeededCount, sizeDisplay, outcome.failedCount),
+                        )
+                    } else if (outcome.succeededCount > 0) {
                         val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.affectedBytes)
                         emitSnackbar(R.string.trash_restore_success, listOf(outcome.succeededCount, sizeDisplay))
                     } else if (!outcome.errorMessage.isNullOrBlank()) {
@@ -766,7 +784,13 @@ class MainViewModel(
                 if (outcome.pendingMediaStoreConsent != null) {
                     _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
                 } else {
-                    if (outcome.succeededCount > 0) {
+                    if (outcome.succeededCount > 0 && outcome.failedCount > 0) {
+                        val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.affectedBytes)
+                        emitSnackbar(
+                            R.string.trash_purge_partial,
+                            listOf(outcome.succeededCount, sizeDisplay, outcome.failedCount),
+                        )
+                    } else if (outcome.succeededCount > 0) {
                         val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.affectedBytes)
                         emitSnackbar(R.string.trash_purge_success, listOf(outcome.succeededCount, sizeDisplay))
                     } else if (!outcome.errorMessage.isNullOrBlank()) {

@@ -48,6 +48,9 @@ class HybridTrashEngine(
     },
     private val nowMsProvider: () -> Long = { System.currentTimeMillis() },
     private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT },
+    private val mediaStoreStatusProvider: (List<Uri>) -> Map<Uri, MediaStoreTrashHelper.MediaStoreUriStatus> = { uris ->
+        MediaStoreTrashHelper.queryDetailedMediaStoreStates(appContext, uris)
+    },
 ) {
 
     fun validateCandidates(items: List<ScanFindingItem>): CleanupValidationSummary {
@@ -408,7 +411,7 @@ class HybridTrashEngine(
         pending: PendingMediaStoreBatchConsent,
     ): CleanupExecutionOutcome = withContext(Dispatchers.IO) {
         val nowMs = nowMsProvider()
-        val states = MediaStoreTrashHelper.queryTrashedStates(appContext, pending.currentBatchUris)
+        val statuses = mediaStoreStatusProvider(pending.currentBatchUris)
         var batchSucceeded = 0
         var batchFailed = 0
         var batchBytes = 0L
@@ -418,7 +421,7 @@ class HybridTrashEngine(
             MediaStoreConsentAction.MOVE_TO_TRASH -> {
                 for (uri in pending.currentBatchUris) {
                     val item = pending.findingsByUri[uri] ?: continue
-                    val isNowTrashed = states[uri] == true
+                    val isNowTrashed = statuses[uri] == MediaStoreTrashHelper.MediaStoreUriStatus.TRASHED
                     if (isNowTrashed) {
                         val uuidName = UUID.randomUUID().toString()
                         val mime = MediaStoreTrashHelper.resolveMimeType(item.name, item.isDirectory)
@@ -451,9 +454,8 @@ class HybridTrashEngine(
             MediaStoreConsentAction.RESTORE_FROM_TRASH -> {
                 for (uri in pending.currentBatchUris) {
                     val entity = pending.entitiesByUri[uri] ?: continue
-                    val stateValue = states[uri]
-                    // Berhasil direstore bila IS_TRASHED berubah jadi false (0)
-                    if (stateValue == false) {
+                    // Berhasil direstore bila status berubah jadi ACTIVE_NOT_TRASHED (IS_TRASHED = 0)
+                    if (statuses[uri] == MediaStoreTrashHelper.MediaStoreUriStatus.ACTIVE_NOT_TRASHED) {
                         val _ = voidTrashDao.deleteById(entity.id)
                         batchSucceeded++
                         batchBytes += entity.diskBlocksBytes
@@ -469,10 +471,10 @@ class HybridTrashEngine(
 
             MediaStoreConsentAction.PERMANENT_DELETE -> {
                 for (uri in pending.currentBatchUris) {
-                    val stateValue = states[uri]
+                    val status = statuses[uri]
                     val deletedEntity = pending.entitiesByUri[uri]
                     val findingItem = pending.findingsByUri[uri]
-                    if (stateValue == null) {
+                    if (status == MediaStoreTrashHelper.MediaStoreUriStatus.MISSING) {
                         if (deletedEntity != null) {
                             val _ = voidTrashDao.deleteById(deletedEntity.id)
                             batchBytes += deletedEntity.diskBlocksBytes
@@ -888,13 +890,14 @@ class HybridTrashEngine(
         }
 
         if (mediaUrisToCheck.isNotEmpty() && sdkIntProvider() >= Build.VERSION_CODES.R) {
-            val states = MediaStoreTrashHelper.queryTrashedStates(
-                appContext,
-                mediaUrisToCheck.map { it.second },
-            )
+            val statuses = mediaStoreStatusProvider(mediaUrisToCheck.map { it.second })
             for ((entry, uri) in mediaUrisToCheck) {
-                // Jika null atau tidak lagi trashed (misal sudah dipulihkan/dihapus dari Galeri sistem)
-                if (states[uri] != true) {
+                // Hapus entri hanya bila benar-benar MISSING atau sudah ACTIVE_NOT_TRASHED;
+                // pertahankan saat UNAVAILABLE (storage sibuk / gagal kueri sementara).
+                val status = statuses[uri]
+                if (status == MediaStoreTrashHelper.MediaStoreUriStatus.MISSING ||
+                    status == MediaStoreTrashHelper.MediaStoreUriStatus.ACTIVE_NOT_TRASHED
+                ) {
                     val _ = voidTrashDao.deleteById(entry.id)
                     removedCount++
                 }
@@ -1087,7 +1090,7 @@ class HybridTrashEngine(
                 R.string.trash_notif_body_trashed
             }
             val notification = NotificationCompat.Builder(appContext, CLEANUP_CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(appContext.getString(R.string.trash_notif_title))
                 .setContentText(appContext.getString(bodyRes, itemsCount, sizeText))
                 .setAutoCancel(true)

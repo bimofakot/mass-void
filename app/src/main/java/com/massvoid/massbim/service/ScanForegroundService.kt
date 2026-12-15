@@ -147,7 +147,7 @@ class ScanForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.scan_notif_title))
             .setContentText(contentText)
             .setSubText(progress.volumeLabel)

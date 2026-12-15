@@ -346,7 +346,9 @@
     <string name="trash_recovery_cta">Pulihkan Daftar Trash</string>
     <string name="trash_recovery_success">%1$d catatan Trash dipulihkan dari manifest</string>
     <string name="trash_restore_success">%1$d item (%2$s) dipulihkan ke lokasi asalnya</string>
+    <string name="trash_restore_partial">%1$d item (%2$s) dipulihkan (%3$d gagal atau batal)</string>
     <string name="trash_purge_success">%1$d item (%2$s) dihapus permanen dari Trash</string>
+    <string name="trash_purge_partial">%1$d item (%2$s) dihapus permanen (%3$d gagal atau batal)</string>
     <string name="trash_confirm_purge_title">Hapus Permanen dari Trash?</string>
     <string name="trash_confirm_purge_body">%1$d item (%2$s) akan dihapus permanen dan tidak dapat dipulihkan lagi.</string>
     <string name="trash_confirm_purge_all_body">Seluruh %1$d item di Trash (%2$s) akan dihapus permanen dan tidak bisa dikembalikan.</string>

@@ -135,36 +135,67 @@ object MediaStoreTrashHelper {
         }.getOrNull()
     }
 
+    enum class MediaStoreUriStatus {
+        TRASHED,
+        ACTIVE_NOT_TRASHED,
+        MISSING,
+        UNAVAILABLE,
+    }
+
+    /**
+     * Memeriksa status IS_TRASHED secara langsung di MediaStore sekaligus membedakan
+     * URI yang benar-benar hilang (MISSING) dari kegagalan kueri sementara (UNAVAILABLE).
+     */
+    fun queryDetailedMediaStoreStates(
+        context: Context,
+        uris: List<Uri>,
+    ): Map<Uri, MediaStoreUriStatus> {
+        if (uris.isEmpty()) return emptyMap()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return uris.associateWith { MediaStoreUriStatus.UNAVAILABLE }
+        }
+        val resolver = context.contentResolver
+        val result = LinkedHashMap<Uri, MediaStoreUriStatus>(uris.size)
+        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_TRASHED)
+
+        for (uri in uris) {
+            val status = runCatching {
+                val args = Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                }
+                val cursor = resolver.query(uri, projection, args, null)
+                    ?: return@runCatching MediaStoreUriStatus.UNAVAILABLE
+                cursor.use { c ->
+                    if (!c.moveToFirst()) {
+                        MediaStoreUriStatus.MISSING
+                    } else {
+                        val colIdx = c.getColumnIndex(MediaStore.MediaColumns.IS_TRASHED)
+                        if (colIdx >= 0 && c.getInt(colIdx) == 1) {
+                            MediaStoreUriStatus.TRASHED
+                        } else {
+                            MediaStoreUriStatus.ACTIVE_NOT_TRASHED
+                        }
+                    }
+                }
+            }.getOrElse { MediaStoreUriStatus.UNAVAILABLE }
+            result[uri] = status
+        }
+        return result
+    }
+
     /**
      * Memeriksa status IS_TRASHED secara langsung di MediaStore.
      * Penting untuk menangani partial cancel sesudah MediaStore.createTrashRequest() kembali.
      */
     fun queryTrashedStates(context: Context, uris: List<Uri>): Map<Uri, Boolean?> {
-        if (uris.isEmpty()) return emptyMap()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            return uris.associateWith { null }
+        return queryDetailedMediaStoreStates(context, uris).mapValues { (_, status) ->
+            when (status) {
+                MediaStoreUriStatus.TRASHED -> true
+                MediaStoreUriStatus.ACTIVE_NOT_TRASHED -> false
+                MediaStoreUriStatus.MISSING,
+                MediaStoreUriStatus.UNAVAILABLE -> null
+            }
         }
-        val resolver = context.contentResolver
-        val result = LinkedHashMap<Uri, Boolean?>(uris.size)
-        val projection = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_TRASHED)
-
-        for (uri in uris) {
-            val isTrashed = runCatching {
-                val args = Bundle().apply {
-                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
-                }
-                resolver.query(uri, projection, args, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val colIdx = cursor.getColumnIndex(MediaStore.MediaColumns.IS_TRASHED)
-                        if (colIdx >= 0) cursor.getInt(colIdx) == 1 else false
-                    } else {
-                        null
-                    }
-                }
-            }.getOrNull()
-            result[uri] = isTrashed
-        }
-        return result
     }
 
     fun createTrashRequestIntentSender(
