@@ -30,15 +30,6 @@ data class UpcomingModuleSpec(
 object RoadmapCatalog {
     val exploreModules: List<UpcomingModuleSpec> = listOf(
         UpcomingModuleSpec(
-            id = "smart_duplicate_finder",
-            title = "Deteksi Duplikat & Foto Serupa (dHash64)",
-            summary = "3-Stage Progressive Hashing, deteksi foto mirip/buram dHash64, Smart APK, dan CorpseFinder.",
-            details = "Memanfaatkan FileHashCacheEntity di Room 3 dengan indeks komposit agar pemindaian ulang instan tanpa membaca ulang file identik.",
-            targetVersion = "v0.5.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.ContentCopy,
-        ),
-        UpcomingModuleSpec(
             id = "swipe_media_squeezer",
             title = "Swipe Declutter & Media Squeezer",
             summary = "Tinjau foto cepat dengan gestur usap serta kompresi media yang menjaga EXIF, Motion Photo, dan Ultra HDR.",

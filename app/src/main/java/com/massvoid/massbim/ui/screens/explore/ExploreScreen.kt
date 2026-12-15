@@ -18,12 +18,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderDelete
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,6 +58,7 @@ import com.massvoid.massbim.domain.scanner.FindingTypeFilter
 import com.massvoid.massbim.domain.scanner.LargeOldFilterConfig
 import com.massvoid.massbim.domain.scanner.ScanFindingItem
 import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
+import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
 import com.massvoid.massbim.domain.scanner.ZoneFilter
 import com.massvoid.massbim.ui.components.ModulePreviewBottomSheet
 import com.massvoid.massbim.ui.components.SkeletonShimmerCard
@@ -91,6 +98,36 @@ private val ACTIVE_TOOL_CARDS = listOf(
         descRes = R.string.explore_tool_nomedia_desc,
         icon = Icons.Outlined.VisibilityOff,
     ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.DUPLICATE_FILES,
+        titleRes = R.string.explore_tool_duplicate_title,
+        descRes = R.string.explore_tool_duplicate_desc,
+        icon = Icons.Outlined.ContentCopy,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.SIMILAR_BLURRY_PHOTOS,
+        titleRes = R.string.explore_tool_similar_title,
+        descRes = R.string.explore_tool_similar_desc,
+        icon = Icons.Outlined.PhotoLibrary,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.SMART_APK_MANAGER,
+        titleRes = R.string.explore_tool_apk_title,
+        descRes = R.string.explore_tool_apk_desc,
+        icon = Icons.Outlined.Android,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.SCREENSHOT_MANAGER,
+        titleRes = R.string.explore_tool_screenshot_title,
+        descRes = R.string.explore_tool_screenshot_desc,
+        icon = Icons.Outlined.Screenshot,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.CORPSE_FINDER,
+        titleRes = R.string.explore_tool_corpse_title,
+        descRes = R.string.explore_tool_corpse_desc,
+        icon = Icons.Outlined.FolderDelete,
+    ),
 )
 
 @Composable
@@ -113,6 +150,8 @@ fun ExploreScreen(
     onZoneFilterChange: (ZoneFilter) -> Unit,
     onTypeFilterChange: (FindingTypeFilter) -> Unit,
     onSortOrderChange: (ScanResultSortOrder) -> Unit,
+    onScreenshotAgeFilterChange: (ScreenshotAgeFilter) -> Unit,
+    onConnectShizuku: () -> Unit,
     onResetFilters: () -> Unit,
     onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
     modifier: Modifier = Modifier,
@@ -139,6 +178,8 @@ fun ExploreScreen(
                 onZoneFilterChange = onZoneFilterChange,
                 onTypeFilterChange = onTypeFilterChange,
                 onSortOrderChange = onSortOrderChange,
+                onScreenshotAgeFilterChange = onScreenshotAgeFilterChange,
+                onConnectShizuku = onConnectShizuku,
                 onResetFilters = onResetFilters,
                 onLargeOldConfigChange = onLargeOldConfigChange,
                 modifier = modifier,

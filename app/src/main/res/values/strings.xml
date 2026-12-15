@@ -189,9 +189,9 @@
     <string name="scan_notif_text_progress">%1$d file • %2$s</string>
     <string name="scan_notif_action_stop">Hentikan</string>
 
-    <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, & Pratinjau (v0.4.0) -->
-    <string name="explore_active_tools_header">Alat Pemindai Aktif (v0.4.0)</string>
-    <string name="explore_scan_all_cta">Scan Semua Kategori (v0.4.0)</string>
+    <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, Duplikat, APK, Screenshot, & CorpseFinder (v0.4.0–v0.5.0) -->
+    <string name="explore_active_tools_header">Alat Pemindai Aktif (v0.5.0)</string>
+    <string name="explore_scan_all_cta">Scan Sampah &amp; Messenger Cepat</string>
     <string name="explore_tool_safe_junk_title">Sampah Aman &amp; Temp</string>
     <string name="explore_tool_safe_junk_desc">.thumbnails, file temp (&gt;10 mnt), 0 Byte, folder kosong, &amp; residu .trashed-*</string>
     <string name="explore_tool_messenger_title">Messenger Cleaner</string>
@@ -200,15 +200,25 @@
     <string name="explore_tool_large_old_desc">Deteksi berkas berukuran besar (&gt;= 50 MB) atau lama tidak disentuh (&gt;= 180 hari)</string>
     <string name="explore_tool_nomedia_title">Auditor .nomedia</string>
     <string name="explore_tool_nomedia_desc">Temukan .nomedia di folder DCIM, Pictures, Music, Download, &amp; Movies</string>
-    <string name="explore_tool_active_badge">Aktif v0.4.0</string>
+    <string name="explore_tool_duplicate_title">File Duplikat</string>
+    <string name="explore_tool_duplicate_desc">Hashing progresif 3-tahap (48 KB → SHA-256) dengan kunci salinan asli DCIM/Camera</string>
+    <string name="explore_tool_similar_title">Foto Mirip &amp; Buram</string>
+    <string name="explore_tool_similar_desc">Deteksi foto burst mirip (dHash64) &amp; foto kurang fokus hemat memori</string>
+    <string name="explore_tool_apk_title">Smart APK Manager</string>
+    <string name="explore_tool_apk_desc">Audit berkas .apk terpasang vs belum terpasang beserta versi &amp; status OEM</string>
+    <string name="explore_tool_screenshot_title">Screenshot Manager</string>
+    <string name="explore_tool_screenshot_desc">Kelola tangkapan layar lintas merk HP dengan pratinjau grid &amp; filter umur</string>
+    <string name="explore_tool_corpse_title">CorpseFinder</string>
+    <string name="explore_tool_corpse_desc">Temukan sisa folder aplikasi terhapus di penyimpanan publik &amp; opsi Shizuku</string>
+    <string name="explore_tool_active_badge">Aktif</string>
     <string name="explore_results_back_desc">Kembali ke daftar alat</string>
     <string name="explore_scanning_title">Memindai %1$s…</string>
     <string name="explore_scanning_desc">Menghormati Whitelist, masa tenggang 10 menit, dan blok disk nyata.</string>
     <string name="explore_zone_safe_title">Zona Aman (Terpilih Otomatis)</string>
     <string name="explore_zone_safe_desc">Residu aman yang tercentang otomatis. Tetap bisa kamu cek atau batalkan kapan saja.</string>
     <string name="explore_zone_review_title">Zona Tinjau Dulu (Perlu Cek Manual)</string>
-    <string name="explore_zone_review_desc">Tidak dicentang otomatis agar foto Sent/, .nomedia, atau file penting tidak terhapus keliru.</string>
-    <string name="explore_search_hint">Cari nama file, folder, atau aplikasi…</string>
+    <string name="explore_zone_review_desc">Tidak dicentang otomatis agar foto Sent/, salinan asli, atau file penting tidak terhapus keliru.</string>
+    <string name="explore_search_hint">Cari nama file, folder, paket, atau aplikasi…</string>
     <string name="explore_filter_all">Semua</string>
     <string name="explore_filter_safe">Zona Aman</string>
     <string name="explore_filter_review">Tinjau Dulu</string>
@@ -216,6 +226,19 @@
     <string name="explore_sort_size_desc">Ukuran Terbesar</string>
     <string name="explore_sort_oldest">Terlama</string>
     <string name="explore_sort_name_asc">Nama A–Z</string>
+    <string name="explore_screenshot_age_all">Semua Usia</string>
+    <string name="explore_screenshot_age_30">&gt; 30 hari</string>
+    <string name="explore_screenshot_age_90">&gt; 90 hari</string>
+    <string name="explore_duplicate_protected_badge">Asli (Dilindungi)</string>
+    <string name="explore_duplicate_protected_snackbar">Berkas asli dikunci demi keamanan dan tidak dapat dipilih untuk dihapus.</string>
+    <string name="explore_corpse_android11_title">Batasan Akses Android 11+ (Android/data &amp; Android/obb)</string>
+    <string name="explore_corpse_android11_desc">Android 11 ke atas membatasi akses langsung ke folder Android/data dan Android/obb. Tanpa Shizuku, CorpseFinder tetap memindai sisa folder publik dan Android/media secara jujur dan aman.</string>
+    <string name="explore_corpse_shizuku_cta">Hubungkan Shizuku (Opsional)</string>
+    <string name="explore_corpse_shizuku_active">Shizuku aktif — Pemindaian diperluas ke Android/data &amp; Android/obb.</string>
+    <string name="explore_corpse_shizuku_not_installed">Aplikasi Shizuku tidak terpasang. CorpseFinder tetap aman dipakai untuk folder publik.</string>
+    <string name="explore_corpse_shizuku_not_running">Shizuku terpasang, tetapi layanan Shizuku belum aktif dijalankan.</string>
+    <string name="explore_corpse_shizuku_granted">Izin Shizuku aktif! Memindai ulang termasuk Android/data &amp; Android/obb.</string>
+    <string name="explore_corpse_shizuku_denied">Izin Shizuku ditolak. Pemindaian tetap berjalan di penyimpanan publik.</string>
     <string name="explore_multiselect_active">%1$d item terpilih (Mode Pilih Banyak)</string>
     <string name="explore_multiselect_exit">Selesai</string>
     <string name="explore_select_safe_only">Pilih Zona Aman</string>
@@ -237,7 +260,7 @@
     <string name="explore_bottom_selected_count">%1$d item siap bersih</string>
     <string name="explore_bottom_cta">Tinjau Audit (%1$s)</string>
     <string name="explore_audit_dialog_title">Ringkasan Audit Siap Bersih</string>
-    <string name="explore_audit_dialog_body">Kamu memilih %1$d item (%2$s blok disk fisik): %3$d dari Zona Aman dan %4$d dari Zona Tinjau Dulu.\n\nSesuai peta jalan jujur Mass Void, eksekusi pindah ke Hybrid Safe Trash 3-Tier baru akan aktif di rilis v0.6.0. Belum ada file yang diubah atau dihapus pada versi v0.4.0 ini.</string>
+    <string name="explore_audit_dialog_body">Kamu memilih %1$d item (%2$s blok disk fisik): %3$d dari Zona Aman dan %4$d dari Zona Tinjau Dulu.\n\nSesuai peta jalan jujur Mass Void, eksekusi pindah ke Hybrid Safe Trash 3-Tier baru akan aktif di rilis v0.6.0. Belum ada file yang diubah atau dihapus pada versi v0.5.0 ini.</string>
     <string name="explore_audit_dialog_close">Mengerti</string>
     <string name="explore_whitelist_protected_snackbar">Folder \"%1$s\" dilindungi ke Whitelist dan dikeluarkan dari hasil</string>
     <string name="explore_folder_selected_snackbar">%1$d item dalam folder \"%2$s\" dipilih</string>

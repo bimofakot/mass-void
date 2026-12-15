@@ -12,6 +12,11 @@ enum class ExploreToolCategory(val id: String) {
     MESSENGER_CLEANER("messenger_cleaner"),
     LARGE_OLD_FILES("large_old_files"),
     NOMEDIA_AUDITOR("nomedia_auditor"),
+    DUPLICATE_FILES("duplicate_files"),
+    SIMILAR_BLURRY_PHOTOS("similar_blurry_photos"),
+    SMART_APK_MANAGER("smart_apk_manager"),
+    SCREENSHOT_MANAGER("screenshot_manager"),
+    CORPSE_FINDER("corpse_finder"),
     ALL("all_tools"),
 }
 
@@ -29,6 +34,14 @@ enum class JunkFindingKind {
     MESSENGER_OLD_BACKUP,
     MESSENGER_MEDIA,
     MESSENGER_SENT_MEDIA,
+    DUPLICATE_ORIGINAL,
+    DUPLICATE_COPY,
+    SIMILAR_PHOTO,
+    BLURRY_PHOTO,
+    APK_INSTALLED_OBSOLETE,
+    APK_REVIEW,
+    SCREENSHOT_IMAGE,
+    CORPSE_FOLDER,
 }
 
 enum class MessengerApp(
@@ -74,6 +87,9 @@ data class ScanFindingItem(
     val extensionLower: String = "",
     val warningReason: String? = null,
     val isDefaultChecked: Boolean = (zone == ScanZone.SAFE),
+    val isProtectedOriginal: Boolean = false,
+    val groupBadgeLabel: String? = null,
+    val secondaryDetail: String? = null,
 )
 
 data class ExploreScanResult(
@@ -84,6 +100,9 @@ data class ExploreScanResult(
     val skippedProtectedCount: Int,
     val durationMs: Long,
     val completedAtEpochMs: Long,
+    val oemNotice: String? = null,
+    val shizukuBannerVisible: Boolean = false,
+    val shizukuActive: Boolean = false,
 ) {
     val safeItemsCount: Int
         get() = items.count { it.zone == ScanZone.SAFE }
@@ -110,6 +129,12 @@ enum class ScanResultSortOrder {
     NAME_ASC,
 }
 
+enum class ScreenshotAgeFilter {
+    ALL,
+    OLDER_THAN_30_DAYS,
+    OLDER_THAN_90_DAYS,
+}
+
 enum class FindingTypeFilter {
     ALL,
     WA_PERSONAL,
@@ -127,6 +152,13 @@ enum class FindingTypeFilter {
     ORPHAN_TRASHED,
     NOMEDIA,
     LARGE_OLD,
+    DUPLICATE_ORIGINAL,
+    DUPLICATE_COPIES,
+    SIMILAR_PHOTOS,
+    BLURRY_PHOTOS,
+    APK_OBSOLETE,
+    APK_REVIEW,
+    CORPSE_FOLDERS,
 }
 
 data class ScanFilterSortState(
@@ -134,6 +166,7 @@ data class ScanFilterSortState(
     val zoneFilter: ZoneFilter = ZoneFilter.ALL,
     val typeFilter: FindingTypeFilter = FindingTypeFilter.ALL,
     val sortOrder: ScanResultSortOrder = ScanResultSortOrder.SIZE_DESC,
+    val screenshotAgeFilter: ScreenshotAgeFilter = ScreenshotAgeFilter.ALL,
 )
 
 object MediaTypeClassifier {

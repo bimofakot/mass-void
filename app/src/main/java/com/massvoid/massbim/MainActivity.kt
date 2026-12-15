@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
                             onExploreZoneFilterChange = viewModel::updateExploreZoneFilter,
                             onExploreTypeFilterChange = viewModel::updateExploreTypeFilter,
                             onExploreSortOrderChange = viewModel::updateExploreSortOrder,
+                            onExploreScreenshotAgeFilterChange = viewModel::updateScreenshotAgeFilter,
+                            onConnectShizukuForCorpseFinder = viewModel::connectShizukuForCorpseFinder,
                             onResetExploreFilters = viewModel::resetExploreFilters,
                             onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
                             manualUpdateCheckStatus = manualUpdateCheckStatus,

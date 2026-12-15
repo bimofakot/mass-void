@@ -34,9 +34,12 @@ import com.massvoid.massbim.domain.scanner.FindingTypeFilter
 import com.massvoid.massbim.domain.scanner.LargeOldFilterConfig
 import com.massvoid.massbim.domain.scanner.ScanFilterSortState
 import com.massvoid.massbim.domain.scanner.ScanFindingItem
+import android.content.pm.PackageManager
 import com.massvoid.massbim.domain.scanner.ScanProgressState
 import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.ScanZone
+import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
+import com.massvoid.massbim.domain.scanner.ShizukuBridge
 import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
 import com.massvoid.massbim.domain.scanner.StorageVolumeDetector
@@ -48,6 +51,7 @@ import com.massvoid.massbim.data.remote.ReleaseUpdateInfo
 import com.massvoid.massbim.service.ScanForegroundService
 import com.massvoid.massbim.ui.screens.explore.ExploreScanUiState
 import com.massvoid.massbim.ui.theme.ThemeMode
+import rikka.shizuku.Shizuku
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,10 +156,29 @@ class MainViewModel(
         initialValue = StorageDashboardUiState.Loading,
     )
 
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == ShizukuBridge.REQUEST_CODE_SHIZUKU_PERMISSION) {
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                emitSnackbar(R.string.explore_corpse_shizuku_granted)
+                if (activeExploreCategory == ExploreToolCategory.CORPSE_FINDER) {
+                    startExploreScan(category = ExploreToolCategory.CORPSE_FINDER, isPullRefresh = true)
+                }
+            } else {
+                emitSnackbar(R.string.explore_corpse_shizuku_denied)
+            }
+        }
+    }
+
     init {
+        ShizukuBridge.addPermissionResultListener(shizukuPermissionListener)
         if (isDeviceSdkSupported) {
             refreshStorageStats()
         }
+    }
+
+    override fun onCleared() {
+        ShizukuBridge.removePermissionResultListener(shizukuPermissionListener)
+        super.onCleared()
     }
 
     fun refreshStorageStats() {
@@ -273,7 +296,7 @@ class MainViewModel(
             )
             result.onSuccess { scanResult ->
                 val defaultSelected = scanResult.items
-                    .filter { it.zone == ScanZone.SAFE && it.isDefaultChecked }
+                    .filter { it.zone == ScanZone.SAFE && it.isDefaultChecked && !it.isProtectedOriginal }
                     .map { it.id }
                     .toSet()
                 val preservedFilter = (currentState as? ExploreScanUiState.Ready)?.takeIf { isPullRefresh }?.filterSort
@@ -307,6 +330,11 @@ class MainViewModel(
 
     fun toggleExploreItemSelection(itemId: String) {
         val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val targetItem = ready.result.items.firstOrNull { it.id == itemId }
+        if (targetItem?.isProtectedOriginal == true) {
+            emitSnackbar(R.string.explore_duplicate_protected_snackbar)
+            return
+        }
         val nextIds = if (itemId in ready.selectedIds) {
             ready.selectedIds - itemId
         } else {
@@ -317,6 +345,11 @@ class MainViewModel(
 
     fun enterExploreMultiSelect(itemId: String) {
         val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val targetItem = ready.result.items.firstOrNull { it.id == itemId }
+        if (targetItem?.isProtectedOriginal == true) {
+            emitSnackbar(R.string.explore_duplicate_protected_snackbar)
+            return
+        }
         val nextIds = if (!ready.isMultiSelectMode) {
             ready.selectedIds + itemId
         } else if (itemId in ready.selectedIds) {
@@ -338,7 +371,7 @@ class MainViewModel(
     fun selectExploreSafeZoneOnly() {
         val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
         val safeIds = ready.result.items
-            .filter { it.zone == ScanZone.SAFE }
+            .filter { it.zone == ScanZone.SAFE && !it.isProtectedOriginal }
             .map { it.id }
             .toSet()
         _exploreUiState.value = ready.copy(selectedIds = safeIds)
@@ -353,7 +386,10 @@ class MainViewModel(
         val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
         val normalizedTarget = WhitelistMatcher.normalizePath(folderPath)
         val matchingIds = ready.result.items
-            .filter { WhitelistMatcher.normalizePath(it.parentFolderPath) == normalizedTarget }
+            .filter {
+                !it.isProtectedOriginal &&
+                    WhitelistMatcher.normalizePath(it.parentFolderPath) == normalizedTarget
+            }
             .map { it.id }
             .toSet()
         if (matchingIds.isEmpty()) return
@@ -426,6 +462,39 @@ class MainViewModel(
         _exploreUiState.value = ready.copy(
             filterSort = ready.filterSort.copy(sortOrder = sortOrder),
         )
+    }
+
+    fun updateScreenshotAgeFilter(ageFilter: ScreenshotAgeFilter) {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        _exploreUiState.value = ready.copy(
+            filterSort = ready.filterSort.copy(screenshotAgeFilter = ageFilter),
+        )
+    }
+
+    fun connectShizukuForCorpseFinder() {
+        val status = ShizukuBridge.inspectStatus(appContext)
+        when {
+            status.isReadyForPrivilegedScan -> {
+                emitSnackbar(R.string.explore_corpse_shizuku_granted)
+                startExploreScan(category = ExploreToolCategory.CORPSE_FINDER, isPullRefresh = true)
+            }
+            status.isBinderAlive -> {
+                val requested = ShizukuBridge.requestPermissionIfReady()
+                if (!requested) {
+                    emitSnackbar(R.string.explore_corpse_shizuku_not_running)
+                }
+            }
+            status.isAppInstalled -> {
+                val intent = ShizukuBridge.createLaunchShizukuIntent(appContext)
+                if (intent != null) {
+                    runCatching { appContext.startActivity(intent) }.getOrNull()
+                }
+                emitSnackbar(R.string.explore_corpse_shizuku_not_running)
+            }
+            else -> {
+                emitSnackbar(R.string.explore_corpse_shizuku_not_installed)
+            }
+        }
     }
 
     fun resetExploreFilters() {

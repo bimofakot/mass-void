@@ -56,6 +56,7 @@ import com.massvoid.massbim.domain.scanner.LargeOldFilterConfig
 import com.massvoid.massbim.domain.scanner.ScanFindingItem
 import com.massvoid.massbim.domain.scanner.ScanProgressState
 import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
+import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
 import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.ZoneFilter
 import com.massvoid.massbim.domain.update.ManualUpdateCheckStatus
@@ -161,6 +162,8 @@ fun MassVoidMainShell(
     onExploreZoneFilterChange: (ZoneFilter) -> Unit,
     onExploreTypeFilterChange: (FindingTypeFilter) -> Unit,
     onExploreSortOrderChange: (ScanResultSortOrder) -> Unit,
+    onExploreScreenshotAgeFilterChange: (ScreenshotAgeFilter) -> Unit,
+    onConnectShizukuForCorpseFinder: () -> Unit,
     onResetExploreFilters: () -> Unit,
     onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
     manualUpdateCheckStatus: ManualUpdateCheckStatus,
@@ -321,6 +324,8 @@ fun MassVoidMainShell(
                                     onZoneFilterChange = onExploreZoneFilterChange,
                                     onTypeFilterChange = onExploreTypeFilterChange,
                                     onSortOrderChange = onExploreSortOrderChange,
+                                    onScreenshotAgeFilterChange = onExploreScreenshotAgeFilterChange,
+                                    onConnectShizuku = onConnectShizukuForCorpseFinder,
                                     onResetFilters = onResetExploreFilters,
                                     onLargeOldConfigChange = onUpdateLargeOldConfig,
                                 )

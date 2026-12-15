@@ -243,6 +243,31 @@ object SafeJunkScanner {
                     completedAtEpochMs = messenger.completedAtEpochMs.coerceAtLeast(safeAndReview.completedAtEpochMs),
                 )
             }
+            ExploreToolCategory.DUPLICATE_FILES,
+            ExploreToolCategory.SIMILAR_BLURRY_PHOTOS,
+            ExploreToolCategory.SMART_APK_MANAGER,
+            ExploreToolCategory.SCREENSHOT_MANAGER,
+            ExploreToolCategory.CORPSE_FINDER -> {
+                if (category == ExploreToolCategory.SCREENSHOT_MANAGER) {
+                    ScreenshotManagerAnalyzer.analyze(
+                        rootDirectory = rootDirectory,
+                        volumeLabel = volumeLabel,
+                        whitelistedPaths = whitelistedPaths,
+                        throttlePolicyProvider = throttlePolicyProvider,
+                        nowMsProvider = nowMsProvider,
+                    )
+                } else {
+                    ExploreScanResult(
+                        toolCategory = category,
+                        volumeLabel = volumeLabel,
+                        items = emptyList(),
+                        scannedFilesCount = 0,
+                        skippedProtectedCount = 0,
+                        durationMs = 0L,
+                        completedAtEpochMs = nowMsProvider(),
+                    )
+                }
+            }
         }
     }
 

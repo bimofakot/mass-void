@@ -35,6 +35,7 @@ class MassVoidApp : Application() {
         SpaceScanCoordinator(
             appContext = applicationContext,
             whitelistRepository = whitelistRepository,
+            fileHashCacheDao = database.fileHashCacheDao(),
         )
     }
 

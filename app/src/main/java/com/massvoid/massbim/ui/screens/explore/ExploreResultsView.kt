@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
@@ -23,14 +24,21 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderDelete
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Sort
@@ -89,6 +97,7 @@ import com.massvoid.massbim.domain.scanner.ScanFindingItem
 import com.massvoid.massbim.domain.scanner.ScanResultFilterSort
 import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.ScanZone
+import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
 import com.massvoid.massbim.domain.scanner.ZoneFilter
 import com.massvoid.massbim.ui.components.SafeMediaPreviewBottomSheet
 import com.massvoid.massbim.ui.theme.LocalReduceMotion
@@ -112,6 +121,8 @@ fun ExploreResultsView(
     onZoneFilterChange: (ZoneFilter) -> Unit,
     onTypeFilterChange: (FindingTypeFilter) -> Unit,
     onSortOrderChange: (ScanResultSortOrder) -> Unit,
+    onScreenshotAgeFilterChange: (ScreenshotAgeFilter) -> Unit,
+    onConnectShizuku: () -> Unit,
     onResetFilters: () -> Unit,
     onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
     modifier: Modifier = Modifier,
@@ -302,6 +313,14 @@ fun ExploreResultsView(
                 )
             }
 
+            // Screenshot Age Filter Bar
+            if (state.result.toolCategory == ExploreToolCategory.SCREENSHOT_MANAGER) {
+                ScreenshotAgeFilterBar(
+                    selectedAgeFilter = state.filterSort.screenshotAgeFilter,
+                    onSelectAgeFilter = onScreenshotAgeFilterChange,
+                )
+            }
+
             // Filter Chips (Zona + Jenis)
             FilterChipsRow(
                 result = state.result,
@@ -319,10 +338,15 @@ fun ExploreResultsView(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
+                val screenshotColumns = when {
+                    maxWidth >= 840.dp -> 4
+                    maxWidth >= 600.dp -> 3
+                    else -> 2
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -331,6 +355,20 @@ fun ExploreResultsView(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    state.result.oemNotice?.let { oemNotice ->
+                        item(key = "apk_oem_notice") {
+                            OemPackageRestrictionNoticeCard(noticeMessage = oemNotice)
+                        }
+                    }
+
+                    if (state.result.toolCategory == ExploreToolCategory.CORPSE_FINDER) {
+                        item(key = "corpse_shizuku_status") {
+                            CorpseShizukuStatusCard(
+                                shizukuActive = state.result.shizukuActive,
+                                onConnectShizuku = onConnectShizuku,
+                            )
+                        }
+                    }
                     if (state.result.items.isEmpty()) {
                         item(key = "empty_scan_results") {
                             ExploreResultsEmptyCard(
@@ -419,30 +457,69 @@ fun ExploreResultsView(
                                     totalDiskBytes = reviewFiltered.sumOf { it.diskBytes },
                                 )
                             }
-                            items(
-                                items = reviewFiltered,
-                                key = { "review_${it.id}" },
-                            ) { item ->
-                                ScanFindingItemRow(
-                                    item = item,
-                                    isSelected = item.id in state.selectedIds,
-                                    isMultiSelectMode = state.isMultiSelectMode,
-                                    onToggleSelect = { onToggleItemSelection(item.id) },
-                                    onTapBody = {
-                                        if (state.isMultiSelectMode) {
-                                            onToggleItemSelection(item.id)
-                                        } else {
-                                            previewItem = item
+                            if (state.result.toolCategory == ExploreToolCategory.SCREENSHOT_MANAGER) {
+                                val gridRows = reviewFiltered.chunked(screenshotColumns)
+                                items(
+                                    items = gridRows,
+                                    key = { row -> "ss_row_${row.joinToString("_") { it.id }}" },
+                                ) { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        for (item in rowItems) {
+                                            ScreenshotGridCard(
+                                                item = item,
+                                                isSelected = item.id in state.selectedIds,
+                                                onToggleSelect = { onToggleItemSelection(item.id) },
+                                                onTapBody = {
+                                                    if (state.isMultiSelectMode) {
+                                                        onToggleItemSelection(item.id)
+                                                    } else {
+                                                        previewItem = item
+                                                    }
+                                                },
+                                                onLongPress = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    onLongPressItem(item.id)
+                                                },
+                                                onOpenPreview = { previewItem = item },
+                                                onProtectFolder = { onProtectFolderToWhitelist(item) },
+                                                onSelectFolder = { onSelectAllInFolder(item.parentFolderPath) },
+                                                modifier = Modifier.weight(1f),
+                                            )
                                         }
-                                    },
-                                    onLongPress = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onLongPressItem(item.id)
-                                    },
-                                    onOpenPreview = { previewItem = item },
-                                    onProtectFolder = { onProtectFolderToWhitelist(item) },
-                                    onSelectFolder = { onSelectAllInFolder(item.parentFolderPath) },
-                                )
+                                        repeat(screenshotColumns - rowItems.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            } else {
+                                items(
+                                    items = reviewFiltered,
+                                    key = { "review_${it.id}" },
+                                ) { item ->
+                                    ScanFindingItemRow(
+                                        item = item,
+                                        isSelected = item.id in state.selectedIds,
+                                        isMultiSelectMode = state.isMultiSelectMode,
+                                        onToggleSelect = { onToggleItemSelection(item.id) },
+                                        onTapBody = {
+                                            if (state.isMultiSelectMode) {
+                                                onToggleItemSelection(item.id)
+                                            } else {
+                                                previewItem = item
+                                            }
+                                        },
+                                        onLongPress = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onLongPressItem(item.id)
+                                        },
+                                        onOpenPreview = { previewItem = item },
+                                        onProtectFolder = { onProtectFolderToWhitelist(item) },
+                                        onSelectFolder = { onSelectAllInFolder(item.parentFolderPath) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -671,6 +748,27 @@ private fun FilterChipsRow(
             if (result.items.any { it.kind == JunkFindingKind.LARGE_OR_OLD_FILE }) {
                 add(FindingTypeFilter.LARGE_OLD to "Besar/Lama")
             }
+            if (result.items.any { it.kind == JunkFindingKind.DUPLICATE_ORIGINAL }) {
+                add(FindingTypeFilter.DUPLICATE_ORIGINAL to "Asli (Dilindungi)")
+            }
+            if (result.items.any { it.kind == JunkFindingKind.DUPLICATE_COPY }) {
+                add(FindingTypeFilter.DUPLICATE_COPIES to "Salinan Duplikat")
+            }
+            if (result.items.any { it.kind == JunkFindingKind.SIMILAR_PHOTO }) {
+                add(FindingTypeFilter.SIMILAR_PHOTOS to "Foto Mirip")
+            }
+            if (result.items.any { it.kind == JunkFindingKind.BLURRY_PHOTO }) {
+                add(FindingTypeFilter.BLURRY_PHOTOS to "Foto Buram")
+            }
+            if (result.items.any { it.kind == JunkFindingKind.APK_INSTALLED_OBSOLETE }) {
+                add(FindingTypeFilter.APK_OBSOLETE to "APK Terpasang")
+            }
+            if (result.items.any { it.kind == JunkFindingKind.APK_REVIEW }) {
+                add(FindingTypeFilter.APK_REVIEW to "APK Tinjau")
+            }
+            if (result.items.any { it.kind == JunkFindingKind.CORPSE_FOLDER }) {
+                add(FindingTypeFilter.CORPSE_FOLDERS to "Sisa Aplikasi")
+            }
         }
     }
 
@@ -825,6 +923,8 @@ private fun ScanFindingItemRow(
     var menuExpanded by remember { mutableStateOf(false) }
 
     val borderStroke = when {
+        item.isProtectedOriginal ->
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
         isSelected && item.zone == ScanZone.SAFE ->
             BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
         isSelected ->
@@ -834,10 +934,10 @@ private fun ScanFindingItemRow(
     }
 
     Surface(
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+        color = when {
+            item.isProtectedOriginal -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f)
+            isSelected -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
         },
         shape = MaterialTheme.shapes.medium,
         border = borderStroke,
@@ -846,7 +946,7 @@ private fun ScanFindingItemRow(
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
                 onClick = onTapBody,
-                onLongClick = onLongPress,
+                onLongClick = if (item.isProtectedOriginal) null else onLongPress,
                 onLongClickLabel = "Pilih beberapa item",
             )
             .testTag("scan_finding_item_${item.id.hashCode()}"),
@@ -858,13 +958,29 @@ private fun ScanFindingItemRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Checkbox(
-                checked = isSelected,
-                onCheckedChange = { onToggleSelect() },
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("finding_checkbox_${item.id.hashCode()}"),
-            )
+            if (item.isProtectedOriginal) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("finding_locked_original_${item.id.hashCode()}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Lock,
+                        contentDescription = stringResource(R.string.explore_duplicate_protected_badge),
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            } else {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect() },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("finding_checkbox_${item.id.hashCode()}"),
+                )
+            }
 
             // Thumbnail or Kind Icon
             if (item.previewType == PreviewMediaType.IMAGE) {
@@ -889,10 +1005,10 @@ private fun ScanFindingItemRow(
                         Icon(
                             imageVector = iconForFinding(item),
                             contentDescription = null,
-                            tint = if (item.zone == ScanZone.REVIEW) {
-                                MaterialTheme.colorScheme.tertiary
-                            } else {
-                                MaterialTheme.colorScheme.primary
+                            tint = when {
+                                item.isProtectedOriginal -> MaterialTheme.colorScheme.secondary
+                                item.zone == ScanZone.REVIEW -> MaterialTheme.colorScheme.tertiary
+                                else -> MaterialTheme.colorScheme.primary
                             },
                             modifier = Modifier.size(22.dp),
                         )
@@ -915,17 +1031,40 @@ private fun ScanFindingItemRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = kindLabel(item),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (item.zone == ScanZone.REVIEW) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.secondary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (item.isProtectedOriginal) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.extraSmall,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.explore_duplicate_protected_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = kindLabel(item),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (item.zone == ScanZone.REVIEW) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.secondary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    item.groupBadgeLabel?.takeIf { !item.isProtectedOriginal }?.let { badge ->
+                        Text(
+                            text = "• $badge",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     item.messengerApp?.let { app ->
                         Text(
                             text = "• ${app.label}",
@@ -936,7 +1075,7 @@ private fun ScanFindingItemRow(
                     }
                 }
                 Text(
-                    text = WhitelistMatcher.formatConcisePath(item.parentFolderPath),
+                    text = item.secondaryDetail ?: WhitelistMatcher.formatConcisePath(item.parentFolderPath),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -946,7 +1085,11 @@ private fun ScanFindingItemRow(
                     Text(
                         text = item.warningReason,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary,
+                        color = if (item.isProtectedOriginal) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1073,6 +1216,14 @@ private fun iconForFinding(item: ScanFindingItem) = when (item.kind) {
     JunkFindingKind.NOMEDIA_MARKER -> Icons.Outlined.VisibilityOff
     JunkFindingKind.MESSENGER_VOICE_NOTE -> Icons.Outlined.AudioFile
     JunkFindingKind.MESSENGER_SENT_MEDIA -> Icons.Outlined.WarningAmber
+    JunkFindingKind.DUPLICATE_ORIGINAL -> Icons.Outlined.Shield
+    JunkFindingKind.DUPLICATE_COPY -> Icons.Outlined.ContentCopy
+    JunkFindingKind.SIMILAR_PHOTO -> Icons.Outlined.PhotoLibrary
+    JunkFindingKind.BLURRY_PHOTO -> Icons.Outlined.BlurOn
+    JunkFindingKind.APK_INSTALLED_OBSOLETE,
+    JunkFindingKind.APK_REVIEW -> Icons.Outlined.Android
+    JunkFindingKind.SCREENSHOT_IMAGE -> Icons.Outlined.Screenshot
+    JunkFindingKind.CORPSE_FOLDER -> Icons.Outlined.FolderDelete
     else -> if (item.isDirectory) Icons.Outlined.Folder else Icons.Outlined.Description
 }
 
@@ -1090,6 +1241,14 @@ private fun kindLabel(item: ScanFindingItem): String = when (item.kind) {
     JunkFindingKind.MESSENGER_OLD_BACKUP -> "Backup Lama"
     JunkFindingKind.MESSENGER_MEDIA -> "Media & Dokumen"
     JunkFindingKind.MESSENGER_SENT_MEDIA -> "Folder Sent/ (Tinjau)"
+    JunkFindingKind.DUPLICATE_ORIGINAL -> "Asli (Dilindungi)"
+    JunkFindingKind.DUPLICATE_COPY -> "Salinan Duplikat"
+    JunkFindingKind.SIMILAR_PHOTO -> "Foto Mirip / Burst"
+    JunkFindingKind.BLURRY_PHOTO -> "Foto Buram"
+    JunkFindingKind.APK_INSTALLED_OBSOLETE -> "APK Sudah Terpasang"
+    JunkFindingKind.APK_REVIEW -> "APK Tinjau Dulu"
+    JunkFindingKind.SCREENSHOT_IMAGE -> "Screenshot"
+    JunkFindingKind.CORPSE_FOLDER -> "Sisa Aplikasi"
 }
 
 fun toolTitleForCategory(category: ExploreToolCategory): String = when (category) {
@@ -1097,5 +1256,10 @@ fun toolTitleForCategory(category: ExploreToolCategory): String = when (category
     ExploreToolCategory.MESSENGER_CLEANER -> "Messenger Cleaner"
     ExploreToolCategory.LARGE_OLD_FILES -> "File Besar & Lama"
     ExploreToolCategory.NOMEDIA_AUDITOR -> "Auditor .nomedia"
-    ExploreToolCategory.ALL -> "Semua Kategori Pemindai"
+    ExploreToolCategory.DUPLICATE_FILES -> "File Duplikat"
+    ExploreToolCategory.SIMILAR_BLURRY_PHOTOS -> "Foto Mirip & Buram"
+    ExploreToolCategory.SMART_APK_MANAGER -> "Smart APK Manager"
+    ExploreToolCategory.SCREENSHOT_MANAGER -> "Screenshot Manager"
+    ExploreToolCategory.CORPSE_FINDER -> "CorpseFinder"
+    ExploreToolCategory.ALL -> "Sampah & Messenger"
 }

@@ -140,12 +140,33 @@ fun SafeMediaPreviewBottomSheet(
                             )
                         }
                     }
+                    item.groupBadgeLabel?.let { badge ->
+                        Surface(
+                            color = if (item.isProtectedOriginal) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            shape = MaterialTheme.shapes.extraSmall,
+                        ) {
+                            Text(
+                                text = badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (item.isProtectedOriginal) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
 
             item.warningReason?.let { reason ->
                 Surface(
-                    color = if (item.zone == ScanZone.REVIEW) {
+                    color = if (item.zone == ScanZone.REVIEW && !item.isProtectedOriginal) {
                         MaterialTheme.colorScheme.tertiaryContainer
                     } else {
                         MaterialTheme.colorScheme.secondaryContainer
@@ -160,13 +181,13 @@ fun SafeMediaPreviewBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = if (item.zone == ScanZone.REVIEW) {
+                            imageVector = if (item.zone == ScanZone.REVIEW && !item.isProtectedOriginal) {
                                 Icons.Outlined.WarningAmber
                             } else {
                                 Icons.Outlined.Shield
                             },
                             contentDescription = null,
-                            tint = if (item.zone == ScanZone.REVIEW) {
+                            tint = if (item.zone == ScanZone.REVIEW && !item.isProtectedOriginal) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSecondaryContainer
@@ -176,7 +197,7 @@ fun SafeMediaPreviewBottomSheet(
                         Text(
                             text = reason,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (item.zone == ScanZone.REVIEW) {
+                            color = if (item.zone == ScanZone.REVIEW && !item.isProtectedOriginal) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSecondaryContainer
@@ -346,19 +367,24 @@ fun SafeMediaPreviewBottomSheet(
                         onToggleSelect(item)
                         onDismiss()
                     },
+                    enabled = !item.isProtectedOriginal,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
                         .testTag("preview_toggle_select_button"),
                 ) {
                     Text(
-                        text = stringResource(
-                            if (isSelected) {
-                                R.string.explore_preview_toggle_unselect
-                            } else {
-                                R.string.explore_preview_toggle_select
-                            },
-                        ),
+                        text = if (item.isProtectedOriginal) {
+                            stringResource(R.string.explore_duplicate_protected_badge)
+                        } else {
+                            stringResource(
+                                if (isSelected) {
+                                    R.string.explore_preview_toggle_unselect
+                                } else {
+                                    R.string.explore_preview_toggle_select
+                                },
+                            )
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

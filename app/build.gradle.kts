@@ -14,8 +14,8 @@ android {
     applicationId = "com.massvoid.massbim"
     minSdk = 26
     targetSdk = 37
-    versionCode = 401
-    versionName = "0.4.1"
+    versionCode = 500
+    versionName = "0.5.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -122,7 +122,8 @@ dependencies {
   implementation(libs.coil.compose)
   // implementation(libs.androidx.glance.appwidget)
   // implementation(libs.androidx.work.runtime.ktx)
-  // implementation(libs.rikka.shizuku.api)
+  implementation(libs.shizuku.api)
+  implementation(libs.shizuku.provider)
 
   testImplementation(libs.junit)
   testImplementation(libs.androidx.junit)

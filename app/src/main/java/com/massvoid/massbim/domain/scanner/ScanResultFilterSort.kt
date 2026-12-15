@@ -8,9 +8,12 @@ import java.util.Locale
  */
 object ScanResultFilterSort {
 
+    private const val DAY_MS: Long = 86_400_000L
+
     fun apply(
         items: List<ScanFindingItem>,
         state: ScanFilterSortState,
+        nowMs: Long = System.currentTimeMillis(),
     ): List<ScanFindingItem> {
         val normalizedQuery = state.searchQuery.trim().lowercase(Locale.ROOT)
 
@@ -39,14 +42,41 @@ object ScanResultFilterSort {
                 FindingTypeFilter.ORPHAN_TRASHED -> item.kind == JunkFindingKind.ORPHAN_TRASHED
                 FindingTypeFilter.NOMEDIA -> item.kind == JunkFindingKind.NOMEDIA_MARKER
                 FindingTypeFilter.LARGE_OLD -> item.kind == JunkFindingKind.LARGE_OR_OLD_FILE
+                FindingTypeFilter.DUPLICATE_ORIGINAL -> item.kind == JunkFindingKind.DUPLICATE_ORIGINAL
+                FindingTypeFilter.DUPLICATE_COPIES -> item.kind == JunkFindingKind.DUPLICATE_COPY
+                FindingTypeFilter.SIMILAR_PHOTOS -> item.kind == JunkFindingKind.SIMILAR_PHOTO
+                FindingTypeFilter.BLURRY_PHOTOS -> item.kind == JunkFindingKind.BLURRY_PHOTO
+                FindingTypeFilter.APK_OBSOLETE -> item.kind == JunkFindingKind.APK_INSTALLED_OBSOLETE
+                FindingTypeFilter.APK_REVIEW -> item.kind == JunkFindingKind.APK_REVIEW
+                FindingTypeFilter.CORPSE_FOLDERS -> item.kind == JunkFindingKind.CORPSE_FOLDER
             }
             if (!typeMatches) return@filter false
+
+            if (item.kind == JunkFindingKind.SCREENSHOT_IMAGE &&
+                state.screenshotAgeFilter != ScreenshotAgeFilter.ALL
+            ) {
+                val thresholdDays = when (state.screenshotAgeFilter) {
+                    ScreenshotAgeFilter.OLDER_THAN_30_DAYS -> 30L
+                    ScreenshotAgeFilter.OLDER_THAN_90_DAYS -> 90L
+                    ScreenshotAgeFilter.ALL -> 0L
+                }
+                val ageMs = if (item.lastModifiedEpochMs > 0L) {
+                    (nowMs - item.lastModifiedEpochMs).coerceAtLeast(0L)
+                } else {
+                    0L
+                }
+                if (item.lastModifiedEpochMs <= 0L || ageMs < thresholdDays * DAY_MS) {
+                    return@filter false
+                }
+            }
 
             if (normalizedQuery.isNotEmpty()) {
                 val nameMatches = item.name.lowercase(Locale.ROOT).contains(normalizedQuery)
                 val pathMatches = item.canonicalPath.lowercase(Locale.ROOT).contains(normalizedQuery)
                 val appMatches = item.messengerApp?.label?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true
-                if (!nameMatches && !pathMatches && !appMatches) {
+                val detailMatches = item.secondaryDetail?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true
+                val badgeMatches = item.groupBadgeLabel?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true
+                if (!nameMatches && !pathMatches && !appMatches && !detailMatches && !badgeMatches) {
                     return@filter false
                 }
             }

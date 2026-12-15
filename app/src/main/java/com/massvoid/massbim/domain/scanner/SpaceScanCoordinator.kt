@@ -1,6 +1,8 @@
 package com.massvoid.massbim.domain.scanner
 
 import android.content.Context
+import com.massvoid.massbim.data.local.MassVoidDatabase
+import com.massvoid.massbim.data.local.dao.FileHashCacheDao
 import com.massvoid.massbim.data.repository.WhitelistRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +20,7 @@ import java.io.File
 class SpaceScanCoordinator(
     private val appContext: Context,
     private val whitelistRepository: WhitelistRepository,
+    private val fileHashCacheDao: FileHashCacheDao = MassVoidDatabase.getInstance(appContext).fileHashCacheDao(),
 ) {
     val scanMutex = ScanMutex()
 
@@ -151,14 +154,55 @@ class SpaceScanCoordinator(
                     .map { it.canonicalPath }
                     .toSet()
 
-                val scanResult = SafeJunkScanner.scanCategory(
-                    category = category,
-                    rootDirectory = targetRoot,
-                    volumeLabel = volume.label,
-                    whitelistedPaths = whitelistPaths,
-                    largeOldConfig = largeOldConfig,
-                    throttlePolicyProvider = { thermalMonitor.currentPolicy() },
-                )
+                val throttleProvider = { thermalMonitor.currentPolicy() }
+                val scanResult = when (category) {
+                    ExploreToolCategory.DUPLICATE_FILES -> ExactDuplicateFinder(
+                        fileHashCacheDao = fileHashCacheDao,
+                    ).analyze(
+                        rootDirectory = targetRoot,
+                        volumeLabel = volume.label,
+                        whitelistedPaths = whitelistPaths,
+                        throttlePolicyProvider = throttleProvider,
+                    )
+                    ExploreToolCategory.SIMILAR_BLURRY_PHOTOS -> SimilarPhotoFinder(
+                        fileHashCacheDao = fileHashCacheDao,
+                    ).analyze(
+                        rootDirectory = targetRoot,
+                        volumeLabel = volume.label,
+                        whitelistedPaths = whitelistPaths,
+                        throttlePolicyProvider = throttleProvider,
+                    )
+                    ExploreToolCategory.SMART_APK_MANAGER -> SmartApkAnalyzer(
+                        context = appContext,
+                    ).analyze(
+                        rootDirectory = targetRoot,
+                        volumeLabel = volume.label,
+                        whitelistedPaths = whitelistPaths,
+                        throttlePolicyProvider = throttleProvider,
+                    )
+                    ExploreToolCategory.SCREENSHOT_MANAGER -> ScreenshotManagerAnalyzer.analyze(
+                        rootDirectory = targetRoot,
+                        volumeLabel = volume.label,
+                        whitelistedPaths = whitelistPaths,
+                        throttlePolicyProvider = throttleProvider,
+                    )
+                    ExploreToolCategory.CORPSE_FINDER -> CorpseFinderAnalyzer(
+                        context = appContext,
+                    ).analyze(
+                        rootDirectory = targetRoot,
+                        volumeLabel = volume.label,
+                        whitelistedPaths = whitelistPaths,
+                        throttlePolicyProvider = throttleProvider,
+                    )
+                    else -> SafeJunkScanner.scanCategory(
+                        category = category,
+                        rootDirectory = targetRoot,
+                        volumeLabel = volume.label,
+                        whitelistedPaths = whitelistPaths,
+                        largeOldConfig = largeOldConfig,
+                        throttlePolicyProvider = throttleProvider,
+                    )
+                }
                 Result.success(scanResult)
             } catch (cancel: CancellationException) {
                 throw cancel

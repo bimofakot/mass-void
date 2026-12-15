@@ -35,7 +35,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Cek `releases/latest` GitHub via ETag (`If-None-Match`) dan penyimpanan cache di DataStore.
   - Verifikasi `SHA256SUMS.txt` & sertifikat *signing key* sebelum instalasi, unduhan aman ke `cacheDir/updates/` (`FileProvider`), & cek manual di Pengaturan.
 
-- [ ] **v0.5.0 — *Progressive Hashing*, Duplikat, & *CorpseFinder***
+- [x] **v0.5.0 — *Progressive Hashing*, Duplikat, & *CorpseFinder***
   - *3-Stage Progressive Hashing* (`sparseHash48k` $\rightarrow$ *Full SHA-256*) terhubung ke `FileHashCacheEntity`.
   - *Exact Duplicate* (lindungi `DCIM/Camera`) & *Similar/Blurry Photo* (`dHash64` hemat memori).
   - *Smart APK Manager* (deteksi `QUERY_ALL_PACKAGES`), *Cross-Brand Screenshot*, & *CorpseFinder* (+ opsional Shizuku `13.1.5`).

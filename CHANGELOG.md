@@ -2,6 +2,17 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-16
+
+### Ditambahkan
+- ***3-Stage Progressive Hashing* & *Smart Hash Cache* (`ProgressiveFileHasher`):** Pemindai duplikat hemat I/O dengan 3 tahap penyaringan—Stage 1 pengelompokan ukuran eksak (`file.length() > 0`), Stage 2 *sparse sampling* 48 KB (`16 KB awal + 16 KB tengah + 16 KB akhir`), dan Stage 3 *Full SHA-256* hanya bila `sparseHash48k` bentrok—terhubung ke cache Room `3.0.3` (`WAL`) `FileHashCacheEntity`, serta menghormati `ThermalThrottleMonitor` dan `WhitelistMatcher`.
+- **Pencari Duplikat Eksak (`ExactDuplicateFinder`) & Perlindungan Salinan Asli:** Mengelompokkan file identik berbasis `fullSha256` dan otomatis mengunci 1 berkas sebagai **"Asli (Dilindungi)"** (memprioritaskan salinan di `DCIM/Camera`, lalu file dengan waktu modifikasi tertua) agar tidak bisa tercentang, sementara salinan lain masuk ke **Zona Tinjau Dulu** (`ScanZone.REVIEW`).
+- **Deteksi Foto Mirip & Buram (`DHashCalculator` & `SimilarPhotoFinder`):** Perhitungan *64-bit perceptual difference hash* (`dHash64` grayscale `9x8`) dengan *OOM-safe downsampling* (`inJustDecodeBounds` $\rightarrow$ `inSampleSize` $\sim 64\times64$ + `bitmap.recycle()`), penyimpanan `dHash64` ke `FileHashCacheEntity`, pengelompokan foto mirip/burst (*Hamming Distance* $\le 5$), dan deteksi foto buram berbasis varians tepi ke **Zona Tinjau Dulu**.
+- ***Smart APK Manager* (`SmartApkAnalyzer`):** Membaca metadata `.apk` (`packageName`, `versionName`, `versionCode`) via `PackageManager.getPackageArchiveInfo()`, mendeklarasikan `QUERY_ALL_PACKAGES`, mendeteksi pembatasan daftar paket oleh ROM OEM secara jujur di UI, serta memisahkan APK *"Sudah Terpasang (Versi Sama / Lebih Lama)"* (`ScanZone.SAFE`) dan *"Belum Terpasang / Versi Lebih Baru"* (`ScanZone.REVIEW`).
+- ***Cross-Brand Screenshot Manager* (`ScreenshotManagerAnalyzer`):** Deteksi folder screenshot lintas merk HP (One UI, HyperOS/MIUI, ColorOS, FuntouchOS, AOSP) dengan pratinjau grid Coil `3.7.0` dan filter usia (*Semua*, *> 30 hari*, *> 90 hari*) di **Zona Tinjau Dulu**.
+- ***CorpseFinder* & Dukungan Opsional Shizuku `13.1.5` (`ShizukuBridge` & `CorpseFinderAnalyzer`):** Pemindaian sisa folder aplikasi terhapus pada penyimpanan publik (`/sdcard/<NamaApp>`, `Android/media/<pkg>`) dengan pengecualian folder sistem standar dan `WhitelistMatcher`. Jika Shizuku aktif dan diizinkan, pemindaian diperluas secara aman ke `Android/data/<pkg>` dan `Android/obb/<pkg>`; bila tidak aktif, tampil penjelasan jujur tentang batasan Android 11+ disertai tombol opsional **Hubungkan Shizuku (Opsional)**.
+- **Integrasi Tab "Jelajah & Alat" & Pengujian Unit (`Robolectric 4.18.1`):** Penambahan 5 kartu alat baru di tab **Jelajah & Alat** serta unit test `ProgressiveFileHasherTest`, `DHashCalculatorTest`, `DuplicateAndApkAnalyzerTest`, dan `CorpseFinderAnalyzerTest`.
+
 ## [0.4.1] - 2026-12-16
 
 ### Ditambahkan
