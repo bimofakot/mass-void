@@ -12,10 +12,13 @@ import com.massvoid.massbim.MassVoidApp
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.AppIconManager
 import com.massvoid.massbim.core.util.LauncherIconStyle
+import com.massvoid.massbim.core.util.LocaleFormatters
 import com.massvoid.massbim.core.util.OemBatteryAdvice
 import com.massvoid.massbim.core.util.OemBatteryDetector
 import com.massvoid.massbim.core.util.StorageOverviewSnapshot
 import com.massvoid.massbim.data.local.dao.CleanupSummaryTuple
+import com.massvoid.massbim.data.local.dao.VoidTrashDao
+import com.massvoid.massbim.data.local.entity.VoidTrashEntity
 import com.massvoid.massbim.data.local.entity.WhitelistEntity
 import com.massvoid.massbim.data.preferences.MassVoidPreferencesRepository
 import com.massvoid.massbim.data.preferences.UserPreferencesState
@@ -44,6 +47,13 @@ import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
 import com.massvoid.massbim.domain.scanner.StorageVolumeDetector
 import com.massvoid.massbim.domain.scanner.ZoneFilter
+import com.massvoid.massbim.domain.trash.CleanupExecutionOutcome
+import com.massvoid.massbim.domain.trash.CleanupMode
+import com.massvoid.massbim.domain.trash.CleanupValidationSummary
+import com.massvoid.massbim.domain.trash.DisasterRecoveryCandidate
+import com.massvoid.massbim.domain.trash.HybridTrashEngine
+import com.massvoid.massbim.domain.trash.MediaStoreConsentAction
+import com.massvoid.massbim.domain.trash.PendingMediaStoreBatchConsent
 import com.massvoid.massbim.domain.update.AppUpdateCoordinator
 import com.massvoid.massbim.domain.update.ManualUpdateCheckStatus
 import com.massvoid.massbim.domain.update.UpdateUiState
@@ -51,6 +61,7 @@ import com.massvoid.massbim.data.remote.ReleaseUpdateInfo
 import com.massvoid.massbim.service.ScanForegroundService
 import com.massvoid.massbim.ui.screens.explore.ExploreScanUiState
 import com.massvoid.massbim.ui.theme.ThemeMode
+import com.massvoid.massbim.worker.TrashPurgeScheduler
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -79,6 +90,7 @@ sealed interface StorageDashboardUiState {
 data class UiSnackbarMessage(
     @param:StringRes val messageRes: Int,
     val formatArgs: List<Any> = emptyList(),
+    val rawMessage: String? = null,
 )
 
 class MainViewModel(
@@ -86,6 +98,8 @@ class MainViewModel(
     private val storageAuditRepository: StorageAuditRepository,
     private val whitelistRepository: WhitelistRepository,
     private val scanCoordinator: SpaceScanCoordinator,
+    private val hybridTrashEngine: HybridTrashEngine,
+    private val voidTrashDao: VoidTrashDao,
     private val appUpdateCoordinator: AppUpdateCoordinator,
     private val appContext: Context,
     private val minimumSupportedSdk: Int = Build.VERSION_CODES.O,
@@ -134,11 +148,37 @@ class MainViewModel(
     private val _exploreUiState = MutableStateFlow<ExploreScanUiState>(ExploreScanUiState.Idle)
     val exploreUiState: StateFlow<ExploreScanUiState> = _exploreUiState.asStateFlow()
 
+    val trashedItems: StateFlow<List<VoidTrashEntity>> = voidTrashDao.observeTrashed()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    private val _pendingCleanupConfirmation = MutableStateFlow<CleanupValidationSummary?>(null)
+    val pendingCleanupConfirmation: StateFlow<CleanupValidationSummary?> =
+        _pendingCleanupConfirmation.asStateFlow()
+
+    private val _isCleanupExecuting = MutableStateFlow(false)
+    val isCleanupExecuting: StateFlow<Boolean> = _isCleanupExecuting.asStateFlow()
+
+    private val _pendingMediaStoreConsent = MutableStateFlow<PendingMediaStoreBatchConsent?>(null)
+    val pendingMediaStoreConsent: StateFlow<PendingMediaStoreBatchConsent?> =
+        _pendingMediaStoreConsent.asStateFlow()
+
+    private val _disasterRecoveryCandidate = MutableStateFlow<DisasterRecoveryCandidate?>(null)
+    val disasterRecoveryCandidate: StateFlow<DisasterRecoveryCandidate?> =
+        _disasterRecoveryCandidate.asStateFlow()
+
+    private val _isTrashBusy = MutableStateFlow(false)
+    val isTrashBusy: StateFlow<Boolean> = _isTrashBusy.asStateFlow()
+
     val updateUiState: StateFlow<UpdateUiState> = appUpdateCoordinator.updateUiState
     val manualUpdateCheckStatus: StateFlow<ManualUpdateCheckStatus> = appUpdateCoordinator.manualCheckStatus
 
     private var activeLargeOldConfig = LargeOldFilterConfig()
     private var activeExploreCategory: ExploreToolCategory? = null
+    private var pendingCleanupCategoryLabel: String = "SAFE_JUNK"
 
     val storageDashboardState: StateFlow<StorageDashboardUiState> = combine(
         _rawOverview,
@@ -173,6 +213,9 @@ class MainViewModel(
         ShizukuBridge.addPermissionResultListener(shizukuPermissionListener)
         if (isDeviceSdkSupported) {
             refreshStorageStats()
+            viewModelScope.launch(Dispatchers.IO) {
+                val _ = TrashPurgeScheduler.ensureScheduled(appContext)
+            }
         }
     }
 
@@ -510,6 +553,261 @@ class MainViewModel(
         startExploreScan(category = category, isPullRefresh = true)
     }
 
+    fun requestExploreCleanupConfirmation() {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val selectedItems = ready.result.items.filter { it.id in ready.selectedIds && !it.isProtectedOriginal }
+        if (selectedItems.isEmpty()) return
+
+        viewModelScope.launch {
+            val summary = withContext(Dispatchers.IO) {
+                hybridTrashEngine.validateCandidates(selectedItems)
+            }
+            if (summary.validItems.isEmpty()) {
+                emitSnackbar(R.string.cleanup_snackbar_all_stale)
+                pruneMissingExploreItems()
+                return@launch
+            }
+            pendingCleanupCategoryLabel = ready.result.toolCategory.id
+            _pendingCleanupConfirmation.value = summary
+        }
+    }
+
+    fun dismissExploreCleanupConfirmation() {
+        _pendingCleanupConfirmation.value = null
+    }
+
+    fun confirmExecuteCleanup(mode: CleanupMode) {
+        val summary = _pendingCleanupConfirmation.value ?: return
+        _pendingCleanupConfirmation.value = null
+        val categoryLabel = pendingCleanupCategoryLabel
+        val targetItems = summary.validItems
+        val preSkippedCount = summary.skippedStaleItems.size
+
+        viewModelScope.launch {
+            _isCleanupExecuting.value = true
+            try {
+                val outcome = hybridTrashEngine.executeCleanup(
+                    candidates = targetItems,
+                    mode = mode,
+                    categoryLabel = categoryLabel,
+                )
+                handleCleanupOutcome(
+                    outcome = outcome.copy(
+                        skippedStaleCount = outcome.skippedStaleCount + preSkippedCount,
+                    ),
+                )
+            } finally {
+                if (_pendingMediaStoreConsent.value == null) {
+                    _isCleanupExecuting.value = false
+                }
+            }
+        }
+    }
+
+    fun onMediaStoreConsentResult() {
+        val pending = _pendingMediaStoreConsent.value ?: return
+        _pendingMediaStoreConsent.value = null
+
+        viewModelScope.launch {
+            _isCleanupExecuting.value = true
+            _isTrashBusy.value = true
+            try {
+                val outcome = hybridTrashEngine.completeMediaStoreConsentBatch(pending)
+                if (pending.action == MediaStoreConsentAction.RESTORE_FROM_TRASH) {
+                    if (outcome.pendingMediaStoreConsent != null) {
+                        _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
+                    } else {
+                        if (outcome.succeededCount > 0) {
+                            val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
+                            emitSnackbar(R.string.trash_restore_success, listOf(outcome.succeededCount, sizeDisplay))
+                        } else {
+                            emitSnackbar(R.string.cleanup_snackbar_cancelled)
+                        }
+                        refreshStorageStats()
+                        refreshTrashStateInternal()
+                    }
+                } else if (pending.categoryLabel == "TRASH_PURGE") {
+                    if (outcome.pendingMediaStoreConsent != null) {
+                        _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
+                    } else {
+                        if (outcome.succeededCount > 0) {
+                            val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
+                            emitSnackbar(R.string.trash_purge_success, listOf(outcome.succeededCount, sizeDisplay))
+                        } else {
+                            emitSnackbar(R.string.cleanup_snackbar_cancelled)
+                        }
+                        refreshStorageStats()
+                        refreshTrashStateInternal()
+                    }
+                } else {
+                    handleCleanupOutcome(outcome)
+                }
+            } finally {
+                if (_pendingMediaStoreConsent.value == null) {
+                    _isCleanupExecuting.value = false
+                    _isTrashBusy.value = false
+                }
+            }
+        }
+    }
+
+    private suspend fun handleCleanupOutcome(outcome: CleanupExecutionOutcome) {
+        pruneMissingExploreItems()
+        if (outcome.pendingMediaStoreConsent != null) {
+            _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
+            if (!outcome.errorMessage.isNullOrBlank()) {
+                emitRawSnackbar(outcome.errorMessage)
+            }
+            return
+        }
+
+        if (!outcome.errorMessage.isNullOrBlank() && outcome.succeededCount == 0) {
+            emitRawSnackbar(outcome.errorMessage)
+            return
+        }
+
+        val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.reclaimedBytes)
+        val uncompleted = outcome.failedCount + outcome.skippedStaleCount
+        when {
+            outcome.succeededCount > 0 && uncompleted > 0 -> {
+                emitSnackbar(
+                    R.string.cleanup_snackbar_partial,
+                    listOf(outcome.succeededCount, sizeDisplay, uncompleted),
+                )
+            }
+            outcome.succeededCount > 0 && outcome.mode == CleanupMode.PERMANENT_DELETE -> {
+                emitSnackbar(
+                    R.string.cleanup_snackbar_permanent,
+                    listOf(outcome.succeededCount, sizeDisplay),
+                )
+            }
+            outcome.succeededCount > 0 -> {
+                emitSnackbar(
+                    R.string.cleanup_snackbar_trashed,
+                    listOf(outcome.succeededCount, sizeDisplay),
+                )
+            }
+            else -> {
+                emitSnackbar(R.string.cleanup_snackbar_cancelled)
+            }
+        }
+
+        if (!outcome.errorMessage.isNullOrBlank() && outcome.succeededCount > 0) {
+            emitRawSnackbar(outcome.errorMessage)
+        }
+
+        refreshStorageStats()
+        refreshTrashStateInternal()
+    }
+
+    private fun pruneMissingExploreItems() {
+        val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
+        val remainingItems = ready.result.items.filter { item ->
+            File(item.canonicalPath).exists()
+        }
+        val remainingIds = remainingItems.map { it.id }.toSet()
+        _exploreUiState.value = ready.copy(
+            result = ready.result.copy(items = remainingItems),
+            selectedIds = ready.selectedIds.intersect(remainingIds),
+            isMultiSelectMode = ready.isMultiSelectMode && remainingIds.isNotEmpty(),
+        )
+    }
+
+    fun refreshTrashState() {
+        viewModelScope.launch {
+            _isTrashBusy.value = true
+            try {
+                refreshTrashStateInternal()
+            } finally {
+                _isTrashBusy.value = false
+            }
+        }
+    }
+
+    private suspend fun refreshTrashStateInternal() {
+        val _ = hybridTrashEngine.cleanupOrphanedEntries()
+        _disasterRecoveryCandidate.value = hybridTrashEngine.inspectDisasterRecoveryCandidate()
+    }
+
+    fun restoreTrashItems(items: List<VoidTrashEntity>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            _isTrashBusy.value = true
+            try {
+                val outcome = hybridTrashEngine.restoreTrashItems(items)
+                if (outcome.pendingMediaStoreConsent != null) {
+                    _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
+                } else {
+                    if (outcome.succeededCount > 0) {
+                        val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.affectedBytes)
+                        emitSnackbar(R.string.trash_restore_success, listOf(outcome.succeededCount, sizeDisplay))
+                    } else if (!outcome.errorMessage.isNullOrBlank()) {
+                        emitRawSnackbar(outcome.errorMessage)
+                    } else {
+                        emitSnackbar(R.string.cleanup_snackbar_cancelled)
+                    }
+                    refreshStorageStats()
+                    refreshTrashStateInternal()
+                }
+            } finally {
+                if (_pendingMediaStoreConsent.value == null) {
+                    _isTrashBusy.value = false
+                }
+            }
+        }
+    }
+
+    fun permanentlyDeleteTrashItems(items: List<VoidTrashEntity>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            _isTrashBusy.value = true
+            try {
+                val outcome = hybridTrashEngine.permanentlyDeleteTrashItems(items)
+                if (outcome.pendingMediaStoreConsent != null) {
+                    _pendingMediaStoreConsent.value = outcome.pendingMediaStoreConsent
+                } else {
+                    if (outcome.succeededCount > 0) {
+                        val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(appContext, outcome.affectedBytes)
+                        emitSnackbar(R.string.trash_purge_success, listOf(outcome.succeededCount, sizeDisplay))
+                    } else if (!outcome.errorMessage.isNullOrBlank()) {
+                        emitRawSnackbar(outcome.errorMessage)
+                    } else {
+                        emitSnackbar(R.string.cleanup_snackbar_cancelled)
+                    }
+                    refreshStorageStats()
+                    refreshTrashStateInternal()
+                }
+            } finally {
+                if (_pendingMediaStoreConsent.value == null) {
+                    _isTrashBusy.value = false
+                }
+            }
+        }
+    }
+
+    fun recoverTrashFromManifest() {
+        viewModelScope.launch {
+            _isTrashBusy.value = true
+            try {
+                val recovered = hybridTrashEngine.recoverFromManifest()
+                _disasterRecoveryCandidate.value = hybridTrashEngine.inspectDisasterRecoveryCandidate()
+                if (recovered > 0) {
+                    emitSnackbar(R.string.trash_recovery_success, listOf(recovered))
+                }
+            } finally {
+                _isTrashBusy.value = false
+            }
+        }
+    }
+
+    fun setTrashRetentionDays(days: Int) {
+        viewModelScope.launch {
+            val sanitized = MassVoidPreferencesRepository.sanitizeRetentionDays(days)
+            preferencesRepository.setTrashRetentionDays(sanitized)
+            emitSnackbar(R.string.settings_trash_retention_updated, listOf(sanitized))
+        }
+    }
+
     fun acceptConsent() {
         viewModelScope.launch {
             preferencesRepository.acceptConsent()
@@ -775,6 +1073,19 @@ class MainViewModel(
         }
     }
 
+    private fun emitRawSnackbar(message: String) {
+        val item = UiSnackbarMessage(
+            messageRes = R.string.app_name,
+            rawMessage = message,
+        )
+        val emitted = _snackbarEvents.tryEmit(item)
+        if (!emitted) {
+            viewModelScope.launch {
+                _snackbarEvents.emit(item)
+            }
+        }
+    }
+
     private fun takePersistableSafPermission(uri: Uri) {
         val resolver = appContext.contentResolver
         val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -798,6 +1109,8 @@ class MainViewModel(
                 storageAuditRepository = app.storageAuditRepository,
                 whitelistRepository = app.whitelistRepository,
                 scanCoordinator = app.scanCoordinator,
+                hybridTrashEngine = app.hybridTrashEngine,
+                voidTrashDao = app.database.voidTrashDao(),
                 appUpdateCoordinator = app.appUpdateCoordinator,
                 appContext = app.applicationContext,
             ) as T

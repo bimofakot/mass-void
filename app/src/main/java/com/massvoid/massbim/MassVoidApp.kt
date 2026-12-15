@@ -6,6 +6,7 @@ import com.massvoid.massbim.data.preferences.MassVoidPreferencesRepository
 import com.massvoid.massbim.data.repository.StorageAuditRepository
 import com.massvoid.massbim.data.repository.WhitelistRepository
 import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
+import com.massvoid.massbim.domain.trash.HybridTrashEngine
 import com.massvoid.massbim.domain.update.AppUpdateCoordinator
 
 class MassVoidApp : Application() {
@@ -36,6 +37,15 @@ class MassVoidApp : Application() {
             appContext = applicationContext,
             whitelistRepository = whitelistRepository,
             fileHashCacheDao = database.fileHashCacheDao(),
+        )
+    }
+
+    val hybridTrashEngine: HybridTrashEngine by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HybridTrashEngine(
+            appContext = applicationContext,
+            voidTrashDao = database.voidTrashDao(),
+            cleanupHistoryDao = database.cleanupHistoryDao(),
+            preferencesRepository = preferencesRepository,
         )
     }
 

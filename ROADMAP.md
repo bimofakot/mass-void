@@ -44,7 +44,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
 
 ### Fase 3: Penghapusan Aman & Alat Utilitas
 
-- [ ] **v0.6.0 — *Hybrid Safe Trash* & *Disaster Recovery***
+- [x] **v0.6.0 — *Hybrid Safe Trash* & *Disaster Recovery***
   - Dialog konfirmasi transparan + pilihan *Pindah ke Trash* atau *Hapus Permanen*.
   - Tier 1 Media Android 11+ (`MediaStore.createTrashRequest()` batching) & Tier 2 Non-Media/SD (`.massvoid_trash/` UUID + `.nomedia` + `PENDING_TRASH`).
   - Jurnal atomik `.trash_manifest.json`, tab **Trash** (*Restore*, *WorkManager auto-purge* 7/14/30 hari), & `MediaScannerConnection`.

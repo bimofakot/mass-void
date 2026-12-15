@@ -56,7 +56,7 @@
     <string name="home_disk_block_logical">Ukuran Logis</string>
     <string name="home_reclaimed_title">Riwayat Ruang Dihemat</string>
     <string name="home_reclaimed_empty">Belum ada sesi pembersihan</string>
-    <string name="home_reclaimed_empty_desc">Riwayat dari CleanupHistory akan tercatat jujur di sini setelah mesin pembersihan aktif pada rilis berikutnya.</string>
+    <string name="home_reclaimed_empty_desc">Riwayat penghematan ruang dari Hybrid Safe Trash dan Auto-Purge akan tercatat jujur di sini setelah sesi pembersihan pertama.</string>
     <string name="home_reclaimed_sessions">%1$d sesi pembersihan</string>
 
     <!-- Jelajah & Alat -->
@@ -69,8 +69,8 @@
     <!-- Trash -->
     <string name="trash_title">Trash</string>
     <string name="trash_subtitle">Brankas pemulihan lokal (.massvoid_trash)</string>
-    <string name="trash_empty_title">Trash masih kosong &amp; siap pakai</string>
-    <string name="trash_empty_desc">Database VoidTrashEntity sudah siap, dan alur Hybrid Safe Trash serta Restore file akan aktif mulai v0.6.0.</string>
+    <string name="trash_empty_title">Trash masih kosong</string>
+    <string name="trash_empty_desc">Berkas yang kamu pindahkan ke Trash akan disimpan aman selama %1$d hari sebelum Auto-Purge otomatis membersihkannya.</string>
     <string name="trash_upcoming_header">Rencana Fitur Trash</string>
 
     <!-- Bottom Sheet Preview Modul -->
@@ -189,8 +189,8 @@
     <string name="scan_notif_text_progress">%1$d file • %2$s</string>
     <string name="scan_notif_action_stop">Hentikan</string>
 
-    <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, Duplikat, APK, Screenshot, & CorpseFinder (v0.4.0–v0.5.0) -->
-    <string name="explore_active_tools_header">Alat Pemindai Aktif (v0.5.0)</string>
+    <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, Duplikat, APK, Screenshot, & CorpseFinder (v0.4.0–v0.6.0) -->
+    <string name="explore_active_tools_header">Alat Pemindai Aktif (v0.6.0)</string>
     <string name="explore_scan_all_cta">Scan Sampah &amp; Messenger Cepat</string>
     <string name="explore_tool_safe_junk_title">Sampah Aman &amp; Temp</string>
     <string name="explore_tool_safe_junk_desc">.thumbnails, file temp (&gt;10 mnt), 0 Byte, folder kosong, &amp; residu .trashed-*</string>
@@ -258,9 +258,9 @@
     <string name="explore_threshold_mb">%1$d MB</string>
     <string name="explore_threshold_days">%1$d hari</string>
     <string name="explore_bottom_selected_count">%1$d item siap bersih</string>
-    <string name="explore_bottom_cta">Tinjau Audit (%1$s)</string>
+    <string name="explore_bottom_cta">Bersihkan (%1$s)</string>
     <string name="explore_audit_dialog_title">Ringkasan Audit Siap Bersih</string>
-    <string name="explore_audit_dialog_body">Kamu memilih %1$d item (%2$s blok disk fisik): %3$d dari Zona Aman dan %4$d dari Zona Tinjau Dulu.\n\nSesuai peta jalan jujur Mass Void, eksekusi pindah ke Hybrid Safe Trash 3-Tier baru akan aktif di rilis v0.6.0. Belum ada file yang diubah atau dihapus pada versi v0.5.0 ini.</string>
+    <string name="explore_audit_dialog_body">Kamu memilih %1$d item (%2$s blok disk fisik): %3$d dari Zona Aman dan %4$d dari Zona Tinjau Dulu.</string>
     <string name="explore_audit_dialog_close">Mengerti</string>
     <string name="explore_whitelist_protected_snackbar">Folder \"%1$s\" dilindungi ke Whitelist dan dikeluarkan dari hasil</string>
     <string name="explore_folder_selected_snackbar">%1$d item dalam folder \"%2$s\" dipilih</string>
@@ -300,4 +300,60 @@
     <string name="update_ready_install_body">Mass Void %1$s lolos verifikasi SHA-256 &amp; sertifikat. Ketuk Pasang Sekarang jika installer belum terbuka.</string>
     <string name="update_ready_install_action">Pasang Sekarang</string>
     <string name="update_error_title">Pembaruan Gagal</string>
+
+    <!-- Hybrid Safe Trash, Konfirmasi Transparan, Restore, & Auto-Purge (v0.6.0) -->
+    <string name="cleanup_confirm_title">Konfirmasi Pembersihan</string>
+    <string name="cleanup_confirm_summary">%1$d item terverifikasi dengan total ukuran fisik %2$s (blok disk nyata).</string>
+    <string name="cleanup_confirm_skipped_note">%1$d item dilewati otomatis karena baru saja berubah atau belum melewati masa tenggang aman.</string>
+    <string name="cleanup_confirm_paths_header">Ringkasan Lokasi Asli</string>
+    <string name="cleanup_confirm_more_paths">+ %1$d berkas lainnya</string>
+    <string name="cleanup_confirm_mode_header">Metode Pembersihan</string>
+    <string name="cleanup_mode_trash_title">Pindahkan ke Trash (Default)</string>
+    <string name="cleanup_mode_trash_desc">Disimpan aman di brankas lokal / MediaStore dan bisa dipulihkan sebelum Auto-Purge (%1$d hari).</string>
+    <string name="cleanup_mode_permanent_title">Hapus Permanen</string>
+    <string name="cleanup_mode_permanent_desc">Langsung menghapus berkas dari penyimpanan tanpa masuk Trash.</string>
+    <string name="cleanup_mode_permanent_warning">Perhatian: Berkas yang dihapus permanen tidak dapat dipulihkan lagi lewat tab Trash.</string>
+    <string name="cleanup_confirm_action_trash">Pindahkan ke Trash</string>
+    <string name="cleanup_confirm_action_permanent">Hapus Permanen</string>
+    <string name="cleanup_confirm_cancel">Batal</string>
+    <string name="cleanup_snackbar_trashed">%1$d item (%2$s) dipindahkan ke Trash</string>
+    <string name="cleanup_snackbar_permanent">%1$d item (%2$s) dihapus permanen</string>
+    <string name="cleanup_snackbar_partial">%1$d item (%2$s) berhasil diproses (%3$d dilewati/batal)</string>
+    <string name="cleanup_snackbar_cancelled">Tidak ada item yang disetujui atau dipindahkan</string>
+    <string name="cleanup_snackbar_all_stale">Semua item terpilih sudah berubah. Silakan pindai ulang.</string>
+
+    <string name="trash_notif_channel_name">Ringkasan Pembersihan &amp; Trash</string>
+    <string name="trash_notif_channel_desc">Notifikasi ringkas saat berkas dipindahkan ke Trash atau dibersihkan.</string>
+    <string name="trash_notif_title">Pembersihan Mass Void selesai</string>
+    <string name="trash_notif_body_trashed">%1$d item (%2$s) dipindahkan aman ke Trash.</string>
+    <string name="trash_notif_body_permanent">%1$d item (%2$s) dihapus permanen.</string>
+
+    <string name="trash_retention_pill">Auto-Purge terjadwal: tiap %1$d hari</string>
+    <string name="trash_summary_count_size">%1$d item • %2$s</string>
+    <string name="trash_empty_all_cta">Kosongkan Trash</string>
+    <string name="trash_select_all">Pilih Semua</string>
+    <string name="trash_clear_selection">Batal Pilih</string>
+    <string name="trash_restore_action">Pulihkan</string>
+    <string name="trash_restore_selected">Pulihkan (%1$d)</string>
+    <string name="trash_delete_forever_action">Hapus Permanen</string>
+    <string name="trash_delete_selected">Hapus (%1$d)</string>
+    <string name="trash_tier_mediastore">MediaStore</string>
+    <string name="trash_tier_private">Brankas Lokal</string>
+    <string name="trash_days_remaining">Sisa %1$d hari</string>
+    <string name="trash_expiring_today">Segera dihapus otomatis</string>
+    <string name="trash_recovery_title">Ditemukan Cadangan Trash Sebelumnya</string>
+    <string name="trash_recovery_desc">Ditemukan %1$d berkas (%2$s) di .trash_manifest.json yang belum tercatat di daftar Trash aplikasi.</string>
+    <string name="trash_recovery_cta">Pulihkan Daftar Trash</string>
+    <string name="trash_recovery_success">%1$d catatan Trash dipulihkan dari manifest</string>
+    <string name="trash_restore_success">%1$d item (%2$s) dipulihkan ke lokasi asalnya</string>
+    <string name="trash_purge_success">%1$d item (%2$s) dihapus permanen dari Trash</string>
+    <string name="trash_confirm_purge_title">Hapus Permanen dari Trash?</string>
+    <string name="trash_confirm_purge_body">%1$d item (%2$s) akan dihapus permanen dan tidak dapat dipulihkan lagi.</string>
+    <string name="trash_confirm_purge_all_body">Seluruh %1$d item di Trash (%2$s) akan dihapus permanen dan tidak bisa dikembalikan.</string>
+
+    <string name="settings_section_trash_retention">Retensi Auto-Purge Trash</string>
+    <string name="settings_trash_retention_desc">Item di dalam Trash akan dihapus permanen otomatis oleh WorkManager setelah melewati batas hari aman berikut.</string>
+    <string name="settings_trash_retention_days">%1$d hari</string>
+    <string name="settings_trash_retention_days_default">%1$d hari (Default)</string>
+    <string name="settings_trash_retention_updated">Retensi Auto-Purge Trash diubah ke %1$d hari</string>
 </resources>

@@ -44,6 +44,12 @@ class MainActivity : ComponentActivity() {
             val pendingRestorePayload by viewModel.pendingRestorePayload.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
             val exploreState by viewModel.exploreUiState.collectAsStateWithLifecycle()
+            val pendingCleanupSummary by viewModel.pendingCleanupConfirmation.collectAsStateWithLifecycle()
+            val isCleanupExecuting by viewModel.isCleanupExecuting.collectAsStateWithLifecycle()
+            val pendingMediaStoreConsent by viewModel.pendingMediaStoreConsent.collectAsStateWithLifecycle()
+            val trashedItems by viewModel.trashedItems.collectAsStateWithLifecycle()
+            val disasterRecoveryCandidate by viewModel.disasterRecoveryCandidate.collectAsStateWithLifecycle()
+            val isTrashBusy by viewModel.isTrashBusy.collectAsStateWithLifecycle()
             val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
             val manualUpdateCheckStatus by viewModel.manualUpdateCheckStatus.collectAsStateWithLifecycle()
 
@@ -126,11 +132,26 @@ class MainActivity : ComponentActivity() {
                             onConnectShizukuForCorpseFinder = viewModel::connectShizukuForCorpseFinder,
                             onResetExploreFilters = viewModel::resetExploreFilters,
                             onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
+                            pendingCleanupSummary = pendingCleanupSummary,
+                            isCleanupExecuting = isCleanupExecuting,
+                            pendingMediaStoreConsent = pendingMediaStoreConsent,
+                            onRequestCleanupConfirmation = viewModel::requestExploreCleanupConfirmation,
+                            onConfirmCleanup = viewModel::confirmExecuteCleanup,
+                            onDismissCleanupConfirmation = viewModel::dismissExploreCleanupConfirmation,
+                            onMediaStoreConsentCompleted = viewModel::onMediaStoreConsentResult,
+                            trashedItems = trashedItems,
+                            disasterRecoveryCandidate = disasterRecoveryCandidate,
+                            isTrashBusy = isTrashBusy,
+                            onRefreshTrashState = viewModel::refreshTrashState,
+                            onRestoreTrashItems = viewModel::restoreTrashItems,
+                            onPermanentlyDeleteTrashItems = viewModel::permanentlyDeleteTrashItems,
+                            onRecoverTrashFromManifest = viewModel::recoverTrashFromManifest,
                             manualUpdateCheckStatus = manualUpdateCheckStatus,
                             onCheckForUpdates = viewModel::checkForUpdatesManually,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                             onSelectLauncherIcon = viewModel::setLauncherIconStyle,
+                            onSelectTrashRetentionDays = viewModel::setTrashRetentionDays,
                             onAddWhitelistSafUri = viewModel::addWhitelistFromSafUri,
                             onAddWhitelistInternalDir = viewModel::addWhitelistFromInternalPicker,
                             onRemoveWhitelistEntry = viewModel::removeWhitelistEntry,

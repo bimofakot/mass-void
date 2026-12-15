@@ -60,6 +60,8 @@ import com.massvoid.massbim.domain.scanner.ScanFindingItem
 import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
 import com.massvoid.massbim.domain.scanner.ZoneFilter
+import com.massvoid.massbim.domain.trash.CleanupMode
+import com.massvoid.massbim.domain.trash.CleanupValidationSummary
 import com.massvoid.massbim.ui.components.ModulePreviewBottomSheet
 import com.massvoid.massbim.ui.components.SkeletonShimmerCard
 import com.massvoid.massbim.ui.components.rememberStoragePermissionLauncher
@@ -154,6 +156,12 @@ fun ExploreScreen(
     onConnectShizuku: () -> Unit,
     onResetFilters: () -> Unit,
     onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
+    pendingCleanupSummary: CleanupValidationSummary?,
+    trashRetentionDays: Int,
+    isCleanupExecuting: Boolean,
+    onRequestCleanupConfirmation: () -> Unit,
+    onConfirmCleanup: (CleanupMode) -> Unit,
+    onDismissCleanupConfirmation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val permissionLauncher = rememberStoragePermissionLauncher {
@@ -182,6 +190,12 @@ fun ExploreScreen(
                 onConnectShizuku = onConnectShizuku,
                 onResetFilters = onResetFilters,
                 onLargeOldConfigChange = onLargeOldConfigChange,
+                pendingCleanupSummary = pendingCleanupSummary,
+                trashRetentionDays = trashRetentionDays,
+                isCleanupExecuting = isCleanupExecuting,
+                onRequestCleanupConfirmation = onRequestCleanupConfirmation,
+                onConfirmCleanup = onConfirmCleanup,
+                onDismissCleanupConfirmation = onDismissCleanupConfirmation,
                 modifier = modifier,
             )
         }

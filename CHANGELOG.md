@@ -2,6 +2,20 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-16
+
+### Ditambahkan
+- **Mesin *Hybrid Safe Trash* 3-Tier (`domain/trash/`):**
+  - **Validasi Ulang & Dialog Konfirmasi Transparan:** Memeriksa ulang keabsahan berkas (`isStillValidForCleanup`) sebelum eksekusi dan menampilkan ringkasan item, total blok disk fisik (`DiskBlockStat` + `id-ID`), daftar path asli ringkas, serta pilihan mode **Pindahkan ke Trash (Default)** atau **Hapus Permanen**.
+  - **Tier 1 Media Android 11+ (`MediaStore.createTrashRequest()`):** Memecah permintaan trash media menjadi batch maksimal **100 URI** (`chunked(100)`) untuk mencegah `TransactionTooLargeException`, menangani *partial cancel* sistem secara jujur, dan mencatat ke `VoidTrashEntity` (`tierType = "MEDIASTORE"`).
+  - **Tier 2 Non-Media, Android 8–10, & MicroSD (`.massvoid_trash/`):** Menyimpan file/folder dengan nama UUID unik dan `.nomedia`, memeriksa sisa ruang (`usableSpace > (fileSize * 1.1)`), memakai *Two-Phase Commit* di Room 3 (`PENDING_TRASH` $\rightarrow$ `TRASHED`), serta menulis jurnal `.trash_manifest.json` secara atomik via `.trash_manifest.json.tmp` (`Locale.ROOT`) dan `FileSafeguards.safeRenameTo()`.
+  - **Tier 3 Hapus Permanen & Sinkronisasi Galeri:** Penghapusan permanen via `FileSafeguards` dan pemanggilan `MediaScannerConnection.scanFile()` untuk mencegah *ghost thumbnail* di Galeri, lengkap dengan pencatatan ke `CleanupHistoryEntity`, Snackbar hasil, dan notifikasi ringkas.
+- **Tab "Trash" Lengkap, *Restore*, *Orphan Cleanup*, & *Disaster Recovery*:**
+  - Daftar item `TRASHED` dengan ukuran fisik, path asli ringkas, dan sisa hari sebelum *Auto-Purge*, tombol **Restore** (membuat ulang folder induk via `FileSafeguards.safeMkdirs()` serta mendukung pemulihan `MediaStore` API 30+), serta aksi hapus permanen / **Kosongkan Trash**.
+  - Pembersih catatan yatim otomatis (*Orphan Cleanup*) jika berkas fisik di `.massvoid_trash/` telah dihapus dari luar aplikasi, serta fitur **Disaster Recovery** untuk mengimpor kembali daftar Trash dari `.trash_manifest.json` jika database `VoidTrashEntity` kosong.
+- **Auto-Purge Terjadwal (`WorkManager 2.12.0`):** `TrashPurgeWorker` terjadwal tiap 24 jam (`ExistingPeriodicWorkPolicy.KEEP`) dan pengaturan **Retensi Auto-Purge Trash** (`7 / 14 / 30 hari`, default `14 hari`) di tab Pengaturan (DataStore).
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `HybridTrashEngineTest`, `TrashManifestJournalTest`, dan `TrashRetentionPolicyTest`.
+
 ## [0.5.0] - 2026-12-16
 
 ### Ditambahkan

@@ -67,24 +67,5 @@ object RoadmapCatalog {
         ),
     )
 
-    val trashModules: List<UpcomingModuleSpec> = listOf(
-        UpcomingModuleSpec(
-            id = "void_trash_restore",
-            title = "Hybrid Safe Trash & Restore 1-Ketuk",
-            summary = "Karantina MediaStore.createTrashRequest() dan .massvoid_trash/ dengan manifest pemulihan.",
-            details = "Didukung VoidTrashEntity di database Room 3 (WAL) dan .trash_manifest.json untuk pemulihan aman sebelum dihapus permanen.",
-            targetVersion = "v0.6.0",
-            area = ModuleArea.TRASH,
-            icon = Icons.Outlined.RestoreFromTrash,
-        ),
-        UpcomingModuleSpec(
-            id = "void_trash_auto_purge",
-            title = "Pembersihan Otomatis Trash Kedaluwarsa",
-            summary = "Auto-purge terjadwal via WorkManager untuk item Trash yang melewati batas hari aman.",
-            details = "Setiap penghapusan permanen memakai FileSafeguards untuk memverifikasi hasil Boolean dan mencatat penghematan nyata ke CleanupHistoryEntity.",
-            targetVersion = "v0.6.0",
-            area = ModuleArea.TRASH,
-            icon = Icons.Outlined.AutoDelete,
-        ),
-    )
+    val trashModules: List<UpcomingModuleSpec> = emptyList()
 }

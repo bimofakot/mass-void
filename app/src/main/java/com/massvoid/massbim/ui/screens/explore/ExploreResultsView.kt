@@ -99,6 +99,9 @@ import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.ScanZone
 import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
 import com.massvoid.massbim.domain.scanner.ZoneFilter
+import com.massvoid.massbim.domain.trash.CleanupMode
+import com.massvoid.massbim.domain.trash.CleanupValidationSummary
+import com.massvoid.massbim.ui.components.CleanupConfirmDialog
 import com.massvoid.massbim.ui.components.SafeMediaPreviewBottomSheet
 import com.massvoid.massbim.ui.theme.LocalReduceMotion
 import com.massvoid.massbim.ui.theme.MassVoidTextStyles
@@ -125,6 +128,12 @@ fun ExploreResultsView(
     onConnectShizuku: () -> Unit,
     onResetFilters: () -> Unit,
     onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
+    pendingCleanupSummary: CleanupValidationSummary?,
+    trashRetentionDays: Int,
+    isCleanupExecuting: Boolean,
+    onRequestCleanupConfirmation: () -> Unit,
+    onConfirmCleanup: (CleanupMode) -> Unit,
+    onDismissCleanupConfirmation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler {
@@ -138,7 +147,6 @@ fun ExploreResultsView(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var previewItem by remember { mutableStateOf<ScanFindingItem?>(null) }
-    var showAuditConfirmDialog by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
 
     val filteredItems = remember(state.result.items, state.filterSort) {
@@ -573,8 +581,8 @@ fun ExploreResultsView(
                         }
 
                         Button(
-                            onClick = { showAuditConfirmDialog = true },
-                            enabled = selectedItems.isNotEmpty(),
+                            onClick = onRequestCleanupConfirmation,
+                            enabled = selectedItems.isNotEmpty() && !isCleanupExecuting,
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("explore_bottom_review_button"),
@@ -602,29 +610,12 @@ fun ExploreResultsView(
         )
     }
 
-    if (showAuditConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showAuditConfirmDialog = false },
-            title = { Text(text = stringResource(R.string.explore_audit_dialog_title)) },
-            text = {
-                Text(
-                    text = stringResource(
-                        R.string.explore_audit_dialog_body,
-                        selectedItems.size,
-                        LocaleFormatters.formatFileSizeDisplay(context, selectedDiskBytes),
-                        selectedSafeCount,
-                        selectedReviewCount,
-                    ),
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showAuditConfirmDialog = false },
-                    modifier = Modifier.height(48.dp),
-                ) {
-                    Text(text = stringResource(R.string.explore_audit_dialog_close))
-                }
-            },
+    pendingCleanupSummary?.let { summary ->
+        CleanupConfirmDialog(
+            summary = summary,
+            retentionDays = trashRetentionDays,
+            onConfirm = onConfirmCleanup,
+            onDismiss = onDismissCleanupConfirmation,
         )
     }
 }

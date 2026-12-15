@@ -83,6 +83,7 @@ fun SettingsScreen(
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
+    onSelectTrashRetentionDays: (Int) -> Unit,
     onOpenWhitelist: () -> Unit,
     onExportBackupUri: (Uri) -> Unit,
     onImportBackupUri: (Uri) -> Unit,
@@ -191,6 +192,55 @@ fun SettingsScreen(
                             contentDescription = stringResource(R.string.settings_whitelist_open_desc),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                }
+            }
+
+            item(key = "settings_trash_retention") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_section_trash_retention),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_trash_retention_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlexBox(
+                            modifier = Modifier.fillMaxWidth(),
+                            config = {
+                                wrap(FlexWrap.Wrap)
+                                gap(8.dp)
+                            },
+                        ) {
+                            for (days in listOf(7, 14, 30)) {
+                                val label = if (days == 14) {
+                                    stringResource(R.string.settings_trash_retention_days_default, days)
+                                } else {
+                                    stringResource(R.string.settings_trash_retention_days, days)
+                                }
+                                ThemeModeChip(
+                                    label = label,
+                                    selected = preferences.trashRetentionDays == days,
+                                    onClick = { onSelectTrashRetentionDays(days) },
+                                    modifier = Modifier.testTag("settings_trash_retention_$days"),
+                                )
+                            }
+                        }
                     }
                 }
             }

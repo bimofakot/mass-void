@@ -74,6 +74,7 @@ object SafeJunkScanner {
         expectedSize: Long,
         expectedLastModified: Long,
         nowMs: Long = System.currentTimeMillis(),
+        allowNonEmptyDirectory: Boolean = false,
     ): Boolean {
         if (!file.exists()) return false
         if (NonRecursiveFileWalker.isSymbolicLink(file)) return false
@@ -81,6 +82,7 @@ object SafeJunkScanner {
         if (file.isDirectory) {
             val currentModified = file.lastModified()
             if (currentModified != expectedLastModified) return false
+            if (allowNonEmptyDirectory) return true
             val children = runCatching { file.listFiles() }.getOrNull() ?: return false
             return children.isEmpty()
         }

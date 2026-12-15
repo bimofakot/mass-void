@@ -1,6 +1,9 @@
 package com.massvoid.massbim.ui.navigation
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,6 +49,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.LauncherIconStyle
 import com.massvoid.massbim.core.util.OemBatteryAdvice
+import com.massvoid.massbim.data.local.entity.VoidTrashEntity
 import com.massvoid.massbim.data.local.entity.WhitelistEntity
 import com.massvoid.massbim.data.preferences.UserPreferencesState
 import com.massvoid.massbim.domain.MassVoidBackupPayload
@@ -59,6 +63,10 @@ import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.ScreenshotAgeFilter
 import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.ZoneFilter
+import com.massvoid.massbim.domain.trash.CleanupMode
+import com.massvoid.massbim.domain.trash.CleanupValidationSummary
+import com.massvoid.massbim.domain.trash.DisasterRecoveryCandidate
+import com.massvoid.massbim.domain.trash.PendingMediaStoreBatchConsent
 import com.massvoid.massbim.domain.update.ManualUpdateCheckStatus
 import com.massvoid.massbim.ui.StorageDashboardUiState
 import com.massvoid.massbim.ui.UiSnackbarMessage
@@ -166,11 +174,26 @@ fun MassVoidMainShell(
     onConnectShizukuForCorpseFinder: () -> Unit,
     onResetExploreFilters: () -> Unit,
     onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
+    pendingCleanupSummary: CleanupValidationSummary?,
+    isCleanupExecuting: Boolean,
+    pendingMediaStoreConsent: PendingMediaStoreBatchConsent?,
+    onRequestCleanupConfirmation: () -> Unit,
+    onConfirmCleanup: (CleanupMode) -> Unit,
+    onDismissCleanupConfirmation: () -> Unit,
+    onMediaStoreConsentCompleted: () -> Unit,
+    trashedItems: List<VoidTrashEntity>,
+    disasterRecoveryCandidate: DisasterRecoveryCandidate?,
+    isTrashBusy: Boolean,
+    onRefreshTrashState: () -> Unit,
+    onRestoreTrashItems: (List<VoidTrashEntity>) -> Unit,
+    onPermanentlyDeleteTrashItems: (List<VoidTrashEntity>) -> Unit,
+    onRecoverTrashFromManifest: () -> Unit,
     manualUpdateCheckStatus: ManualUpdateCheckStatus,
     onCheckForUpdates: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
+    onSelectTrashRetentionDays: (Int) -> Unit,
     onAddWhitelistSafUri: (Uri) -> Unit,
     onAddWhitelistInternalDir: (File) -> Unit,
     onRemoveWhitelistEntry: (WhitelistEntity) -> Unit,
@@ -187,10 +210,28 @@ fun MassVoidMainShell(
     val currentKey = backStack.lastOrNull() ?: HomeKey
     val activeTabKey = if (currentKey is WhitelistKey) SettingsKey else currentKey
 
+    val mediaStoreConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) {
+        onMediaStoreConsentCompleted()
+    }
+
+    LaunchedEffect(pendingMediaStoreConsent) {
+        val consent = pendingMediaStoreConsent ?: return@LaunchedEffect
+        val launched = runCatching {
+            val request = IntentSenderRequest.Builder(consent.intentSender).build()
+            mediaStoreConsentLauncher.launch(request)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            onMediaStoreConsentCompleted()
+        }
+    }
+
     LaunchedEffect(snackbarEvents) {
         snackbarEvents.collect { event ->
             val args = event.formatArgs.toTypedArray()
-            val message = if (args.isEmpty()) {
+            val message = event.rawMessage ?: if (args.isEmpty()) {
                 context.getString(event.messageRes)
             } else {
                 context.getString(event.messageRes, *args)
@@ -328,11 +369,26 @@ fun MassVoidMainShell(
                                     onConnectShizuku = onConnectShizukuForCorpseFinder,
                                     onResetFilters = onResetExploreFilters,
                                     onLargeOldConfigChange = onUpdateLargeOldConfig,
+                                    pendingCleanupSummary = pendingCleanupSummary,
+                                    trashRetentionDays = preferences.trashRetentionDays,
+                                    isCleanupExecuting = isCleanupExecuting,
+                                    onRequestCleanupConfirmation = onRequestCleanupConfirmation,
+                                    onConfirmCleanup = onConfirmCleanup,
+                                    onDismissCleanupConfirmation = onDismissCleanupConfirmation,
                                 )
                             }
 
                             is TrashKey -> NavEntry(key) {
-                                TrashScreen()
+                                TrashScreen(
+                                    trashedItems = trashedItems,
+                                    retentionDays = preferences.trashRetentionDays,
+                                    disasterRecoveryCandidate = disasterRecoveryCandidate,
+                                    isTrashBusy = isTrashBusy,
+                                    onRefreshTrashState = onRefreshTrashState,
+                                    onRestoreItems = onRestoreTrashItems,
+                                    onPermanentlyDeleteItems = onPermanentlyDeleteTrashItems,
+                                    onRecoverFromManifest = onRecoverTrashFromManifest,
+                                )
                             }
 
                             is SettingsKey -> NavEntry(key) {
@@ -345,6 +401,7 @@ fun MassVoidMainShell(
                                     onSelectThemeMode = onSelectThemeMode,
                                     onToggleDynamicColor = onToggleDynamicColor,
                                     onSelectLauncherIcon = onSelectLauncherIcon,
+                                    onSelectTrashRetentionDays = onSelectTrashRetentionDays,
                                     onOpenWhitelist = {
                                         if (backStack.lastOrNull() != WhitelistKey) {
                                             backStack.add(WhitelistKey)

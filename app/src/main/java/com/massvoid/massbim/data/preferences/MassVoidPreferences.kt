@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.massvoid.massbim.core.util.LauncherIconStyle
@@ -24,6 +25,7 @@ data class UserPreferencesState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
     val launcherIconStyle: LauncherIconStyle = LauncherIconStyle.DEFAULT,
+    val trashRetentionDays: Int = MassVoidPreferencesRepository.DEFAULT_TRASH_RETENTION_DAYS,
 )
 
 data class CachedReleaseMetadata(
@@ -33,12 +35,26 @@ data class CachedReleaseMetadata(
 
 class MassVoidPreferencesRepository(private val context: Context) {
 
+    companion object {
+        const val DEFAULT_TRASH_RETENTION_DAYS: Int = 14
+        val ALLOWED_TRASH_RETENTION_DAYS: List<Int> = listOf(7, 14, 30)
+
+        fun sanitizeRetentionDays(rawDays: Int?): Int {
+            return if (rawDays != null && rawDays in ALLOWED_TRASH_RETENTION_DAYS) {
+                rawDays
+            } else {
+                DEFAULT_TRASH_RETENTION_DAYS
+            }
+        }
+    }
+
     private object Keys {
         val CONSENT_ACCEPTED = booleanPreferencesKey("consent_accepted")
         val PERMISSION_PROMPT_HANDLED = booleanPreferencesKey("permission_prompt_handled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
         val LAUNCHER_ICON_STYLE = stringPreferencesKey("launcher_icon_style")
+        val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
         val LAST_UPDATE_ETAG = stringPreferencesKey("last_update_etag")
         val LAST_CHECKED_RELEASE_JSON = stringPreferencesKey("last_checked_release_json")
     }
@@ -51,6 +67,7 @@ class MassVoidPreferencesRepository(private val context: Context) {
             themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
             dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false,
             launcherIconStyle = LauncherIconStyle.fromKey(prefs[Keys.LAUNCHER_ICON_STYLE]),
+            trashRetentionDays = sanitizeRetentionDays(prefs[Keys.TRASH_RETENTION_DAYS]),
         )
     }
 
@@ -60,6 +77,11 @@ class MassVoidPreferencesRepository(private val context: Context) {
             etag = prefs[Keys.LAST_UPDATE_ETAG],
             releaseJson = prefs[Keys.LAST_CHECKED_RELEASE_JSON],
         )
+    }
+
+    suspend fun readTrashRetentionDays(): Int {
+        val prefs = context.massVoidPreferencesDataStore.data.first()
+        return sanitizeRetentionDays(prefs[Keys.TRASH_RETENTION_DAYS])
     }
 
     suspend fun saveCachedReleaseMetadata(etag: String?, releaseJson: String) {
@@ -100,6 +122,13 @@ class MassVoidPreferencesRepository(private val context: Context) {
     suspend fun setLauncherIconStyle(style: LauncherIconStyle) {
         context.massVoidPreferencesDataStore.edit { prefs ->
             prefs[Keys.LAUNCHER_ICON_STYLE] = style.key
+        }
+    }
+
+    suspend fun setTrashRetentionDays(days: Int) {
+        val sanitized = sanitizeRetentionDays(days)
+        context.massVoidPreferencesDataStore.edit { prefs ->
+            prefs[Keys.TRASH_RETENTION_DAYS] = sanitized
         }
     }
 
