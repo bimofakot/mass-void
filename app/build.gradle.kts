@@ -14,8 +14,8 @@ android {
     applicationId = "com.massvoid.massbim"
     minSdk = 26
     targetSdk = 37
-    versionCode = 400
-    versionName = "0.4.0"
+    versionCode = 401
+    versionName = "0.4.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

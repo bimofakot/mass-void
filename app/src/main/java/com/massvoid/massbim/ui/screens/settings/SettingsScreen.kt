@@ -35,11 +35,13 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +67,7 @@ import com.massvoid.massbim.core.util.LauncherIconStyle
 import com.massvoid.massbim.data.preferences.UserPreferencesState
 import com.massvoid.massbim.domain.MassVoidBackupPayload
 import com.massvoid.massbim.domain.SettingsBackupManager
+import com.massvoid.massbim.domain.update.ManualUpdateCheckStatus
 import com.massvoid.massbim.ui.theme.ThemeMode
 
 private const val REPOSITORY_URL = "https://github.com/bimofakot/mass-void"
@@ -75,6 +78,8 @@ fun SettingsScreen(
     preferences: UserPreferencesState,
     whitelistCount: Int,
     pendingRestorePayload: MassVoidBackupPayload?,
+    manualUpdateCheckStatus: ManualUpdateCheckStatus,
+    onCheckForUpdates: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
@@ -455,6 +460,85 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+
+                        Surface(
+                            onClick = onCheckForUpdates,
+                            enabled = manualUpdateCheckStatus !is ManualUpdateCheckStatus.Checking,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics(mergeDescendants = true) {}
+                                .testTag("settings_check_update_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (manualUpdateCheckStatus is ManualUpdateCheckStatus.Checking) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SystemUpdate,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_check_update_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    val statusText = when (manualUpdateCheckStatus) {
+                                        is ManualUpdateCheckStatus.Idle -> stringResource(
+                                            R.string.settings_check_update_idle,
+                                            BuildConfig.VERSION_NAME,
+                                        )
+                                        is ManualUpdateCheckStatus.Checking -> stringResource(
+                                            R.string.settings_check_update_checking,
+                                        )
+                                        is ManualUpdateCheckStatus.UpToDate -> stringResource(
+                                            R.string.settings_check_update_uptodate,
+                                            BuildConfig.VERSION_NAME,
+                                        )
+                                        is ManualUpdateCheckStatus.UpdateAvailable -> stringResource(
+                                            R.string.settings_check_update_available,
+                                            manualUpdateCheckStatus.versionTag,
+                                        )
+                                        is ManualUpdateCheckStatus.Error -> stringResource(
+                                            R.string.settings_check_update_offline,
+                                            manualUpdateCheckStatus.message,
+                                        )
+                                    }
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (manualUpdateCheckStatus is ManualUpdateCheckStatus.Error) {
+                                            MaterialTheme.colorScheme.error
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
 
                         Button(
                             onClick = {

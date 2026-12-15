@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-16
+
+### Ditambahkan
+- ***In-App Auto-Update* Aman dari GitHub Releases:** Pengecekan otomatis versi terbaru (`releases/latest`) secara non-blocking saat *Cold Start* serta tombol **Periksa Pembaruan** manual di tab Pengaturan. Menggunakan header `If-None-Match` (`ETag`) dan cache DataStore agar hemat kuota API GitHub (`304 Not Modified`).
+- **Verifikasi Berlapis Sebelum Instalasi:** Setiap berkas APK yang diunduh (`MassVoid-v*.apk`) wajib lolos pemeriksaan digest **SHA-256** terhadap `SHA256SUMS.txt` dan pencocokan sidik jari sertifikat *signing key* dengan aplikasi Mass Void yang terpasang; berkas langsung dihapus otomatis via `FileSafeguards` jika verifikasi gagal.
+- **Penyimpanan Cache Bersih & Pemasangan Nyaman:** Unduhan APK disimpan di cache internal (`cacheDir/updates/`) lewat `FileProvider` agar tidak mengotori folder Download, sisa file lama dibersihkan otomatis saat startup, disertai dialog catatan rilis (*Changelog*), progres unduhan real-time (`JetBrains Mono` `tnum`), dan panduan izin *Install Unknown Apps* *Just-in-Time*.
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `SemVerComparatorTest`, `Sha256SumsParserTest`, dan `UpdateSessionStateTest`.
+
 ## [0.4.0] - 2026-12-16
 
 ### Ditambahkan

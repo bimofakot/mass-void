@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.massvoid.massbim.core.util.LauncherIconStyle
 import com.massvoid.massbim.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.massVoidPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -25,6 +26,11 @@ data class UserPreferencesState(
     val launcherIconStyle: LauncherIconStyle = LauncherIconStyle.DEFAULT,
 )
 
+data class CachedReleaseMetadata(
+    val etag: String? = null,
+    val releaseJson: String? = null,
+)
+
 class MassVoidPreferencesRepository(private val context: Context) {
 
     private object Keys {
@@ -33,6 +39,8 @@ class MassVoidPreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
         val LAUNCHER_ICON_STYLE = stringPreferencesKey("launcher_icon_style")
+        val LAST_UPDATE_ETAG = stringPreferencesKey("last_update_etag")
+        val LAST_CHECKED_RELEASE_JSON = stringPreferencesKey("last_checked_release_json")
     }
 
     val preferencesFlow: Flow<UserPreferencesState> = context.massVoidPreferencesDataStore.data.map { prefs ->
@@ -44,6 +52,25 @@ class MassVoidPreferencesRepository(private val context: Context) {
             dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false,
             launcherIconStyle = LauncherIconStyle.fromKey(prefs[Keys.LAUNCHER_ICON_STYLE]),
         )
+    }
+
+    suspend fun readCachedReleaseMetadata(): CachedReleaseMetadata {
+        val prefs = context.massVoidPreferencesDataStore.data.first()
+        return CachedReleaseMetadata(
+            etag = prefs[Keys.LAST_UPDATE_ETAG],
+            releaseJson = prefs[Keys.LAST_CHECKED_RELEASE_JSON],
+        )
+    }
+
+    suspend fun saveCachedReleaseMetadata(etag: String?, releaseJson: String) {
+        context.massVoidPreferencesDataStore.edit { prefs ->
+            if (!etag.isNullOrBlank()) {
+                prefs[Keys.LAST_UPDATE_ETAG] = etag
+            } else {
+                val _ = prefs.remove(Keys.LAST_UPDATE_ETAG)
+            }
+            prefs[Keys.LAST_CHECKED_RELEASE_JSON] = releaseJson
+        }
     }
 
     suspend fun acceptConsent() {

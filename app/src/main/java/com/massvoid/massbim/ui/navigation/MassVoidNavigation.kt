@@ -58,6 +58,7 @@ import com.massvoid.massbim.domain.scanner.ScanProgressState
 import com.massvoid.massbim.domain.scanner.ScanResultSortOrder
 import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.ZoneFilter
+import com.massvoid.massbim.domain.update.ManualUpdateCheckStatus
 import com.massvoid.massbim.ui.StorageDashboardUiState
 import com.massvoid.massbim.ui.UiSnackbarMessage
 import com.massvoid.massbim.ui.screens.explore.ExploreScanUiState
@@ -162,6 +163,8 @@ fun MassVoidMainShell(
     onExploreSortOrderChange: (ScanResultSortOrder) -> Unit,
     onResetExploreFilters: () -> Unit,
     onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
+    manualUpdateCheckStatus: ManualUpdateCheckStatus,
+    onCheckForUpdates: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
@@ -332,6 +335,8 @@ fun MassVoidMainShell(
                                     preferences = preferences,
                                     whitelistCount = whitelistEntries.size,
                                     pendingRestorePayload = pendingRestorePayload,
+                                    manualUpdateCheckStatus = manualUpdateCheckStatus,
+                                    onCheckForUpdates = onCheckForUpdates,
                                     onSelectThemeMode = onSelectThemeMode,
                                     onToggleDynamicColor = onToggleDynamicColor,
                                     onSelectLauncherIcon = onSelectLauncherIcon,

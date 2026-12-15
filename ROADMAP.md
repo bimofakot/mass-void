@@ -31,6 +31,10 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - ***Messenger Cleaner***: **WA Pribadi**, **WA Business**, & **Telegram** (lindungi `Sent/`, *Voice Notes*, *Stickers*, `.Statuses`, `msgstore-*.crypt*`).
   - Gestur *Long-Press* multi-select, pratinjau in-app aman (`onDispose`), *Pull-to-Refresh*, & filter real-time.
 
+- [x] **v0.4.1 — *In-App Auto-Update* Aman**
+  - Cek `releases/latest` GitHub via ETag (`If-None-Match`) dan penyimpanan cache di DataStore.
+  - Verifikasi `SHA256SUMS.txt` & sertifikat *signing key* sebelum instalasi, unduhan aman ke `cacheDir/updates/` (`FileProvider`), & cek manual di Pengaturan.
+
 - [ ] **v0.5.0 — *Progressive Hashing*, Duplikat, & *CorpseFinder***
   - *3-Stage Progressive Hashing* (`sparseHash48k` $\rightarrow$ *Full SHA-256*) terhubung ke `FileHashCacheEntity`.
   - *Exact Duplicate* (lindungi `DCIM/Camera`) & *Similar/Blurry Photo* (`dHash64` hemat memori).
@@ -63,7 +67,6 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Home Screen Widget **Jetpack Glance `1.2.0`** (murni vektor/teks patuh batas memori Android 17).
   - *App Shortcuts* launcher, pengingat ringan `WorkManager`, & halaman **Status Sistem & Izin**.
 
-- [ ] **v1.0.0 — *Auto-Update*, Bug Report, & Rilis Stabil**
-  - *In-App Auto-Update* (GitHub `releases/latest` ETag + verifikasi `SHA256SUMS.txt` & sertifikat signing).
+- [ ] **v1.0.0 — Bug Report, *Crash Catcher*, & Rilis Stabil**
   - **Laporkan Bug / Masukan** ke `report.massbim.my.id` (`app_id = "mass_void"`, max 3 screenshot, *Locked ON*, `PathSanitizer`, cooldown 5 menit) & *Local Crash Catcher*.
   - Halaman *Tentang & Privasi*, `fastlane` metadata (`id-ID`/`en-US`), audit akhir TalkBack/performa, & `README.md` ber-GIF demo.

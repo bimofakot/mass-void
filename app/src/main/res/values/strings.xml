@@ -253,4 +253,28 @@
     <string name="explore_preview_toggle_select">Pilih untuk Bersih</string>
     <string name="explore_preview_toggle_unselect">Batalkan Pilihan</string>
     <string name="explore_preview_protect_folder">Lindungi Folder</string>
+
+    <!-- In-App Auto-Update Aman (v0.4.1) -->
+    <string name="settings_check_update_title">Periksa Pembaruan</string>
+    <string name="settings_check_update_idle">Versi terpasang: v%1$s • Ketuk untuk cek rilis GitHub</string>
+    <string name="settings_check_update_checking">Memeriksa rilis terbaru di GitHub…</string>
+    <string name="settings_check_update_uptodate">Kamu sudah memakai versi terbaru (v%1$s)</string>
+    <string name="settings_check_update_available">Tersedia versi baru: %1$s</string>
+    <string name="settings_check_update_offline">Gagal memeriksa: %1$s</string>
+    <string name="update_dialog_available_title">Pembaruan Tersedia</string>
+    <string name="update_dialog_changelog_label">Catatan Rilis (Changelog)</string>
+    <string name="update_dialog_changelog_fallback">Peningkatan stabilitas dan keamanan Mass Void.</string>
+    <string name="update_dialog_download_install">Unduh &amp; Pasang</string>
+    <string name="update_dialog_later">Nanti Saja</string>
+    <string name="update_dialog_downloading_title">Mengunduh %1$s…</string>
+    <string name="update_dialog_cancel">Batal</string>
+    <string name="update_dialog_verifying_title">Memeriksa Keamanan</string>
+    <string name="update_dialog_verifying_desc">Memverifikasi SHA-256 &amp; Sertifikat signing key rilis resmi…</string>
+    <string name="update_perm_title">Izinkan Pemasangan Aplikasi</string>
+    <string name="update_perm_body">Berkas pembaruan sudah terverifikasi aman. Agar Mass Void bisa membuka pemasangan APK resmi, aktifkan izin \"Izinkan dari sumber ini\" di pengaturan Android.</string>
+    <string name="update_perm_action">Buka Setelan Izin</string>
+    <string name="update_ready_install_title">Siap Memasang Pembaruan</string>
+    <string name="update_ready_install_body">Mass Void %1$s lolos verifikasi SHA-256 &amp; sertifikat. Ketuk Pasang Sekarang jika installer belum terbuka.</string>
+    <string name="update_ready_install_action">Pasang Sekarang</string>
+    <string name="update_error_title">Pembaruan Gagal</string>
 </resources>

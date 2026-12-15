@@ -41,6 +41,10 @@ import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
 import com.massvoid.massbim.domain.scanner.StorageVolumeDetector
 import com.massvoid.massbim.domain.scanner.ZoneFilter
+import com.massvoid.massbim.domain.update.AppUpdateCoordinator
+import com.massvoid.massbim.domain.update.ManualUpdateCheckStatus
+import com.massvoid.massbim.domain.update.UpdateUiState
+import com.massvoid.massbim.data.remote.ReleaseUpdateInfo
 import com.massvoid.massbim.service.ScanForegroundService
 import com.massvoid.massbim.ui.screens.explore.ExploreScanUiState
 import com.massvoid.massbim.ui.theme.ThemeMode
@@ -78,6 +82,7 @@ class MainViewModel(
     private val storageAuditRepository: StorageAuditRepository,
     private val whitelistRepository: WhitelistRepository,
     private val scanCoordinator: SpaceScanCoordinator,
+    private val appUpdateCoordinator: AppUpdateCoordinator,
     private val appContext: Context,
     private val minimumSupportedSdk: Int = Build.VERSION_CODES.O,
 ) : ViewModel() {
@@ -124,6 +129,9 @@ class MainViewModel(
 
     private val _exploreUiState = MutableStateFlow<ExploreScanUiState>(ExploreScanUiState.Idle)
     val exploreUiState: StateFlow<ExploreScanUiState> = _exploreUiState.asStateFlow()
+
+    val updateUiState: StateFlow<UpdateUiState> = appUpdateCoordinator.updateUiState
+    val manualUpdateCheckStatus: StateFlow<ManualUpdateCheckStatus> = appUpdateCoordinator.manualCheckStatus
 
     private var activeLargeOldConfig = LargeOldFilterConfig()
     private var activeExploreCategory: ExploreToolCategory? = null
@@ -622,6 +630,73 @@ class MainViewModel(
         emitSnackbar(messageRes, formatArgs)
     }
 
+    fun cleanupStaleUpdatesAfterStartup() {
+        viewModelScope.launch {
+            appUpdateCoordinator.cleanupStaleUpdatesOnStartup()
+        }
+    }
+
+    fun checkUpdatesOnColdStart() {
+        viewModelScope.launch {
+            appUpdateCoordinator.checkOnColdStartIfNeeded()
+        }
+    }
+
+    fun checkForUpdatesManually() {
+        if (manualUpdateCheckStatus.value is ManualUpdateCheckStatus.Checking) return
+        viewModelScope.launch {
+            when (val status = appUpdateCoordinator.checkManually()) {
+                is ManualUpdateCheckStatus.UpToDate -> {
+                    emitSnackbar(
+                        R.string.settings_check_update_uptodate,
+                        listOf(com.massvoid.massbim.BuildConfig.VERSION_NAME),
+                    )
+                }
+                is ManualUpdateCheckStatus.Error -> {
+                    emitSnackbar(
+                        R.string.settings_check_update_offline,
+                        listOf(status.message),
+                    )
+                }
+                is ManualUpdateCheckStatus.UpdateAvailable,
+                is ManualUpdateCheckStatus.Checking,
+                is ManualUpdateCheckStatus.Idle -> Unit
+            }
+        }
+    }
+
+    fun startUpdateDownload(release: ReleaseUpdateInfo) {
+        appUpdateCoordinator.startDownloadAndVerify(
+            scope = viewModelScope,
+            release = release,
+        )
+    }
+
+    fun postponeUpdateForSession() {
+        appUpdateCoordinator.postponeInSession()
+    }
+
+    fun cancelUpdateDownload() {
+        appUpdateCoordinator.cancelDownload()
+    }
+
+    fun dismissUpdateDialog() {
+        appUpdateCoordinator.dismissDialog()
+    }
+
+    fun onInstallPermissionSettingsReturned() {
+        appUpdateCoordinator.recheckInstallPermissionAfterSettings()
+    }
+
+    fun onUpdateInstallerLaunched() {
+        appUpdateCoordinator.onInstallerLaunched()
+    }
+
+    fun onUpdateInstallLaunchFailed(message: String) {
+        appUpdateCoordinator.dismissDialog()
+        emitSnackbar(R.string.settings_check_update_offline, listOf(message))
+    }
+
     private fun emitSnackbar(@StringRes messageRes: Int, formatArgs: List<Any> = emptyList()) {
         val emitted = _snackbarEvents.tryEmit(UiSnackbarMessage(messageRes, formatArgs))
         if (!emitted) {
@@ -654,6 +729,7 @@ class MainViewModel(
                 storageAuditRepository = app.storageAuditRepository,
                 whitelistRepository = app.whitelistRepository,
                 scanCoordinator = app.scanCoordinator,
+                appUpdateCoordinator = app.appUpdateCoordinator,
                 appContext = app.applicationContext,
             ) as T
         }

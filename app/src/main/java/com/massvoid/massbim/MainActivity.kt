@@ -5,10 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.massvoid.massbim.ui.MainViewModel
+import com.massvoid.massbim.ui.components.AppUpdateDialogHost
 import com.massvoid.massbim.ui.navigation.MassVoidMainShell
 import com.massvoid.massbim.ui.screens.onboarding.ConsentScreen
 import com.massvoid.massbim.ui.screens.onboarding.MinSdkUnsupportedScreen
@@ -42,6 +44,28 @@ class MainActivity : ComponentActivity() {
             val pendingRestorePayload by viewModel.pendingRestorePayload.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
             val exploreState by viewModel.exploreUiState.collectAsStateWithLifecycle()
+            val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
+            val manualUpdateCheckStatus by viewModel.manualUpdateCheckStatus.collectAsStateWithLifecycle()
+
+            LaunchedEffect(preferences.isLoaded) {
+                if (preferences.isLoaded && viewModel.isDeviceSdkSupported) {
+                    viewModel.cleanupStaleUpdatesAfterStartup()
+                }
+            }
+
+            LaunchedEffect(
+                preferences.isLoaded,
+                preferences.consentAccepted,
+                preferences.permissionPromptHandled,
+            ) {
+                if (preferences.isLoaded &&
+                    viewModel.isDeviceSdkSupported &&
+                    preferences.consentAccepted &&
+                    preferences.permissionPromptHandled
+                ) {
+                    viewModel.checkUpdatesOnColdStart()
+                }
+            }
 
             MassVoidTheme(
                 themeMode = preferences.themeMode,
@@ -100,6 +124,8 @@ class MainActivity : ComponentActivity() {
                             onExploreSortOrderChange = viewModel::updateExploreSortOrder,
                             onResetExploreFilters = viewModel::resetExploreFilters,
                             onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
+                            manualUpdateCheckStatus = manualUpdateCheckStatus,
+                            onCheckForUpdates = viewModel::checkForUpdatesManually,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                             onSelectLauncherIcon = viewModel::setLauncherIconStyle,
@@ -116,6 +142,17 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+
+                AppUpdateDialogHost(
+                    updateState = updateUiState,
+                    onStartDownload = viewModel::startUpdateDownload,
+                    onPostponeInSession = viewModel::postponeUpdateForSession,
+                    onCancelDownload = viewModel::cancelUpdateDownload,
+                    onDismiss = viewModel::dismissUpdateDialog,
+                    onInstallPermissionReturned = viewModel::onInstallPermissionSettingsReturned,
+                    onInstallerLaunched = viewModel::onUpdateInstallerLaunched,
+                    onLaunchInstallFailed = viewModel::onUpdateInstallLaunchFailed,
+                )
             }
         }
     }
