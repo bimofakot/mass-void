@@ -19,6 +19,14 @@ enum class LauncherIconStyle(
     companion object {
         fun fromKey(key: String?): LauncherIconStyle =
             entries.firstOrNull { it.key == key } ?: DEFAULT
+
+        fun fromKeyOrAlias(value: String?): LauncherIconStyle {
+            val normalized = value?.trim()?.lowercase(java.util.Locale.ROOT) ?: return DEFAULT
+            return entries.firstOrNull {
+                it.key.lowercase(java.util.Locale.ROOT) == normalized ||
+                    it.aliasClassName.lowercase(java.util.Locale.ROOT) == normalized
+            } ?: DEFAULT
+        }
     }
 }
 

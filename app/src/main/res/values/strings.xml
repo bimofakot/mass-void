@@ -56,31 +56,52 @@
     <string name="home_disk_block_logical">Ukuran Logis</string>
     <string name="home_reclaimed_title">Riwayat Ruang Dihemat</string>
     <string name="home_reclaimed_empty">Belum ada sesi pembersihan</string>
-    <string name="home_reclaimed_empty_desc">Riwayat dari CleanupHistory akan tercatat jujur di sini setelah fitur pembersihan aktif di v0.2.0+.</string>
+    <string name="home_reclaimed_empty_desc">Riwayat dari CleanupHistory akan tercatat jujur di sini setelah mesin pembersihan aktif pada rilis berikutnya.</string>
     <string name="home_reclaimed_sessions">%1$d sesi pembersihan</string>
 
     <!-- Jelajah & Alat -->
     <string name="explore_title">Jelajah &amp; Alat</string>
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
-    <string name="explore_empty_title">Belum ada alat aktif di v0.1.0</string>
-    <string name="explore_empty_desc">Versi v0.1.0 difokuskan pada fondasi database WAL, sistem desain, izin jujur, dan audit kapasitas. Ketuk modul di bawah untuk melihat jadwal rilisnya.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v0.2.0 – v1.0.0)</string>
+    <string name="explore_empty_title">Belum ada alat Scan aktif di v0.2.0</string>
+    <string name="explore_empty_desc">Versi v0.2.0 berfokus pada manajemen Whitelist folder dan Backup/Restore pengaturan di tab Pengaturan. Ketuk modul di bawah untuk melihat jadwal rilisnya.</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v0.3.0 – v1.0.0)</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
     <string name="trash_subtitle">Brankas pemulihan lokal (.massvoid_trash)</string>
     <string name="trash_empty_title">Trash masih kosong &amp; siap pakai</string>
-    <string name="trash_empty_desc">Database VoidTrashEntity sudah siap di v0.1.0, dan alur pemindahan serta Restore file akan aktif mulai v0.2.0.</string>
+    <string name="trash_empty_desc">Database VoidTrashEntity sudah siap, dan alur pemindahan serta Restore file akan aktif pada rilis berikutnya.</string>
     <string name="trash_upcoming_header">Rencana Fitur Trash</string>
 
     <!-- Bottom Sheet Preview Modul -->
     <string name="module_sheet_target">Target Rilis: %1$s</string>
-    <string name="module_sheet_status_planned">Direncanakan • Belum Aktif di v0.1.0</string>
+    <string name="module_sheet_status_planned">Direncanakan • Belum Aktif</string>
     <string name="module_sheet_close">Tutup</string>
 
     <!-- Pengaturan -->
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_subtitle">Tampilan, ikon peluncur, dan info proyek</string>
+    <string name="settings_subtitle">Tampilan, perlindungan Whitelist, backup, &amp; info proyek</string>
+    <string name="settings_section_whitelist">Perlindungan Folder (Whitelist)</string>
+    <string name="settings_whitelist_title">Daftar Whitelist</string>
+    <string name="settings_whitelist_desc_empty">Belum ada folder yang dikecualikan dari pemindaian</string>
+    <string name="settings_whitelist_desc_count">%1$d folder dilindungi dari pembersihan</string>
+    <string name="settings_whitelist_open_desc">Buka halaman pengelolaan Daftar Whitelist</string>
+    <string name="settings_section_backup">Backup &amp; Restore Pengaturan</string>
+    <string name="settings_backup_desc">Simpan pengaturan tampilan, ikon peluncur, dan Daftar Whitelist ke berkas .json lokal agar mudah dipulihkan kapan saja.</string>
+    <string name="settings_backup_export">Ekspor Pengaturan (.json)</string>
+    <string name="settings_backup_import">Impor Pengaturan (.json)</string>
+    <string name="settings_backup_export_success">Backup berhasil disimpan ke berkas .json</string>
+    <string name="settings_backup_export_error">Gagal menyimpan berkas backup: %1$s</string>
+    <string name="settings_backup_import_success">Pengaturan dan %1$d folder Whitelist berhasil dipulihkan</string>
+    <string name="settings_backup_import_error_corrupt">Berkas JSON tidak valid atau rusak</string>
+    <string name="settings_backup_import_error_app_id">Berkas ini bukan backup resmi Mass Void</string>
+    <string name="settings_backup_import_error_schema">Versi format backup belum didukung oleh aplikasi ini</string>
+    <string name="settings_backup_import_error_read">Gagal membaca berkas backup yang dipilih</string>
+    <string name="settings_backup_picker_unavailable">Pemilih berkas sistem tidak tersedia di perangkat ini</string>
+    <string name="settings_backup_confirm_title">Terapkan Backup Pengaturan?</string>
+    <string name="settings_backup_confirm_body">Pengaturan tema, warna dinamis, ikon peluncur, serta %1$d folder Whitelist dari berkas backup akan diterapkan. Folder Whitelist yang sudah ada tetap aman dan tidak dihapus.</string>
+    <string name="settings_backup_confirm_apply">Terapkan</string>
+    <string name="settings_backup_confirm_cancel">Batal</string>
     <string name="settings_section_appearance">Tampilan &amp; Tema</string>
     <string name="settings_theme_mode_label">Mode Tema</string>
     <string name="settings_theme_system">Ikuti Sistem</string>
@@ -101,4 +122,36 @@
     <string name="settings_email_action">Salin Email (bimo@massbim.my.id)</string>
     <string name="settings_email_copied">Email bimo@massbim.my.id disalin</string>
     <string name="settings_github_action">Buka Repositori GitHub</string>
+
+    <!-- Daftar Whitelist -->
+    <string name="whitelist_title">Daftar Whitelist</string>
+    <string name="whitelist_subtitle">Folder di sini dikecualikan dari Scan &amp; pembersihan</string>
+    <string name="whitelist_back_desc">Kembali ke Pengaturan</string>
+    <string name="whitelist_add_folder">Tambah Folder</string>
+    <string name="whitelist_empty_title">Belum ada folder di Whitelist</string>
+    <string name="whitelist_empty_desc">Lindungi folder foto penting, dokumen kerja, atau unduhan pribadi hanya dengan memilih foldernya—tanpa perlu mengetik path manual.</string>
+    <string name="whitelist_badge_saf">SAF Terhubung</string>
+    <string name="whitelist_badge_local">Path Lokal</string>
+    <string name="whitelist_remove_desc">Hapus %1$s dari Whitelist</string>
+    <string name="whitelist_remove_dialog_title">Hapus dari Whitelist?</string>
+    <string name="whitelist_remove_dialog_body">Folder \"%1$s\" tidak lagi dikecualikan secara otomatis saat fitur Scan berjalan nanti. File di perangkatmu tidak akan dihapus.</string>
+    <string name="whitelist_remove_confirm">Hapus</string>
+    <string name="whitelist_remove_cancel">Batal</string>
+    <string name="whitelist_added_snackbar">Folder \"%1$s\" ditambahkan ke Whitelist</string>
+    <string name="whitelist_duplicate_snackbar">Folder \"%1$s\" sudah ada di Whitelist</string>
+    <string name="whitelist_removed_snackbar">Folder \"%1$s\" dihapus dari Whitelist</string>
+    <string name="whitelist_saf_unresolvable">Folder yang dipilih tidak dapat dipetakan ke jalur penyimpanan lokal</string>
+
+    <!-- Pemilih Folder Internal (Fallback Custom ROM Debloat) -->
+    <string name="folder_picker_title">Pemilih Folder Internal</string>
+    <string name="folder_picker_fallback_note">Pemilih folder sistem (SAF) tidak tersedia di ROM ini. Pilih folder langsung dengan ketukan.</string>
+    <string name="folder_picker_root_internal">Penyimpanan Internal</string>
+    <string name="folder_picker_root_external">Kartu SD / Eksternal</string>
+    <string name="folder_picker_up_folder">Naik ke folder induk</string>
+    <string name="folder_picker_current_label">Folder aktif:</string>
+    <string name="folder_picker_empty_subfolders">Tidak ada subfolder di dalam direktori ini</string>
+    <string name="folder_picker_permission_needed">Izin penyimpanan diperlukan untuk melihat isi folder di penyimpanan bersama.</string>
+    <string name="folder_picker_grant_permission">Aktifkan Izin</string>
+    <string name="folder_picker_select_this">Pilih Folder Ini</string>
+    <string name="folder_picker_cancel">Batal</string>
 </resources>

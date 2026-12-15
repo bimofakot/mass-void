@@ -4,6 +4,7 @@ import android.app.Application
 import com.massvoid.massbim.data.local.MassVoidDatabase
 import com.massvoid.massbim.data.preferences.MassVoidPreferencesRepository
 import com.massvoid.massbim.data.repository.StorageAuditRepository
+import com.massvoid.massbim.data.repository.WhitelistRepository
 
 class MassVoidApp : Application() {
 
@@ -19,6 +20,12 @@ class MassVoidApp : Application() {
         StorageAuditRepository(
             context = applicationContext,
             cleanupHistoryDao = database.cleanupHistoryDao(),
+        )
+    }
+
+    val whitelistRepository: WhitelistRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        WhitelistRepository(
+            whitelistDao = database.whitelistDao(),
         )
     }
 

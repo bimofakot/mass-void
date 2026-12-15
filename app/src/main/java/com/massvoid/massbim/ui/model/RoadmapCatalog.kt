@@ -9,7 +9,6 @@ import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -34,8 +33,8 @@ object RoadmapCatalog {
             id = "junk_cache_scanner",
             title = "Pemindai Cache & File Sampah Aman",
             summary = "Scan folder sementara, log aplikasi, dan residu thumbnail tanpa menyentuh data penting.",
-            details = "Menggunakan aturan kurasi terbuka dan pengukuran blok fisik nyata (DiskBlockStat) untuk memastikan byte yang ditampilkan sesuai dengan ruang yang benar-benar kembali.",
-            targetVersion = "v0.2.0",
+            details = "Menggunakan aturan kurasi terbuka dan pengukuran blok fisik nyata (DiskBlockStat) untuk memastikan byte yang ditampilkan sesuai dengan ruang yang benar-benar kembali, serta menghormati Daftar Whitelist.",
+            targetVersion = "v0.3.0",
             area = ModuleArea.EXPLORE,
             icon = Icons.Outlined.CleaningServices,
         ),
@@ -44,7 +43,7 @@ object RoadmapCatalog {
             title = "Deteksi File Duplikat Cerdas",
             summary = "Temukan file kembar identik dengan sparseHash48k cepat lalu verifikasi penuh SHA-256.",
             details = "Menggunakan FileHashCacheEntity di Room 3 dengan indeks komposit (fileSize, sparseHash48k) sehingga pemindaian ulang berlangsung instan tanpa membaca ulang file yang tidak berubah.",
-            targetVersion = "v0.3.0",
+            targetVersion = "v0.4.0",
             area = ModuleArea.EXPLORE,
             icon = Icons.Outlined.ContentCopy,
         ),
@@ -53,7 +52,7 @@ object RoadmapCatalog {
             title = "Audit Foto Serupa & Media",
             summary = "Identifikasi foto buram atau beruntun memakai dHash64 dengan pelindung Motion/HDR.",
             details = "Menjaga foto Live/Motion dan HDR agar tidak terdeteksi keliru, serta membiarkan pengguna meninjau berdampingan sebelum dipindahkan ke Trash.",
-            targetVersion = "v0.4.0",
+            targetVersion = "v0.5.0",
             area = ModuleArea.EXPLORE,
             icon = Icons.Outlined.PhotoLibrary,
         ),
@@ -61,19 +60,10 @@ object RoadmapCatalog {
             id = "large_files_apk_empty",
             title = "File Besar, APK Sisa, & Folder Kosong",
             summary = "Kelompokkan file berukuran besar, installer APK lama, dan direktori kosong bertingkat.",
-            details = "Menampilkan jalur folder secara transparan dan memperhitungkan Whitelist agar folder bawaan aplikasi atau dokumen kerja tidak ikut terhapus.",
-            targetVersion = "v0.5.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.FolderSpecial,
-        ),
-        UpcomingModuleSpec(
-            id = "whitelist_saf_guard",
-            title = "Whitelist & Proteksi SAF",
-            summary = "Lindungi folder penting melalui Storage Access Framework dan WhitelistEntity.",
-            details = "Setiap direktori atau file yang masuk Whitelist akan dikecualikan permanen dari seluruh mesin Scan dan rekomendasi pembersihan.",
+            details = "Menampilkan jalur folder secara transparan dan memperhitungkan Daftar Whitelist agar folder bawaan aplikasi atau dokumen kerja tidak ikut terhapus.",
             targetVersion = "v0.6.0",
             area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.Security,
+            icon = Icons.Outlined.FolderSpecial,
         ),
         UpcomingModuleSpec(
             id = "shizuku_bridge",
@@ -110,7 +100,7 @@ object RoadmapCatalog {
             title = "Karantina Lokal & Restore 1-Ketuk",
             summary = "File yang dihapus dipindahkan ke .massvoid_trash lebih dulu dengan masa tunggu aman.",
             details = "Didukung VoidTrashEntity di database Room 3 (WAL) yang mencatat originalPath, ukuran blok fisik, dan jadwal kedaluwarsa sehingga file bisa di-Restore kapan saja sebelum dihapus permanen.",
-            targetVersion = "v0.2.0",
+            targetVersion = "v0.3.0",
             area = ModuleArea.TRASH,
             icon = Icons.Outlined.RestoreFromTrash,
         ),
@@ -119,7 +109,7 @@ object RoadmapCatalog {
             title = "Pembersihan Otomatis Trash Kedaluwarsa",
             summary = "Hapus permanen item Trash yang melewati batas hari secara terjadwal dan terverifikasi.",
             details = "Setiap penghapusan permanen memakai FileSafeguards untuk memverifikasi hasil Boolean dan mencatat penghematan nyata ke CleanupHistoryEntity.",
-            targetVersion = "v0.3.0",
+            targetVersion = "v0.4.0",
             area = ModuleArea.TRASH,
             icon = Icons.Outlined.AutoDelete,
         ),

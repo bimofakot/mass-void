@@ -1,11 +1,14 @@
 package com.massvoid.massbim.ui.screens.settings
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -26,8 +30,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +63,8 @@ import com.massvoid.massbim.BuildConfig
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.LauncherIconStyle
 import com.massvoid.massbim.data.preferences.UserPreferencesState
+import com.massvoid.massbim.domain.MassVoidBackupPayload
+import com.massvoid.massbim.domain.SettingsBackupManager
 import com.massvoid.massbim.ui.theme.ThemeMode
 
 private const val REPOSITORY_URL = "https://github.com/bimofakot/mass-void"
@@ -61,12 +73,36 @@ private const val SUPPORT_EMAIL = "bimo@massbim.my.id"
 @Composable
 fun SettingsScreen(
     preferences: UserPreferencesState,
+    whitelistCount: Int,
+    pendingRestorePayload: MassVoidBackupPayload?,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
+    onOpenWhitelist: () -> Unit,
+    onExportBackupUri: (Uri) -> Unit,
+    onImportBackupUri: (Uri) -> Unit,
+    onConfirmRestoreBackup: () -> Unit,
+    onDismissRestoreBackup: () -> Unit,
+    onDocumentPickerUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            onExportBackupUri(uri)
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            onImportBackupUri(uri)
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -91,6 +127,138 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            item(key = "settings_whitelist") {
+                Card(
+                    onClick = onOpenWhitelist,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("settings_whitelist_card"),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding(10.dp)
+                                    .size(22.dp),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_whitelist_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = if (whitelistCount == 0) {
+                                    stringResource(R.string.settings_whitelist_desc_empty)
+                                } else {
+                                    stringResource(R.string.settings_whitelist_desc_count, whitelistCount)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = stringResource(R.string.settings_whitelist_open_desc),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            item(key = "settings_backup_restore") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_section_backup),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_backup_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Button(
+                            onClick = {
+                                try {
+                                    exportBackupLauncher.launch(SettingsBackupManager.DEFAULT_BACKUP_FILE_NAME)
+                                } catch (_: ActivityNotFoundException) {
+                                    onDocumentPickerUnavailable()
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("settings_backup_export_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.settings_backup_export))
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    importBackupLauncher.launch(arrayOf("application/json"))
+                                } catch (_: ActivityNotFoundException) {
+                                    onDocumentPickerUnavailable()
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("settings_backup_import_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.UploadFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.settings_backup_import))
+                        }
+                    }
                 }
             }
 
@@ -332,6 +500,39 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    pendingRestorePayload?.let { payload ->
+        AlertDialog(
+            onDismissRequest = onDismissRestoreBackup,
+            title = {
+                Text(text = stringResource(R.string.settings_backup_confirm_title))
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.settings_backup_confirm_body,
+                        payload.whitelist.size,
+                    ),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onConfirmRestoreBackup,
+                    modifier = Modifier.testTag("settings_backup_confirm_apply"),
+                ) {
+                    Text(text = stringResource(R.string.settings_backup_confirm_apply))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismissRestoreBackup,
+                    modifier = Modifier.testTag("settings_backup_confirm_cancel"),
+                ) {
+                    Text(text = stringResource(R.string.settings_backup_confirm_cancel))
+                }
+            },
+        )
     }
 }
 

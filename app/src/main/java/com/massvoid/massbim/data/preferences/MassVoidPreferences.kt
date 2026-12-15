@@ -75,4 +75,16 @@ class MassVoidPreferencesRepository(private val context: Context) {
             prefs[Keys.LAUNCHER_ICON_STYLE] = style.key
         }
     }
+
+    suspend fun applyRestoredSettings(
+        themeMode: ThemeMode,
+        dynamicColorEnabled: Boolean,
+        launcherIconStyle: LauncherIconStyle,
+    ) {
+        context.massVoidPreferencesDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = themeMode.storageKey
+            prefs[Keys.DYNAMIC_COLOR_ENABLED] = dynamicColorEnabled
+            prefs[Keys.LAUNCHER_ICON_STYLE] = launcherIconStyle.key
+        }
+    }
 }

@@ -1,10 +1,13 @@
 package com.massvoid.massbim.ui.navigation
 
+import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
@@ -19,12 +22,19 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -35,14 +45,20 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.LauncherIconStyle
+import com.massvoid.massbim.data.local.entity.WhitelistEntity
 import com.massvoid.massbim.data.preferences.UserPreferencesState
+import com.massvoid.massbim.domain.MassVoidBackupPayload
 import com.massvoid.massbim.ui.StorageDashboardUiState
+import com.massvoid.massbim.ui.UiSnackbarMessage
 import com.massvoid.massbim.ui.screens.explore.ExploreScreen
 import com.massvoid.massbim.ui.screens.home.HomeScreen
 import com.massvoid.massbim.ui.screens.settings.SettingsScreen
+import com.massvoid.massbim.ui.screens.settings.WhitelistScreen
 import com.massvoid.massbim.ui.screens.trash.TrashScreen
 import com.massvoid.massbim.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.serialization.Serializable
+import java.io.File
 
 @Serializable
 sealed interface MassVoidTabKey : NavKey
@@ -58,6 +74,9 @@ data object TrashKey : MassVoidTabKey
 
 @Serializable
 data object SettingsKey : MassVoidTabKey
+
+@Serializable
+data object WhitelistKey : MassVoidTabKey
 
 enum class MassVoidDestination(
     val key: MassVoidTabKey,
@@ -100,15 +119,41 @@ enum class MassVoidDestination(
 fun MassVoidMainShell(
     preferences: UserPreferencesState,
     storageDashboardState: StorageDashboardUiState,
+    whitelistEntries: List<WhitelistEntity>,
+    pendingRestorePayload: MassVoidBackupPayload?,
+    snackbarEvents: SharedFlow<UiSnackbarMessage>,
     isRefreshing: Boolean,
     onRefreshStorage: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
+    onAddWhitelistSafUri: (Uri) -> Unit,
+    onAddWhitelistInternalDir: (File) -> Unit,
+    onRemoveWhitelistEntry: (WhitelistEntity) -> Unit,
+    onExportBackupUri: (Uri) -> Unit,
+    onImportBackupUri: (Uri) -> Unit,
+    onConfirmRestoreBackup: () -> Unit,
+    onDismissRestoreBackup: () -> Unit,
+    onDocumentPickerUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
     val backStack = rememberNavBackStack(HomeKey)
     val currentKey = backStack.lastOrNull() ?: HomeKey
+    val activeTabKey = if (currentKey is WhitelistKey) SettingsKey else currentKey
+
+    LaunchedEffect(snackbarEvents) {
+        snackbarEvents.collect { event ->
+            val args = event.formatArgs.toTypedArray()
+            val message = if (args.isEmpty()) {
+                context.getString(event.messageRes)
+            } else {
+                context.getString(event.messageRes, *args)
+            }
+            val _ = snackbarHostState.showSnackbar(message = message)
+        }
+    }
 
     val itemColors = NavigationSuiteDefaults.itemColors(
         navigationBarItemColors = NavigationBarItemDefaults.colors(
@@ -124,13 +169,15 @@ fun MassVoidMainShell(
         contentColor = MaterialTheme.colorScheme.onBackground,
         navigationSuiteItems = {
             MassVoidDestination.entries.forEach { destination ->
-                val isSelected = currentKey == destination.key
+                val isSelected = activeTabKey == destination.key
                 item(
                     selected = isSelected,
                     onClick = {
-                        if (!isSelected) {
+                        if (currentKey is WhitelistKey && destination.key == SettingsKey) {
+                            val _ = backStack.removeLastOrNull()
+                        } else if (!isSelected) {
                             while (backStack.size > 1) {
-                                backStack.removeLastOrNull()
+                                val _ = backStack.removeLastOrNull()
                             }
                             if (destination.key != HomeKey) {
                                 backStack.add(destination.key)
@@ -155,7 +202,7 @@ fun MassVoidMainShell(
             }
         },
     ) {
-        NavDisplay(
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(
@@ -163,52 +210,91 @@ fun MassVoidMainShell(
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                     ),
                 ),
-            backStack = backStack,
-            onBack = {
-                if (backStack.size > 1) {
-                    backStack.removeLastOrNull()
-                }
-            },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator(),
-            ),
-            entryProvider = { key ->
-                when (key) {
-                    is HomeKey -> NavEntry(key) {
-                        HomeScreen(
-                            uiState = storageDashboardState,
-                            isRefreshing = isRefreshing,
-                            onRefresh = onRefreshStorage,
-                        )
-                    }
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                NavDisplay(
+                    modifier = Modifier.fillMaxSize(),
+                    backStack = backStack,
+                    onBack = {
+                        if (backStack.size > 1) {
+                            val _ = backStack.removeLastOrNull()
+                        }
+                    },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator(),
+                    ),
+                    entryProvider = { key ->
+                        when (key) {
+                            is HomeKey -> NavEntry(key) {
+                                HomeScreen(
+                                    uiState = storageDashboardState,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = onRefreshStorage,
+                                )
+                            }
 
-                    is ExploreKey -> NavEntry(key) {
-                        ExploreScreen()
-                    }
+                            is ExploreKey -> NavEntry(key) {
+                                ExploreScreen()
+                            }
 
-                    is TrashKey -> NavEntry(key) {
-                        TrashScreen()
-                    }
+                            is TrashKey -> NavEntry(key) {
+                                TrashScreen()
+                            }
 
-                    is SettingsKey -> NavEntry(key) {
-                        SettingsScreen(
-                            preferences = preferences,
-                            onSelectThemeMode = onSelectThemeMode,
-                            onToggleDynamicColor = onToggleDynamicColor,
-                            onSelectLauncherIcon = onSelectLauncherIcon,
-                        )
-                    }
+                            is SettingsKey -> NavEntry(key) {
+                                SettingsScreen(
+                                    preferences = preferences,
+                                    whitelistCount = whitelistEntries.size,
+                                    pendingRestorePayload = pendingRestorePayload,
+                                    onSelectThemeMode = onSelectThemeMode,
+                                    onToggleDynamicColor = onToggleDynamicColor,
+                                    onSelectLauncherIcon = onSelectLauncherIcon,
+                                    onOpenWhitelist = {
+                                        if (backStack.lastOrNull() != WhitelistKey) {
+                                            backStack.add(WhitelistKey)
+                                        }
+                                    },
+                                    onExportBackupUri = onExportBackupUri,
+                                    onImportBackupUri = onImportBackupUri,
+                                    onConfirmRestoreBackup = onConfirmRestoreBackup,
+                                    onDismissRestoreBackup = onDismissRestoreBackup,
+                                    onDocumentPickerUnavailable = onDocumentPickerUnavailable,
+                                )
+                            }
 
-                    else -> NavEntry(key) {
-                        HomeScreen(
-                            uiState = storageDashboardState,
-                            isRefreshing = isRefreshing,
-                            onRefresh = onRefreshStorage,
-                        )
-                    }
-                }
-            },
-        )
+                            is WhitelistKey -> NavEntry(key) {
+                                WhitelistScreen(
+                                    entries = whitelistEntries,
+                                    onNavigateBack = {
+                                        if (backStack.size > 1) {
+                                            val _ = backStack.removeLastOrNull()
+                                        }
+                                    },
+                                    onAddSafUri = onAddWhitelistSafUri,
+                                    onAddInternalDirectory = onAddWhitelistInternalDir,
+                                    onRemoveEntry = onRemoveWhitelistEntry,
+                                )
+                            }
+
+                            else -> NavEntry(key) {
+                                HomeScreen(
+                                    uiState = storageDashboardState,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = onRefreshStorage,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        }
     }
 }

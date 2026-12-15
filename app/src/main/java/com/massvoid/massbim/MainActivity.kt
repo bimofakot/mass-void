@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences by viewModel.preferencesState.collectAsStateWithLifecycle()
             val storageDashboardState by viewModel.storageDashboardState.collectAsStateWithLifecycle()
+            val whitelistEntries by viewModel.whitelistEntries.collectAsStateWithLifecycle()
+            val pendingRestorePayload by viewModel.pendingRestorePayload.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
             MassVoidTheme(
@@ -60,11 +62,24 @@ class MainActivity : ComponentActivity() {
                         MassVoidMainShell(
                             preferences = preferences,
                             storageDashboardState = storageDashboardState,
+                            whitelistEntries = whitelistEntries,
+                            pendingRestorePayload = pendingRestorePayload,
+                            snackbarEvents = viewModel.snackbarEvents,
                             isRefreshing = isRefreshing,
                             onRefreshStorage = viewModel::refreshStorageStats,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                             onSelectLauncherIcon = viewModel::setLauncherIconStyle,
+                            onAddWhitelistSafUri = viewModel::addWhitelistFromSafUri,
+                            onAddWhitelistInternalDir = viewModel::addWhitelistFromInternalPicker,
+                            onRemoveWhitelistEntry = viewModel::removeWhitelistEntry,
+                            onExportBackupUri = viewModel::exportSettingsBackup,
+                            onImportBackupUri = viewModel::inspectImportBackupUri,
+                            onConfirmRestoreBackup = viewModel::confirmApplyPendingRestore,
+                            onDismissRestoreBackup = viewModel::dismissPendingRestore,
+                            onDocumentPickerUnavailable = {
+                                viewModel.showSnackbarMessage(R.string.settings_backup_picker_unavailable)
+                            },
                         )
                     }
                 }
