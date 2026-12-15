@@ -1,0 +1,23 @@
+name: Usulan Fitur (Feature Request)
+description: Usulkan fitur baru atau perbaikan UX untuk rilis Mass Void mendatang.
+title: "[Fitur]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mass Void mengutamakan fitur yang **jujur**, **non-root**, dan **bebas pelacak**. Cek `ROADMAP.md` dulu sebelum mengusulkan fitur baru.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah yang Ingin Diselesaikan
+      description: Mengapa fitur ini bermanfaat untuk pengguna?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solusi yang Diusulkan
+      description: Jelaskan cara kerja atau tampilan yang diharapkan.
+    validations:
+      required: true

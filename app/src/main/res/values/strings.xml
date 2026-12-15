@@ -1,0 +1,104 @@
+<resources>
+    <string name="app_name">Mass Void</string>
+
+    <!-- Navigasi Utama -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_explore">Jelajah &amp; Alat</string>
+    <string name="nav_trash">Trash</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Onboarding & Persetujuan Awal -->
+    <string name="consent_badge">100% Open-Source • Non-Root</string>
+    <string name="consent_title">Bersihkan ruang dengan jujur dan transparan</string>
+    <string name="consent_subtitle">Mass Void menghitung byte dan blok disk apa adanya—tanpa angka palsu, tanpa iklan, dan tanpa pelacak pihak ketiga.</string>
+    <string name="consent_promise_offline_title">100% Offline &amp; Bebas Pelacak</string>
+    <string name="consent_promise_offline_desc">Tidak ada analitik, SDK iklan, atau unggah data ke server. Semua proses berjalan di perangkatmu.</string>
+    <string name="consent_promise_honest_title">Audit Byte &amp; Blok Disk Nyata</string>
+    <string name="consent_promise_honest_desc">Ukuran file mengikuti satuan SI desimal (1 GB = 1.000.000.000 B) dan blok penyimpanan fisik.</string>
+    <string name="consent_promise_safe_title">Aman untuk Pemula</string>
+    <string name="consent_promise_safe_desc">File penting dilindungi lewat Whitelist, sementara Trash lokal memberi ruang Restore sebelum dihapus permanen.</string>
+    <string name="consent_cta_agree">Setuju &amp; Lanjutkan</string>
+    <string name="consent_footer_note">Lisensi GPL-3.0 oleh Massbim Dev • bimo@massbim.my.id</string>
+
+    <!-- Izin Penyimpanan JIT -->
+    <string name="perm_badge">Izin Penyimpanan</string>
+    <string name="perm_title">Izinkan akses penyimpanan untuk audit akurat</string>
+    <string name="perm_subtitle_api30">Pada Android 11 ke atas, Mass Void membutuhkan akses Semua File agar nanti bisa memindai folder tersembunyi, file sisa, dan ruang Trash secara menyeluruh.</string>
+    <string name="perm_subtitle_legacy">Pada Android 8–10, Mass Void membutuhkan izin baca dan tulis penyimpanan agar dapat memeriksa kapasitas dan mengelola berkas lokal.</string>
+    <string name="perm_point_1">Hanya dipakai saat kamu menjalankan Scan atau audit berkas.</string>
+    <string name="perm_point_2">Kamu bisa menolak sekarang dan tetap memakai Beranda terlebih dahulu.</string>
+    <string name="perm_cta_grant">Berikan Izin Sekarang</string>
+    <string name="perm_cta_skip">Lewati Dulu</string>
+
+    <!-- Fallback SDK Tidak Didukung -->
+    <string name="minsdk_title">Versi Android belum memenuhi syarat minimum</string>
+    <string name="minsdk_desc">Mass Void membutuhkan Android 8.0 (API 26) atau lebih baru agar fitur audit penyimpanan modern dapat berjalan aman.</string>
+    <string name="minsdk_cta_support">Hubungi Dukungan Massbim Dev</string>
+    <string name="minsdk_copied_toast">Info perangkat &amp; email bimo@massbim.my.id disalin ke clipboard</string>
+
+    <!-- Beranda -->
+    <string name="home_title">Ringkasan Penyimpanan</string>
+    <string name="home_subtitle">Audit kapasitas lokal real-time</string>
+    <string name="home_refresh_desc">Muat ulang statistik penyimpanan</string>
+    <string name="home_perm_banner_title">Izin penyimpanan belum aktif</string>
+    <string name="home_perm_banner_desc">Statistik utama tetap terbaca, tapi fitur Scan file mendalam butuh akses penyimpanan.</string>
+    <string name="home_perm_banner_action">Aktifkan</string>
+    <string name="home_perm_granted_badge">Izin Penyimpanan Aktif</string>
+    <string name="home_perm_limited_badge">Mode Terbatas (Tanpa Izin File)</string>
+    <string name="home_storage_used_label">Terpakai</string>
+    <string name="home_storage_free_label">Tersedia</string>
+    <string name="home_storage_total_label">Total Kapasitas</string>
+    <string name="home_storage_source_stats_mgr">Sumber: StorageStatsManager (SI Desimal)</string>
+    <string name="home_storage_source_statfs">Sumber: StatFs (SI Desimal)</string>
+    <string name="home_disk_block_title">Audit Blok Disk Aplikasi (DiskBlockStat)</string>
+    <string name="home_disk_block_desc">Alokasi blok fisik nyata (st_blocks × 512 B) pada direktori internal &amp; cache aplikasi.</string>
+    <string name="home_disk_block_allocated">Alokasi Blok Fisik</string>
+    <string name="home_disk_block_logical">Ukuran Logis</string>
+    <string name="home_reclaimed_title">Riwayat Ruang Dihemat</string>
+    <string name="home_reclaimed_empty">Belum ada sesi pembersihan</string>
+    <string name="home_reclaimed_empty_desc">Riwayat dari CleanupHistory akan tercatat jujur di sini setelah fitur pembersihan aktif di v0.2.0+.</string>
+    <string name="home_reclaimed_sessions">%1$d sesi pembersihan</string>
+
+    <!-- Jelajah & Alat -->
+    <string name="explore_title">Jelajah &amp; Alat</string>
+    <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
+    <string name="explore_empty_title">Belum ada alat aktif di v0.1.0</string>
+    <string name="explore_empty_desc">Versi v0.1.0 difokuskan pada fondasi database WAL, sistem desain, izin jujur, dan audit kapasitas. Ketuk modul di bawah untuk melihat jadwal rilisnya.</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v0.2.0 – v1.0.0)</string>
+
+    <!-- Trash -->
+    <string name="trash_title">Trash</string>
+    <string name="trash_subtitle">Brankas pemulihan lokal (.massvoid_trash)</string>
+    <string name="trash_empty_title">Trash masih kosong &amp; siap pakai</string>
+    <string name="trash_empty_desc">Database VoidTrashEntity sudah siap di v0.1.0, dan alur pemindahan serta Restore file akan aktif mulai v0.2.0.</string>
+    <string name="trash_upcoming_header">Rencana Fitur Trash</string>
+
+    <!-- Bottom Sheet Preview Modul -->
+    <string name="module_sheet_target">Target Rilis: %1$s</string>
+    <string name="module_sheet_status_planned">Direncanakan • Belum Aktif di v0.1.0</string>
+    <string name="module_sheet_close">Tutup</string>
+
+    <!-- Pengaturan -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_subtitle">Tampilan, ikon peluncur, dan info proyek</string>
+    <string name="settings_section_appearance">Tampilan &amp; Tema</string>
+    <string name="settings_theme_mode_label">Mode Tema</string>
+    <string name="settings_theme_system">Ikuti Sistem</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_dynamic_color_title">Dynamic Color (Material You)</string>
+    <string name="settings_dynamic_color_desc">Ikuti palet wallpaper perangkat (Android 12+). Default nonaktif agar identitas Tactile Clean Utility terjaga.</string>
+    <string name="settings_section_icon">Ganti Ikon Aplikasi</string>
+    <string name="settings_icon_desc">Mengubah alias peluncur Android. Beberapa launcher mungkin menutup layar beranda sesaat untuk memperbarui ikon.</string>
+    <string name="settings_icon_default">Default Indigo</string>
+    <string name="settings_icon_emerald">Emerald</string>
+    <string name="settings_icon_mono">Mono Gelap</string>
+    <string name="settings_icon_slate">Slate</string>
+    <string name="settings_icon_changed">Ikon peluncur diubah ke %1$s</string>
+    <string name="settings_section_about">Tentang Mass Void</string>
+    <string name="settings_version_badge">Versi %1$s (Build %2$d)</string>
+    <string name="settings_dev_info">Dikembangkan oleh Massbim Dev • Lisensi GPL-3.0</string>
+    <string name="settings_email_action">Salin Email (bimo@massbim.my.id)</string>
+    <string name="settings_email_copied">Email bimo@massbim.my.id disalin</string>
+    <string name="settings_github_action">Buka Repositori GitHub</string>
+</resources>

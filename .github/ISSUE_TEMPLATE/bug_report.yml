@@ -1,0 +1,42 @@
+name: Laporan Bug (Bug Report)
+description: Laporkan error, perilaku aneh, atau masalah tampilan di Mass Void.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih sudah membantu membuat **Mass Void** makin jujur dan stabil!
+  - type: input
+    id: app_version
+    attributes:
+      label: Versi Aplikasi
+      description: Contoh v0.1.0 (build 100)
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: android_device
+    attributes:
+      label: Perangkat & Versi Android
+      description: Contoh Pixel 8 / Android 16 atau Xiaomi Redmi Note / Android 13
+      placeholder: "Model HP / Android ..."
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Jelaskan Masalahnya
+      description: Apa yang terjadi dan apa yang seharusnya terjadi?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah Reproduksi
+      value: |
+        1. Buka menu '...'
+        2. Ketuk tombol '...'
+        3. Muncul masalah '...'
+    validations:
+      required: true

@@ -1,0 +1,6 @@
+{
+  "name": "Mass Void",
+  "description": "Pembersih dan audit penyimpanan Android open-source yang 100% jujur, non-root, gratis, bebas iklan, dan tanpa pelacak.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

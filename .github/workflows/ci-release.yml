@@ -1,0 +1,132 @@
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-release:
+    name: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Temurin JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run unit & Robolectric tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Extract versionName and evaluate release eligibility
+        id: release_check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          VERSION=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          if [ -z "$VERSION" ]; then
+            echo "Gagal mengekstrak versionName dari app/build.gradle.kts"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Versi terdeteksi: v$VERSION"
+
+          git fetch --tags --quiet || true
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION sudah ada. Tahap rilis dilewati dengan aman."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Event pull_request: tahap signing & rilis dilewati dengan aman."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "INFO: Secret KEYSTORE_BASE64 belum diatur di GitHub Secrets. Tahap signing & rilis dilewati dengan status sukses."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "should_release=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed release APK & generate checksums
+        if: steps.release_check.outputs.should_release == 'true'
+        id: build_release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          VERSION="${{ steps.release_check.outputs.version }}"
+          KEYSTORE_FILE="${RUNNER_TEMP}/massvoid-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+
+          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew assembleRelease --no-daemon
+
+          APK_SOURCE=$(find app/build/outputs/apk/release -maxdepth 2 -name "*.apk" | head -n 1)
+          if [ -z "$APK_SOURCE" ]; then
+            echo "APK release tidak ditemukan."
+            exit 1
+          fi
+
+          OUT_APK="MassVoid-v${VERSION}.apk"
+          cp "$APK_SOURCE" "$OUT_APK"
+          sha256sum "$OUT_APK" > SHA256SUMS.txt
+
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { flag=1; next }
+            flag && /^## \[/ { exit }
+            flag { print }
+          ' CHANGELOG.md > release_notes.md
+
+          if [ ! -s release_notes.md ]; then
+            echo "Rilis Mass Void v${VERSION}" > release_notes.md
+          fi
+
+          echo "apk_file=$OUT_APK" >> "$GITHUB_OUTPUT"
+
+      - name: Create Git tag for release
+        if: steps.release_check.outputs.should_release == 'true'
+        run: |
+          VERSION="${{ steps.release_check.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${VERSION}" -m "Mass Void v${VERSION}"
+          git push origin "v${VERSION}"
+
+      - name: Publish GitHub Release
+        if: steps.release_check.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.release_check.outputs.version }}
+          name: Mass Void v${{ steps.release_check.outputs.version }}
+          body_path: release_notes.md
+          files: |
+            ${{ steps.build_release.outputs.apk_file }}
+            SHA256SUMS.txt
