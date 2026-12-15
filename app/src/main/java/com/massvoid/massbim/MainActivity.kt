@@ -33,6 +33,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences by viewModel.preferencesState.collectAsStateWithLifecycle()
             val storageDashboardState by viewModel.storageDashboardState.collectAsStateWithLifecycle()
+            val detectedVolumes by viewModel.detectedVolumes.collectAsStateWithLifecycle()
+            val selectedVolumeId by viewModel.selectedVolumeId.collectAsStateWithLifecycle()
+            val scanProgress by viewModel.scanProgressState.collectAsStateWithLifecycle()
+            val auditResult by viewModel.spaceAuditResult.collectAsStateWithLifecycle()
+            val oemBatteryAdvice by viewModel.oemBatteryAdvice.collectAsStateWithLifecycle()
             val whitelistEntries by viewModel.whitelistEntries.collectAsStateWithLifecycle()
             val pendingRestorePayload by viewModel.pendingRestorePayload.collectAsStateWithLifecycle()
             val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
@@ -62,11 +67,21 @@ class MainActivity : ComponentActivity() {
                         MassVoidMainShell(
                             preferences = preferences,
                             storageDashboardState = storageDashboardState,
+                            detectedVolumes = detectedVolumes,
+                            selectedVolumeId = selectedVolumeId,
+                            scanProgress = scanProgress,
+                            auditResult = auditResult,
+                            oemBatteryAdvice = oemBatteryAdvice,
                             whitelistEntries = whitelistEntries,
                             pendingRestorePayload = pendingRestorePayload,
                             snackbarEvents = viewModel.snackbarEvents,
                             isRefreshing = isRefreshing,
                             onRefreshStorage = viewModel::refreshStorageStats,
+                            onSelectVolume = viewModel::selectStorageVolume,
+                            onStartSpaceAudit = viewModel::startSpaceAudit,
+                            onStartSpaceAuditSafUri = viewModel::startSpaceAuditFromSafUri,
+                            onStopSpaceAudit = viewModel::stopSpaceAudit,
+                            onDismissOemAdvice = viewModel::dismissOemBatteryAdvice,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                             onSelectLauncherIcon = viewModel::setLauncherIconStyle,

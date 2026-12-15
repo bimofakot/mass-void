@@ -5,6 +5,7 @@ import com.massvoid.massbim.data.local.MassVoidDatabase
 import com.massvoid.massbim.data.preferences.MassVoidPreferencesRepository
 import com.massvoid.massbim.data.repository.StorageAuditRepository
 import com.massvoid.massbim.data.repository.WhitelistRepository
+import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
 
 class MassVoidApp : Application() {
 
@@ -26,6 +27,13 @@ class MassVoidApp : Application() {
     val whitelistRepository: WhitelistRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         WhitelistRepository(
             whitelistDao = database.whitelistDao(),
+        )
+    }
+
+    val scanCoordinator: SpaceScanCoordinator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SpaceScanCoordinator(
+            appContext = applicationContext,
+            whitelistRepository = whitelistRepository,
         )
     }
 

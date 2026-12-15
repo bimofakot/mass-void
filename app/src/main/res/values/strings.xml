@@ -62,15 +62,15 @@
     <!-- Jelajah & Alat -->
     <string name="explore_title">Jelajah &amp; Alat</string>
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
-    <string name="explore_empty_title">Belum ada alat Scan aktif di v0.2.0</string>
-    <string name="explore_empty_desc">Versi v0.2.0 berfokus pada manajemen Whitelist folder dan Backup/Restore pengaturan di tab Pengaturan. Ketuk modul di bawah untuk melihat jadwal rilisnya.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v0.3.0 – v1.0.0)</string>
+    <string name="explore_empty_title">Belum ada alat pembersih aktif di v0.3.0</string>
+    <string name="explore_empty_desc">Versi v0.3.0 menghadirkan mesin penjelajah lintas-OEM dan Peta Ruang Treemap di tab Beranda. Modul pemindai sampah dan duplikat akan aktif mulai v0.4.0.</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v0.4.0 – v1.0.0)</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
     <string name="trash_subtitle">Brankas pemulihan lokal (.massvoid_trash)</string>
     <string name="trash_empty_title">Trash masih kosong &amp; siap pakai</string>
-    <string name="trash_empty_desc">Database VoidTrashEntity sudah siap, dan alur pemindahan serta Restore file akan aktif pada rilis berikutnya.</string>
+    <string name="trash_empty_desc">Database VoidTrashEntity sudah siap, dan alur Hybrid Safe Trash serta Restore file akan aktif mulai v0.6.0.</string>
     <string name="trash_upcoming_header">Rencana Fitur Trash</string>
 
     <!-- Bottom Sheet Preview Modul -->
@@ -154,4 +154,38 @@
     <string name="folder_picker_grant_permission">Aktifkan Izin</string>
     <string name="folder_picker_select_this">Pilih Folder Ini</string>
     <string name="folder_picker_cancel">Batal</string>
+
+    <!-- Audit Ruang, Treemap, Volume, OEM Battery, & Foreground Service (v0.3.0) -->
+    <string name="home_audit_cta">Audit Ruang Penyimpanan</string>
+    <string name="home_audit_rescan_cta">Audit Ulang Ruang</string>
+    <string name="home_audit_stop_cta">Hentikan Scan</string>
+    <string name="home_audit_scanning_title">Memindai ruang penyimpanan…</string>
+    <string name="home_audit_files_checked">%1$d file diperiksa</string>
+    <string name="home_audit_speed_fps">%1$.1f file/detik</string>
+    <string name="home_audit_eta_calculating">Menghitung ETA…</string>
+    <string name="home_audit_eta_seconds">Sisa waktu ~%1$d dtk</string>
+    <string name="home_audit_eta_minutes">Sisa waktu ~%1$d mnt %2$d dtk</string>
+    <string name="home_audit_current_folder">Folder aktif: %1$s</string>
+    <string name="home_audit_throttle_active">Mode hemat daya / kontrol suhu aktif (jeda adaptif)</string>
+    <string name="home_audit_cancelled">Audit dihentikan oleh pengguna.</string>
+    <string name="home_audit_saf_hint">Volume eksternal membutuhkan izin SAF bila folder belum terbaca langsung.</string>
+    <string name="home_audit_grant_saf_action">Pilih Folder Eksternal (SAF)</string>
+    <string name="home_volumes_title">Volume Penyimpanan Terdeteksi</string>
+    <string name="home_volume_internal">Penyimpanan Internal</string>
+    <string name="home_volume_removable">MicroSD / USB OTG</string>
+    <string name="home_volume_used_of">%1$s terpakai dari %2$s</string>
+    <string name="home_oem_battery_dismiss">Tutup</string>
+    <string name="home_oem_battery_action">Buka Setelan Baterai</string>
+    <string name="home_treemap_title">Peta Ruang Interaktif (Treemap)</string>
+    <string name="home_treemap_subtitle">Proporsi ukuran blok disk nyata. Ketuk blok kategori untuk melihat folder teratas.</string>
+    <string name="home_treemap_empty">Belum ada file terukur pada volume ini atau akses penyimpanan masih terbatas.</string>
+    <string name="home_treemap_summary_line">%1$d file • %2$s (blok disk)</string>
+    <string name="home_treemap_sheet_folders_header">Folder Teratas di Kategori Ini</string>
+    <string name="home_treemap_sheet_empty_folders">File berada langsung di akar kategori ini.</string>
+    <string name="home_treemap_sheet_close">Tutup</string>
+    <string name="scan_notif_channel_name">Audit Ruang Penyimpanan</string>
+    <string name="scan_notif_channel_desc">Menampilkan progres pemindaian penyimpanan lokal secara real-time.</string>
+    <string name="scan_notif_title">Mass Void sedang mengaudit ruang</string>
+    <string name="scan_notif_text_progress">%1$d file • %2$s</string>
+    <string name="scan_notif_action_stop">Hentikan</string>
 </resources>

@@ -1,11 +1,17 @@
 package com.massvoid.massbim.ui.screens.home
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SdStorage
 import androidx.compose.material.icons.outlined.Storage
@@ -37,41 +44,80 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.compose.foundation.layout.FlexBox
-import androidx.compose.foundation.layout.FlexWrap
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.LocaleFormatters
+import com.massvoid.massbim.core.util.OemBatteryAdvice
+import com.massvoid.massbim.core.util.OemBatteryDetector
 import com.massvoid.massbim.core.util.StorageStatsSource
+import com.massvoid.massbim.domain.scanner.CategoryBreakdown
+import com.massvoid.massbim.domain.scanner.DetectedStorageVolume
+import com.massvoid.massbim.domain.scanner.ScanPhase
+import com.massvoid.massbim.domain.scanner.ScanProgressState
+import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.ui.StorageDashboardUiState
+import com.massvoid.massbim.ui.components.InAppFolderPickerSheet
+import com.massvoid.massbim.ui.components.LiveScanProgressCard
+import com.massvoid.massbim.ui.components.OemBatteryAdviceCard
+import com.massvoid.massbim.ui.components.SkeletonShimmerCard
+import com.massvoid.massbim.ui.components.StorageTreemapCard
+import com.massvoid.massbim.ui.components.StorageVolumesCard
+import com.massvoid.massbim.ui.components.TreemapCategoryDetailSheet
 import com.massvoid.massbim.ui.components.rememberStoragePermissionLauncher
 import com.massvoid.massbim.ui.theme.LocalReduceMotion
 import com.massvoid.massbim.ui.theme.MassVoidTextStyles
+import java.io.File
 
 @Composable
 fun HomeScreen(
     uiState: StorageDashboardUiState,
+    detectedVolumes: List<DetectedStorageVolume>,
+    selectedVolumeId: String,
+    scanProgress: ScanProgressState,
+    auditResult: SpaceAuditResult?,
+    oemBatteryAdvice: OemBatteryAdvice?,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
+    onSelectVolume: (String) -> Unit,
+    onStartSpaceAudit: (File?) -> Unit,
+    onStartSpaceAuditSafUri: (Uri) -> Unit,
+    onStopSpaceAudit: () -> Unit,
+    onDismissOemAdvice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val permissionLauncher = rememberStoragePermissionLauncher {
         onRefresh()
     }
+    var selectedCategoryForSheet by remember { mutableStateOf<CategoryBreakdown?>(null) }
+    var showSafFallbackFolderPicker by remember { mutableStateOf(false) }
+
+    val safVolumeLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null) {
+            onStartSpaceAuditSafUri(uri)
+        }
+    }
 
     LifecycleResumeEffect(Unit) {
         onRefresh()
         onPauseOrDispose { }
     }
+
+    val isScanning = scanProgress.phase == ScanPhase.SCANNING
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -128,23 +174,11 @@ fun HomeScreen(
 
             when (uiState) {
                 is StorageDashboardUiState.Loading -> {
-                    item(key = "loading_card") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            ),
-                            shape = MaterialTheme.shapes.large,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(40.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                CircularProgressIndicator()
-                            }
-                        }
+                    item(key = "loading_shimmer_1") {
+                        SkeletonShimmerCard()
+                    }
+                    item(key = "loading_shimmer_2") {
+                        SkeletonShimmerCard()
                     }
                 }
 
@@ -168,7 +202,10 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                 )
-                                Button(onClick = onRefresh) {
+                                Button(
+                                    onClick = onRefresh,
+                                    modifier = Modifier.height(48.dp),
+                                ) {
                                     Text(text = stringResource(R.string.home_refresh_desc))
                                 }
                             }
@@ -188,6 +225,22 @@ fun HomeScreen(
                         }
                     }
 
+                    if (oemBatteryAdvice != null) {
+                        item(key = "oem_battery_advice") {
+                            OemBatteryAdviceCard(
+                                advice = oemBatteryAdvice,
+                                onOpenBatterySettings = {
+                                    runCatching {
+                                        context.startActivity(
+                                            OemBatteryDetector.buildBatterySettingsIntent(context),
+                                        )
+                                    }.getOrNull()
+                                },
+                                onDismiss = onDismissOemAdvice,
+                            )
+                        }
+                    }
+
                     item(key = "capacity_dashboard") {
                         StorageCapacityDashboardCard(
                             usedFormatted = LocaleFormatters.formatFileSizeDisplay(context, snapshot.usedBytes),
@@ -203,6 +256,68 @@ fun HomeScreen(
                                     stringResource(R.string.home_storage_source_statfs)
                             },
                         )
+                    }
+
+                    if (detectedVolumes.isNotEmpty()) {
+                        item(key = "detected_volumes") {
+                            StorageVolumesCard(
+                                volumes = detectedVolumes,
+                                selectedVolumeId = selectedVolumeId,
+                                onSelectVolume = { volume -> onSelectVolume(volume.id) },
+                                onRequestSafAccess = {
+                                    try {
+                                        safVolumeLauncher.launch(null)
+                                    } catch (_: ActivityNotFoundException) {
+                                        showSafFallbackFolderPicker = true
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    item(key = "audit_action_or_progress") {
+                        if (isScanning) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                LiveScanProgressCard(
+                                    progress = scanProgress,
+                                    onStopScan = onStopSpaceAudit,
+                                )
+                                if (scanProgress.filesScanned == 0) {
+                                    SkeletonShimmerCard()
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = { onStartSpaceAudit(null) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("home_start_audit_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Radar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.size(8.dp))
+                                Text(
+                                    text = if (auditResult == null) {
+                                        stringResource(R.string.home_audit_cta)
+                                    } else {
+                                        stringResource(R.string.home_audit_rescan_cta)
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    if (auditResult != null && !isScanning) {
+                        item(key = "space_treemap") {
+                            StorageTreemapCard(
+                                auditResult = auditResult,
+                                onSelectCategory = { selectedCategoryForSheet = it },
+                            )
+                        }
                     }
 
                     item(key = "disk_block_stat") {
@@ -231,6 +346,23 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    selectedCategoryForSheet?.let { category ->
+        TreemapCategoryDetailSheet(
+            category = category,
+            onDismiss = { selectedCategoryForSheet = null },
+        )
+    }
+
+    if (showSafFallbackFolderPicker) {
+        InAppFolderPickerSheet(
+            onSelectFolder = { selectedDir ->
+                showSafFallbackFolderPicker = false
+                onStartSpaceAudit(selectedDir)
+            },
+            onDismiss = { showSafFallbackFolderPicker = false },
+        )
     }
 }
 
@@ -284,7 +416,9 @@ private fun PermissionInvitationBanner(
             }
             Button(
                 onClick = onRequestPermission,
-                modifier = Modifier.testTag("home_permission_banner_button"),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("home_permission_banner_button"),
             ) {
                 Text(text = stringResource(R.string.home_perm_banner_action))
             }
@@ -442,7 +576,7 @@ private fun StorageCapacityDashboardCard(
 private fun MetricMiniBlock(
     label: String,
     value: String,
-    accentColor: androidx.compose.ui.graphics.Color,
+    accentColor: Color,
 ) {
     Surface(
         modifier = Modifier.semantics(mergeDescendants = true) {},

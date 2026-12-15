@@ -1,19 +1,52 @@
-*.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# ==========================================
+# Gradle, Kotlin, & Android Build Outputs
+# ==========================================
+.gradle/
+.kotlin/
+build/
+*/build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Hindari artefak APK/AAB ikut ter-commit
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# ==========================================
+# Konfigurasi Lokal & IDE
+# ==========================================
 local.properties
-.env
-debug.keystore
+.idea/
+*.iml
+.vscode/
 .android-preview/
+*.hprof
+
+# ==========================================
+# Keystore, Secrets, & Lingkungan (WAJIB RAHASIA)
+# ==========================================
+*.jks
+*.keystore
+*.p12
+*.env
+.env.*
+keystore.properties
+signing-summary*.txt
+
+# ==========================================
+# Room 3 Schema Export (WAJIB IKUT GIT)
+# ==========================================
+!app/schemas/
+!app/schemas/*.json
+
+# ==========================================
+# Sistem Operasi & File Sementara
+# ==========================================
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

@@ -11,16 +11,36 @@ body:
     id: app_version
     attributes:
       label: Versi Aplikasi
-      description: Contoh v0.1.0 (build 100)
-      placeholder: "v0.1.0"
+      description: Contoh v0.3.0
+      placeholder: "v0.3.0"
     validations:
       required: true
-  - type: input
-    id: android_device
+  - type: dropdown
+    id: device_rom
     attributes:
-      label: Perangkat & Versi Android
-      description: Contoh Pixel 8 / Android 16 atau Xiaomi Redmi Note / Android 13
-      placeholder: "Model HP / Android ..."
+      label: Merk HP / ROM
+      options:
+        - Samsung (One UI)
+        - Xiaomi / Redmi / POCO (HyperOS / MIUI)
+        - Oppo / Realme (ColorOS / realme UI)
+        - Vivo / iQOO (FuntouchOS / OriginOS)
+        - Google Pixel / AOSP / Custom ROM
+        - Lainnya
+    validations:
+      required: true
+  - type: dropdown
+    id: android_version
+    attributes:
+      label: Versi Android
+      options:
+        - Android 17
+        - Android 16
+        - Android 15
+        - Android 14
+        - Android 13
+        - Android 12
+        - Android 11
+        - Android 8 - 10
     validations:
       required: true
   - type: textarea

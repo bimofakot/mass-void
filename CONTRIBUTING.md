@@ -1,26 +1,38 @@
-# Panduan Berkontribusi di Mass Void
+# Panduan Kontribusi Mass Void
 
-Terima kasih telah tertarik ikut membangun **Mass Void**! Proyek ini berlisensi **GNU GPL-3.0** dan menjunjung prinsip **100% jujur, non-root, bebas iklan, dan bebas pelacak**.
+Terima kasih sudah tertarik ikut membangun **Mass Void**! Proyek ini bertujuan menghadirkan aplikasi pembersih & audit penyimpanan Android yang **100% jujur, non-root, tanpa iklan, dan tanpa pelacak**.
 
-## Prinsip Utama Kode
+## Alur Kontribusi
 
-1. **Bahasa & Locale:**
-   - UI memakai Bahasa Indonesia yang santai, jelas, dan ramah pemula dengan tetap mempertahankan istilah teknis umum (*Cache, Trash, Scan, Whitelist, Hash, Draft, Changelog, CI/CD, Restore, Backup*).
-   - Format ukuran file di UI wajib memakai `LocaleFormatters.formatFileSizeDisplay()` (`id-ID`, SI desimal `1 GB = 1.000.000.000 B`).
-   - Logika internal, SQL, dan JSON wajib memakai `Locale.ROOT`.
-2. **Keamanan Berkas (`FileSafeguards`):**
-   - Jangan memanggil `File.delete()`, `File.renameTo()`, atau `File.mkdirs()` secara langsung tanpa memeriksa hasil `Boolean`-nya—selalu gunakan `FileSafeguards`.
-3. **UI & Aksesibilitas:**
-   - Ikuti palet *Tactile Clean Utility*, ukuran target sentuh minimal `48.dp`, hormati *Reduce Motion*, dan gunakan komponen Material 3 modern (`FlexBox`, `NavigationSuiteScaffold`, `ModalBottomSheet(skipPartiallyExpanded = true)`).
+1. **Fork** repositori `bimofakot/mass-void`.
+2. Buat branch baru dari `main` dengan nama yang jelas:
+   - `feat/nama-fitur` untuk fitur baru
+   - `fix/ringkasan-bug` untuk perbaikan bug
+   - `docs/ringkasan` untuk pembaruan dokumentasi
+3. Pastikan seluruh pengujian lulus sebelum membuat *Pull Request*:
+   ```bash
+   ./gradlew testDebugUnitTest
+   ```
+4. Buat **Pull Request** ke branch `main` dan jelaskan perubahanmu dengan ringkas.
 
-## Menjalankan Uji Lokal
+## Aturan Teknis Wajib
 
-```bash
-./gradlew testDebugUnitTest
-```
+Setiap kontribusi kode wajib mematuhi standar arsitektur **Mass Void**:
 
-## Alur Pull Request
+- **Tanpa Fitur Palsu & Tanpa Pelacak:** Dilarang keras menambahkan SDK iklan, analitik, telemetri, atau fitur palsu (*RAM booster*, *CPU cooler*).
+- **Kepatuhan Kotlin `2.5.0`:** Semua operasi `File.delete()`, `File.renameTo()`, dan `File.mkdirs()` wajib dibungkus melalui `FileSafeguards` (mematuhi *Unused Return Value Checker*).
+- **Compose `1.13+` & Aksesibilitas:** Hindari API *deprecated*; gunakan `MaterialTheme.motionScheme`, `ModalBottomSheet(skipPartiallyExpanded = true)`, area sentuh minimal `48.dp`, dan dukungan *TalkBack*.
+- **Aturan Locale:** Gunakan `id-ID` + `Formatter.formatFileSize()` untuk tampilan ukuran file di UI, serta `Locale.ROOT` untuk logika path, database `Room 3`, dan serialisasi JSON.
+- **Database `Room 3` (`androidx.room3`):** Setiap perubahan skema tabel wajib menyertakan ekspor skema dan `AutoMigration` agar data *Trash* dan *Whitelist* pengguna tidak hilang.
 
-1. *Fork* repositori `https://github.com/bimofakot/mass-void` dan buat cabang baru (`feat/...` atau `fix/...`).
-2. Pastikan seluruh unit test dan Robolectric test hijau.
-3. Kirim Pull Request menggunakan template yang tersedia.
+## Konvensi Pesan Commit
+
+Gunakan format *Conventional Commits*:
+- `feat:` penambahan fitur baru
+- `fix:` perbaikan bug
+- `docs:` perubahan dokumentasi (`README.md`, `ROADMAP.md`, `CHANGELOG.md`)
+- `test:` penambahan atau perbaikan unit/Robolectric test
+- `chore:` pembaruan dependensi atau konfigurasi CI/CD
+
+## Kontak
+Jika ada pertanyaan teknis sebelum memulai kontribusi besar, silakan buka *Discussion/Issue* atau hubungi **Massbim Dev** di `bimo@massbim.my.id`.

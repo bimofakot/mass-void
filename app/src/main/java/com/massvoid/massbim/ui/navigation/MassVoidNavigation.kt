@@ -45,9 +45,13 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.LauncherIconStyle
+import com.massvoid.massbim.core.util.OemBatteryAdvice
 import com.massvoid.massbim.data.local.entity.WhitelistEntity
 import com.massvoid.massbim.data.preferences.UserPreferencesState
 import com.massvoid.massbim.domain.MassVoidBackupPayload
+import com.massvoid.massbim.domain.scanner.DetectedStorageVolume
+import com.massvoid.massbim.domain.scanner.ScanProgressState
+import com.massvoid.massbim.domain.scanner.SpaceAuditResult
 import com.massvoid.massbim.ui.StorageDashboardUiState
 import com.massvoid.massbim.ui.UiSnackbarMessage
 import com.massvoid.massbim.ui.screens.explore.ExploreScreen
@@ -119,11 +123,21 @@ enum class MassVoidDestination(
 fun MassVoidMainShell(
     preferences: UserPreferencesState,
     storageDashboardState: StorageDashboardUiState,
+    detectedVolumes: List<DetectedStorageVolume>,
+    selectedVolumeId: String,
+    scanProgress: ScanProgressState,
+    auditResult: SpaceAuditResult?,
+    oemBatteryAdvice: OemBatteryAdvice?,
     whitelistEntries: List<WhitelistEntity>,
     pendingRestorePayload: MassVoidBackupPayload?,
     snackbarEvents: SharedFlow<UiSnackbarMessage>,
     isRefreshing: Boolean,
     onRefreshStorage: () -> Unit,
+    onSelectVolume: (String) -> Unit,
+    onStartSpaceAudit: (File?) -> Unit,
+    onStartSpaceAuditSafUri: (Uri) -> Unit,
+    onStopSpaceAudit: () -> Unit,
+    onDismissOemAdvice: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
@@ -236,8 +250,18 @@ fun MassVoidMainShell(
                             is HomeKey -> NavEntry(key) {
                                 HomeScreen(
                                     uiState = storageDashboardState,
+                                    detectedVolumes = detectedVolumes,
+                                    selectedVolumeId = selectedVolumeId,
+                                    scanProgress = scanProgress,
+                                    auditResult = auditResult,
+                                    oemBatteryAdvice = oemBatteryAdvice,
                                     isRefreshing = isRefreshing,
                                     onRefresh = onRefreshStorage,
+                                    onSelectVolume = onSelectVolume,
+                                    onStartSpaceAudit = onStartSpaceAudit,
+                                    onStartSpaceAuditSafUri = onStartSpaceAuditSafUri,
+                                    onStopSpaceAudit = onStopSpaceAudit,
+                                    onDismissOemAdvice = onDismissOemAdvice,
                                 )
                             }
 
@@ -287,8 +311,18 @@ fun MassVoidMainShell(
                             else -> NavEntry(key) {
                                 HomeScreen(
                                     uiState = storageDashboardState,
+                                    detectedVolumes = detectedVolumes,
+                                    selectedVolumeId = selectedVolumeId,
+                                    scanProgress = scanProgress,
+                                    auditResult = auditResult,
+                                    oemBatteryAdvice = oemBatteryAdvice,
                                     isRefreshing = isRefreshing,
                                     onRefresh = onRefreshStorage,
+                                    onSelectVolume = onSelectVolume,
+                                    onStartSpaceAudit = onStartSpaceAudit,
+                                    onStartSpaceAuditSafUri = onStartSpaceAuditSafUri,
+                                    onStopSpaceAudit = onStopSpaceAudit,
+                                    onDismissOemAdvice = onDismissOemAdvice,
                                 )
                             }
                         }

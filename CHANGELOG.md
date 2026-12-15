@@ -2,6 +2,15 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-15
+
+### Ditambahkan
+- **Mesin Penjelajah Non-Rekursif Lintas-OEM:** `NonRecursiveFileWalker` berbasis `ArrayDeque` dengan batas kedalaman maksimal `64`, proteksi *symlink loop* & penghitungan ganda berbasis `canonicalPath` (`Locale.ROOT`), penghormatan `WhitelistMatcher`, pengaman jalur lintas-profil (*Dual Apps / Work Profile / Private Space*), serta pengukuran ukuran fisik disk nyata (`DiskBlockStat` `Os.stat` `st_blocks * 512L`).
+- **Keamanan & Kestabilan Pemindaian:** `ScanMutex` untuk memastikan hanya satu proses audit berjalan pada satu waktu, serta `ThermalThrottleMonitor` yang membaca status termal (`PowerManager.addThermalStatusListener`) dan mode hemat daya untuk menerapkan jeda adaptif ringan.
+- **Layanan Latar Depan, MicroSD/OTG, & Deteksi Baterai OEM:** `ScanForegroundService` (`dataSync`) dengan notifikasi progres real-time dan tombol **Hentikan**, `StorageVolumeDetector` untuk memantau penyimpanan internal maupun **MicroSD / USB OTG**, serta `OemBatteryDetector` dengan tips ramah pemula dan pintasan pengaturan baterai per merek OEM.
+- **Peta Ruang Interaktif (*Treemap*) & Live ETA di Beranda:** Tombol **Audit Ruang Penyimpanan** dengan *live counter* (jumlah file, ukuran fisik, kecepatan file/detik, folder aktif, dan ETA berbasis *Exponential Moving Average* / `EMA`), efek *skeleton shimmer* ramah *Reduce Motion*, dan visualisasi *Treemap* proporsional dengan `ModalBottomSheet` rincian folder teratas.
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `NonRecursiveFileWalkerTest`, `TreemapLayoutCalculatorTest`, dan `ThermalThrottleMonitorTest` untuk menguji batas kedalaman, anti-*symlink loop*, ETA *EMA*, proporsi *Treemap*, dan *thermal throttling*.
+
 ## [0.2.0] - 2026-12-15
 
 ### Ditambahkan

@@ -1,31 +1,69 @@
 # Peta Jalan Pengembangan Mass Void (Roadmap)
 
-Proyek ini dikembangkan secara bertahap dan jujur tanpa fitur palsu. Setiap rilis berfokus pada satu kelompok kemampuan yang teruji penuh sebelum naik versi.
+Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Setiap rilis berfokus pada satu kemampuan inti yang teruji penuh sebelum naik versi.
 
-- [x] **v0.1.0 — Fondasi Arsitektur, Desain, & Audit Kapasitas**
-  - Sistem desain *Tactile Clean Utility* (Material 3, Plus Jakarta Sans, Inter, JetBrains Mono `tnum`).
-  - Fondasi database `androidx.room3` (`WAL` mode) dengan 5 entitas inti (`VoidTrashEntity`, `FileHashCacheEntity`, `WhitelistEntity`, `CleanupHistoryEntity`, `BugDraftEntity`).
-  - Pembungkus keamanan berkas `FileSafeguards` dan formatter SI desimal `id-ID` / `Locale.ROOT`.
-  - Onboarding jujur, izin penyimpanan *Just-in-Time* non-blocking, navigasi 4 tab adaptif (Navigation 3 + `NavigationSuiteScaffold`), pengukur kapasitas nyata (`StorageStatsManager` / `StatFs` + `DiskBlockStat`), serta penggantian 4 ikon adaptif.
-- [x] **v0.2.0 — Manajemen Whitelist, Proteksi SAF, & Backup Pengaturan JSON**
-  - Pengelolaan folder **Whitelist** (`WhitelistEntity` Room 3 WAL) lewat *Storage Access Framework* (`OpenDocumentTree`) serta *fallback* **Pemilih Folder Internal** untuk custom ROM yang di-debloat.
-  - Resolusi URI SAF (`SafUriResolver`) dan pencocok batas pemisah folder (`WhitelistMatcher`) agar tidak terjadi *prefix match* palsu.
-  - Ekspor & Impor pengaturan + daftar Whitelist ke berkas `.json` (`MassVoidBackupPayload`, `SettingsBackupManager`) dengan validasi `appId` dan `schemaVersion`.
-- [ ] **v0.3.0 — Pemindai Cache Aman & Void Trash**
-  - Mesin *Scan* folder sementara, file log, dan residu yang aman dibersihkan.
-  - Karantina lokal `.massvoid_trash` dan alur **Restore** 1-ketuk berbasis `VoidTrashEntity`.
-- [ ] **v0.4.0 — Deteksi File Duplikat Cerdas & Auto-Purge Trash**
-  - Hashing bertingkat (`sparseHash48k` + verifikasi penuh `SHA-256`) memanfaatkan `FileHashCacheEntity`.
-  - Pembersihan otomatis item Trash yang kedaluwarsa.
-- [ ] **v0.5.0 — Audit Media & Foto Serupa (`dHash64`)**
-  - Pengelompokan foto mirip berbasis *perceptual hash* (`dHash64`) dengan pelindung Motion Photo & HDR.
-- [ ] **v0.6.0 — Audit File Besar, APK Sisa, & Folder Kosong**
-  - Penelusuran file berukuran besar, berkas APK installer usang, dan direktori kosong bertingkat.
-- [ ] **v0.7.0 — Mode Shizuku Opsional (Non-Root)**
-  - Pembersihan cache aplikasi lintas paket melalui integrasi Shizuku (`dev.rikka.shizuku:api`) bila diizinkan pengguna.
-- [ ] **v0.8.0 — Widget Glance & Penjadwalan WorkManager**
-  - Widget ringkasan kapasitas layar utama (`androidx.glance`) dan pengingat audit ringan via `WorkManager`.
-- [ ] **v0.9.0 — Draft Laporan Bug Offline & Diagnostik Lokal**
-  - Penyusunan laporan bug terstruktur memakai `BugDraftEntity` dan lampiran informasi perangkat bebas pelacak.
-- [ ] **v1.0.0 — Rilis Stabil Penuh**
-  - Audit menyeluruh aksesibilitas TalkBack, performa pada jutaan file, verifikasi reproduksibilitas build, dan dukungan bahasa lengkap.
+---
+
+### Fase 1: Pondasi & Proteksi Data
+
+- [x] **v0.1.0 — Fondasi Arsitektur & Audit Kapasitas**
+  - Sistem desain *Tactile Clean Utility* (Material 3, Jakarta Sans, Inter, JetBrains Mono `tnum`).
+  - Database `androidx.room3` (`WAL`) dengan 5 entitas inti, `FileSafeguards`, & formatter `id-ID` / `Locale.ROOT`.
+  - Onboarding jujur, izin penyimpanan *Just-in-Time*, navigasi 4 tab adaptif, audit kapasitas nyata, & 4 ikon adaptif.
+
+- [x] **v0.2.0 — Manajemen Whitelist & Backup JSON**
+  - Whitelist folder via SAF (`OpenDocumentTree`) serta *fallback* pemilih folder internal (custom ROM debloat).
+  - Resolusi URI (`SafUriResolver`) & pencocok path (`WhitelistMatcher`) anti-*prefix match* palsu.
+  - Ekspor & Impor pengaturan + Whitelist ke `.json` (`SettingsBackupManager`).
+
+---
+
+### Fase 2: Mesin Pemindai Lintas-OEM
+
+- [x] **v0.3.0 — Mesin Penjelajah & Peta Ruang Interaktif**
+  - Penjelajah non-rekursif `ArrayDeque` (kedalaman maks 64, anti-*symlink loop*, skip profil terkunci, blok disk `Os.stat`).
+  - Pengunci `ScanMutex`, *adaptive thermal throttling* (`PowerManager`), & `ScanForegroundService` dengan ETA (*EMA*).
+  - Deteksi **MicroSD / USB OTG**, tips penghemat baterai OEM, & **Peta Ruang Interaktif (*Treemap*)**.
+
+- [ ] **v0.4.0 — Pemindai Sampah Aman & *Messenger Cleaner***
+  - Pemisahan tegas **Zona Aman** (otomatis tercentang) dan **Zona Tinjau Dulu** (tidak tercentang).
+  - Pemindai `.thumbnails`, file temp (masa tenggang 10 menit), `0 Byte`, folder kosong, `.trashed-*`, `.nomedia`, & *Large/Old Files*.
+  - ***Messenger Cleaner***: **WA Pribadi**, **WA Business**, & **Telegram** (lindungi `Sent/`, *Voice Notes*, *Stickers*, `.Statuses`, `msgstore-*.crypt*`).
+  - Gestur *Long-Press* multi-select, pratinjau in-app aman (`onDispose`), *Pull-to-Refresh*, & filter real-time.
+
+- [ ] **v0.5.0 — *Progressive Hashing*, Duplikat, & *CorpseFinder***
+  - *3-Stage Progressive Hashing* (`sparseHash48k` $\rightarrow$ *Full SHA-256*) terhubung ke `FileHashCacheEntity`.
+  - *Exact Duplicate* (lindungi `DCIM/Camera`) & *Similar/Blurry Photo* (`dHash64` hemat memori).
+  - *Smart APK Manager* (deteksi `QUERY_ALL_PACKAGES`), *Cross-Brand Screenshot*, & *CorpseFinder* (+ opsional Shizuku `13.1.5`).
+
+---
+
+### Fase 3: Penghapusan Aman & Alat Utilitas
+
+- [ ] **v0.6.0 — *Hybrid Safe Trash* & *Disaster Recovery***
+  - Dialog konfirmasi transparan + pilihan *Pindah ke Trash* atau *Hapus Permanen*.
+  - Tier 1 Media Android 11+ (`MediaStore.createTrashRequest()` batching) & Tier 2 Non-Media/SD (`.massvoid_trash/` UUID + `.nomedia` + `PENDING_TRASH`).
+  - Jurnal atomik `.trash_manifest.json`, tab **Trash** (*Restore*, *WorkManager auto-purge* 7/14/30 hari), & `MediaScannerConnection`.
+
+- [ ] **v0.7.0 — *Swipe Declutter*, *Media Squeezer*, & *AppControl***
+  - *Swipe Declutter ("Swiper")* dengan Undo cepat & tata letak adaptif.
+  - *Media Squeezer* (kompresor foto dengan proteksi EXIF, *Motion Photos*, & *Ultra HDR Gainmap*).
+  - *AppControl & APK Extractor* + *Unused Apps Detector* (*Usage Access* *Just-in-Time*).
+
+- [ ] **v0.8.0 — *Dual-Mode App Cache Cleaner* (Non-Root)**
+  - Pembacaan cache asli via `StorageStatsManager` (`PACKAGE_USAGE_STATS`).
+  - Mode Universal (*Info Aplikasi* + kartu panduan) & Mode Batch (`AccessibilityService` *Dual-Locale Matcher* + ID OEM + *auto-stop* 15 detik).
+  - Panduan *Restricted Settings* (Android 13+), fallback *Advanced Protection Mode* (Android 17), & opsi **Shizuku**.
+
+---
+
+### Fase 4: Ekosistem Android & Rilis Final
+
+- [ ] **v0.9.0 — Widget Glance, *Shortcuts*, & Status Sistem**
+  - Home Screen Widget **Jetpack Glance `1.2.0`** (murni vektor/teks patuh batas memori Android 17).
+  - *App Shortcuts* launcher, pengingat ringan `WorkManager`, & halaman **Status Sistem & Izin**.
+
+- [ ] **v1.0.0 — *Auto-Update*, Bug Report, & Rilis Stabil**
+  - *In-App Auto-Update* (GitHub `releases/latest` ETag + verifikasi `SHA256SUMS.txt` & sertifikat signing).
+  - **Laporkan Bug / Masukan** ke `report.massbim.my.id` (`app_id = "mass_void"`, max 3 screenshot, *Locked ON*, `PathSanitizer`, cooldown 5 menit) & *Local Crash Catcher*.
+  - Halaman *Tentang & Privasi*, `fastlane` metadata (`id-ID`/`en-US`), audit akhir TalkBack/performa, & `README.md` ber-GIF demo.

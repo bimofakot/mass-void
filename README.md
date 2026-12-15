@@ -3,79 +3,158 @@
 
   <br /><br />
 
-  [![Build & Release](https://img.shields.io/github/actions/workflow/status/bimofakot/mass-void/ci-release.yml?branch=main&style=for-the-badge&label=CI%20%26%20Rilis)](https://github.com/bimofakot/mass-void/actions/workflows/ci-release.yml)
-  [![Rilis Terbaru](https://img.shields.io/github/v/release/bimofakot/mass-void?include_prereleases&style=for-the-badge&label=Rilis&color=3B5BFD)](https://github.com/bimofakot/mass-void/releases)
-  [![Lisensi GPL-3.0](https://img.shields.io/github/license/bimofakot/mass-void?style=for-the-badge&label=Lisensi&color=10B981)](LICENSE)
-  [![Platform Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-34D399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/bimofakot/mass-void)
+  <!-- Baris Badge Utama -->
+  <a href="https://github.com/bimofakot/mass-void/releases/latest">
+    <img src="https://img.shields.io/github/v/release/bimofakot/mass-void?style=for-the-badge&color=3B5BFD&label=Rilis%20Terbaru" alt="Rilis Terbaru" />
+  </a>
+  <a href="https://github.com/bimofakot/mass-void/releases">
+    <img src="https://img.shields.io/github/downloads/bimofakot/mass-void/total?style=for-the-badge&color=10B981&label=Total%20Unduhan" alt="Total Unduhan" />
+  </a>
+  <a href="https://github.com/bimofakot/mass-void/actions/workflows/ci-release.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/bimofakot/mass-void/ci-release.yml?branch=main&style=for-the-badge&label=CI%20Build" alt="CI Build" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/bimofakot/mass-void?style=for-the-badge&color=334155&label=Lisensi" alt="Lisensi GPL-3.0" />
+  </a>
 
   <br />
 
-  **Pembersih dan audit penyimpanan Android 100% jujur, non-root, gratis, bebas iklan, dan bebas pelacak pihak ketiga.**
-  <br />
-  Dibangun oleh **Massbim Dev** (`bimo@massbim.my.id`) • Lisensi **GNU GPL-3.0**
+  <!-- Baris Badge Teknologi -->
+  <img src="https://img.shields.io/badge/Android-8.0%20--%2017-0F172A?style=flat-square&logo=android&logoColor=34D399" alt="Android 8.0 - 17" />
+  <img src="https://img.shields.io/badge/Kotlin-2.5.0-0F172A?style=flat-square&logo=kotlin&logoColor=8FA8FF" alt="Kotlin 2.5.0" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-0F172A?style=flat-square&logo=jetpackcompose&logoColor=34D399" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Pelacak%20%26%20Iklan-0%25-0F172A?style=flat-square&logo=adguard&logoColor=10B981" alt="Nol Iklan" />
+
+  <br /><br />
+
+  <p align="center">
+    <strong>Aplikasi pembersih &amp; audit penyimpanan Android yang 100% jujur, ringan, bebas iklan, dan open-source.</strong><br />
+    Dibangun dengan arsitektur modern oleh <strong>Massbim Dev</strong> untuk pengguna awam maupun <em>power user</em>.
+  </p>
+
+  <p align="center">
+    <a href="https://github.com/bimofakot/mass-void/releases/latest"><strong>Unduh APK</strong></a> •
+    <a href="#tampilan-aplikasi">Tampilan</a> •
+    <a href="#fitur-unggulan">Fitur</a> •
+    <a href="ROADMAP.md">Roadmap</a> •
+    <a href="CHANGELOG.md">Changelog</a> •
+    <a href="https://github.com/bimofakot/mass-void/issues">Laporkan Bug</a>
+  </p>
 </div>
 
 ---
 
-## Kenapa Mass Void Ada?
-
-Banyak aplikasi pembersih di Android penuh iklan agresif, angka kapasitas yang dilebih-lebihkan, atau klaim "boost RAM" palsu. **Mass Void** hadir dengan pendekatan sebaliknya:
-
-- **100% Jujur & Transparan:** Membaca kapasitas asli perangkat lewat `StorageStatsManager` / `StatFs` dengan satuan desimal SI standar Android (`1 GB = 1.000.000.000 byte`) dan mengaudit blok disk fisik nyata lewat `DiskBlockStat` (`Os.stat().st_blocks * 512L`).
-- **Offline & Tanpa Pelacak:** Tidak ada SDK iklan, tidak ada telemetri, dan tidak ada unggah data ke server mana pun.
-- **Aman untuk Pemula:** Rencana perlindungan `Whitelist` dan karantina lokal `.massvoid_trash` (*Restore* sebelum hapus permanen) agar berkas penting tidak hilang karena salah ketuk.
+> [!IMPORTANT]
+> **Janji Kejujuran Mass Void:** Tidak ada tombol palsu seperti *"RAM Booster"*, *"CPU Cooler"*, atau animasi pembersihan fiktif. Semua angka kapasitas dihitung langsung dari blok disk fisik sistem (`Os.stat`) menggunakan satuan SI desimal (`1 GB = 1.000.000.000 byte`) agar identik dengan Setelan HP Android.
 
 ---
 
-## Status Rilis Saat Ini: `v0.1.0`
+## Mengapa Memilih Mass Void?
 
-> [!NOTE]
-> Versi **`v0.1.0`** adalah rilis fondasi yang berfokus pada arsitektur bersih, database lokal `Room 3` (`WAL`), sistem desain, izin jujur, dan audit kapasitas real-time. Fitur pembersihan aktif akan dirilis bertahap sesuai [ROADMAP.md](ROADMAP.md).
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Nol Iklan &amp; Nol Pelacak</h3>
+      Tidak ada SDK iklan, tidak ada analitik tersembunyi, dan tidak ada pengiriman data pribadi. Semua pemindaian berjalan 100% lokal di perangkatmu.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Tinggal Beberapa Klik Beres</h3>
+      Hasil audit dipisah tegas menjadi <strong>Zona Aman</strong> (otomatis terpilih) dan <strong>Zona Tinjau Dulu</strong> agar foto, dokumen, atau media penting tidak pernah terhapus tanpa sengaja.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Tahan Lintas Merk HP</h3>
+      Dirancang khusus menghadapi keunikan ROM Samsung (One UI), Xiaomi (HyperOS/MIUI), Oppo/Realme (ColorOS), Vivo (FuntouchOS), hingga AOSP murni.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Desain Adaptif &amp; Nyaman</h3>
+      Mengusung gaya <em>Tactile Clean Utility</em> berbasis Material 3 dengan tema Gelap/Terang/Dynamic Color, 4 variasi ikon, dukungan TalkBack, dan tata letak responsif hingga layar tablet.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Tampilan Aplikasi
+
+<div align="center">
+  <img src="assets/preview.svg" alt="Pratinjau Antarmuka Mass Void" width="100%" />
+  <br />
+  <sub><i>Ilustrasi antarmuka Tactile Clean Utility Mass Void — screenshot perangkat asli &amp; demo GIF penuh akan ditambahkan saat rilis v1.0.0.</i></sub>
+</div>
+
+---
+
+## Fitur Unggulan
+
+> [!TIP]
+> Aplikasi ini dikembangkan bertahap menuju rilis stabil `v1.0.0`. Pantau progres fitur yang sedang dikerjakan maupun yang akan datang di **[ROADMAP.md](ROADMAP.md)**.
+
+- **Audit Penyimpanan Real-Time:** Penjelajah direktori non-rekursif (*anti-symlink loop*), penghitung blok disk fisik, estimasi sisa waktu (*ETA*), dukungan **MicroSD / USB OTG**, serta **Peta Ruang Interaktif (*Treemap*)**.
+- **Perlindungan Data Cerdas:** Pengelolaan **Whitelist** folder tanpa ketik path manual (SAF + *fallback* pemilih folder internal untuk custom ROM) serta **Backup/Restore** pengaturan ke berkas `.json`.
+- **Ketahanan Perangkat:** Pengaturan suhu adaptif (*thermal throttling*) saat memindai puluhan ribu file agar HP tidak cepat panas atau *lag*.
+- **Pembersih Jujur Non-Root *(Bertahap)*:** Pembersih sampah WhatsApp/Telegram (`Android/media`), deteksi duplikat 3 tahap, *Hybrid Safe Trash* terintegrasi Galeri, *Media Squeezer*, dan *Cache Cleaner*.
+
+---
+
+## Cara Pasang & Verifikasi
+
+1. Unduh berkas `MassVoid-v*.apk` terbaru dari halaman **[GitHub Releases](https://github.com/bimofakot/mass-void/releases/latest)**.
+2. *(Disarankan untuk pembaruan otomatis)* Pasang lewat **[Obtainium](https://github.com/ImranR98/Obtainium)** dengan menyalin URL repositori berikut:
+   ```text
+   https://github.com/bimofakot/mass-void
+   ```
+3. Verifikasi keaslian berkas APK sebelum dipasang menggunakan berkas `SHA256SUMS.txt` yang selalu disertakan pada setiap rilis:
+   ```bash
+   sha256sum -c SHA256SUMS.txt
+   ```
 
 <details>
-<summary><strong>Lihat Fitur & Arsitektur di v0.1.0</strong></summary>
+<summary><b>Transparansi Izin Android (Klik untuk melihat alasan setiap izin)</b></summary>
+<br />
 
-1. **Cold Start Cepat:** `MassVoidApp` tanpa I/O berat di `onCreate()` + `core-splashscreen`.
-2. **Database Room 3 (`WAL`):** 5 entitas inti siap pakai (`VoidTrashEntity`, `FileHashCacheEntity`, `WhitelistEntity`, `CleanupHistoryEntity`, `BugDraftEntity`) menggunakan `AndroidSQLiteDriver`.
-3. **Desain *Tactile Clean Utility*:** Material 3 dengan toggle *Dynamic Color* (default nonaktif), pilihan mode tema (Ikuti Sistem / Terang / Gelap), tipografi Plus Jakarta Sans + Inter + JetBrains Mono (`tnum`), dan hormat *Reduce Motion*.
-4. **Onboarding Jujur & Izin *Just-in-Time*:** Layar persetujuan awal, izin penyimpanan adaptif (`MANAGE_EXTERNAL_STORAGE` Android 11+ / `READ+WRITE` Android 8–10), serta fallback ramah jika dilewati.
-5. **Navigasi 4 Tab Adaptif:** `NavigationSuiteScaffold` + Navigation 3 dengan *Predictive Back*, dashboard kapasitas real-time, daftar modul mendatang interaktif, dan pengubah 4 variasi ikon peluncur (`Default`, `Emerald`, `Mono`, `Slate`).
+Mass Void menerapkan prinsip **Just-in-Time Permission** (izin baru diminta tepat saat kamu memakai fiturnya):
+
+| Izin | Kapan Diminta? | Tujuan Jujur |
+| :--- | :--- | :--- |
+| **Akses Semua File** (`MANAGE_EXTERNAL_STORAGE` / Storage) | Setelah layar persetujuan awal | Memindai folder sementara, `.thumbnails`, duplikat, dan *Messenger Cleaner* di penyimpanan internal/SD. |
+| **Notifikasi** (`POST_NOTIFICATIONS`) | Saat memulai audit latar belakang / pengingat | Menampilkan progres pemindaian real-time dengan tombol Hentikan. |
+| **Akses Penggunaan** (`PACKAGE_USAGE_STATS`) | Saat membuka fitur Cache / Aplikasi Jarang Dipakai | Membaca ukuran cache asli dari `StorageStatsManager` sistem. |
+| **Aksesibilitas** *(Opsional)* | Hanya jika memilih Mode Otomatis *Cache Cleaner* | Membantu menekan tombol *"Hapus Cache"* pada halaman Info Aplikasi secara bertahap. |
+| **Shizuku** *(Opsional)* | Hanya jika pengguna mengaktifkannya | Memperluas jangkauan pembersihan cache & sisa folder pada Android 11+. |
+
+</details>
+
+<details>
+<summary><b>Arsitektur &amp; Cara Build dari Source Code</b></summary>
+<br />
+
+- **Toolchain:** AGP `9.5.3` • Gradle `9.9.4` • Kotlin `2.5.0` • KSP `2.3.15` • JDK `21`
+- **UI & Navigasi:** Jetpack Compose (`2026.12.00`) • Material 3 `1.5.0` • Navigation 3 `1.2.2`
+- **Database & Penyimpanan:** Room 3 (`3.0.3` mode `WAL`) • DataStore `1.3.0` • `kotlinx-serialization`
+- **Keamanan Build:** `dependenciesInfo` & `vcsInfo` dinonaktifkan agar bersih dan *reproducible* untuk F-Droid/Obtainium.
+
+```bash
+git clone https://github.com/bimofakot/mass-void.git
+cd mass-void
+./gradlew testDebugUnitTest assembleDebug
+```
 
 </details>
 
 ---
 
-## Tumpukan Teknologi
+## Kontribusi, Keamanan, & Lisensi
 
-| Komponen | Teknologi |
-| --- | --- |
-| Bahasa & UI | Kotlin `2.5.0`, Jetpack Compose BOM `2026.12.00`, Material 3 |
-| Navigasi | Jetpack Navigation 3 (`1.2.2`) + `NavigationSuiteScaffold` |
-| Database & Preferensi | `androidx.room3` (`3.0.3`, `WAL`) + `AndroidSQLiteDriver` + DataStore |
-| Pengujian | JUnit 4 + Robolectric `4.18.1` |
-| Toolchain | Gradle `9.9.4`, AGP `9.5.3`, Java 17 (Compile) / JDK 21 (CI) |
+Kontribusi kode, terjemahan, maupun laporan bug sangat kami hargai:
 
----
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — Panduan kontribusi & konvensi commit.
+- **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — Kode etik komunitas.
+- **[SECURITY.md](SECURITY.md)** — Kebijakan pelaporan celah keamanan.
+- **Kontak Pengembang:** Massbim Dev (`bimo@massbim.my.id`)
 
-## Cara Build & Uji Lokal
-
-```bash
-# 1. Klon repositori
-git clone https://github.com/bimofakot/mass-void.git
-cd mass-void
-
-# 2. Jalankan Unit & Robolectric Tests
-./gradlew testDebugUnitTest
-
-# 3. Bangun APK Debug
-./gradlew assembleDebug
-```
-
----
-
-## Berkontribusi & Dukungan
-
-- Peta jalan fitur lengkap tersedia di [ROADMAP.md](ROADMAP.md).
-- Catatan rilis tersedia di [CHANGELOG.md](CHANGELOG.md).
-- Panduan kontribusi tersedia di [CONTRIBUTING.md](CONTRIBUTING.md).
-- Pertanyaan, masukan, atau laporan keamanan: **[bimo@massbim.my.id](mailto:bimo@massbim.my.id)**.
+<div align="center">
+  <br />
+  <sub>Dilisensikan di bawah <a href="LICENSE"><b>GNU General Public License v3.0 (GPL-3.0)</b></a> • Dibangun dengan jujur oleh <b>Massbim Dev</b></sub>
+</div>

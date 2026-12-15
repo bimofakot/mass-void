@@ -12,6 +12,8 @@ import com.massvoid.massbim.MassVoidApp
 import com.massvoid.massbim.R
 import com.massvoid.massbim.core.util.AppIconManager
 import com.massvoid.massbim.core.util.LauncherIconStyle
+import com.massvoid.massbim.core.util.OemBatteryAdvice
+import com.massvoid.massbim.core.util.OemBatteryDetector
 import com.massvoid.massbim.core.util.StorageOverviewSnapshot
 import com.massvoid.massbim.data.local.dao.CleanupSummaryTuple
 import com.massvoid.massbim.data.local.entity.WhitelistEntity
@@ -26,6 +28,12 @@ import com.massvoid.massbim.domain.MassVoidBackupPayload
 import com.massvoid.massbim.domain.SafUriResolver
 import com.massvoid.massbim.domain.SettingsBackupManager
 import com.massvoid.massbim.domain.WhitelistMatcher
+import com.massvoid.massbim.domain.scanner.DetectedStorageVolume
+import com.massvoid.massbim.domain.scanner.ScanProgressState
+import com.massvoid.massbim.domain.scanner.SpaceAuditResult
+import com.massvoid.massbim.domain.scanner.SpaceScanCoordinator
+import com.massvoid.massbim.domain.scanner.StorageVolumeDetector
+import com.massvoid.massbim.service.ScanForegroundService
 import com.massvoid.massbim.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -60,6 +68,7 @@ class MainViewModel(
     private val preferencesRepository: MassVoidPreferencesRepository,
     private val storageAuditRepository: StorageAuditRepository,
     private val whitelistRepository: WhitelistRepository,
+    private val scanCoordinator: SpaceScanCoordinator,
     private val appContext: Context,
     private val minimumSupportedSdk: Int = Build.VERSION_CODES.O,
 ) : ViewModel() {
@@ -79,6 +88,19 @@ class MainViewModel(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = emptyList(),
         )
+
+    val scanProgressState: StateFlow<ScanProgressState> = scanCoordinator.progressState
+    val spaceAuditResult: StateFlow<SpaceAuditResult?> = scanCoordinator.auditResult
+
+    private val _detectedVolumes = MutableStateFlow<List<DetectedStorageVolume>>(emptyList())
+    val detectedVolumes: StateFlow<List<DetectedStorageVolume>> = _detectedVolumes.asStateFlow()
+
+    private val _selectedVolumeId = MutableStateFlow("primary")
+    val selectedVolumeId: StateFlow<String> = _selectedVolumeId.asStateFlow()
+
+    private val _oemBatteryAdvice = MutableStateFlow<OemBatteryAdvice?>(null)
+    val oemBatteryAdvice: StateFlow<OemBatteryAdvice?> = _oemBatteryAdvice.asStateFlow()
+    private var oemAdviceDismissed = false
 
     private val _rawOverview = MutableStateFlow<StorageOverviewSnapshot?>(null)
     private val _overviewError = MutableStateFlow<String?>(null)
@@ -118,14 +140,83 @@ class MainViewModel(
             _isRefreshing.value = true
             _overviewError.value = null
             runCatching {
-                storageAuditRepository.fetchStorageOverview()
-            }.onSuccess { snapshot ->
+                val overview = storageAuditRepository.fetchStorageOverview()
+                val volumes = withContext(Dispatchers.IO) {
+                    StorageVolumeDetector.detectVolumes(appContext)
+                }
+                val advice = if (oemAdviceDismissed) {
+                    null
+                } else {
+                    withContext(Dispatchers.IO) {
+                        OemBatteryDetector.inspectBatteryRestrictions(appContext)
+                    }
+                }
+                Triple(overview, volumes, advice)
+            }.onSuccess { (snapshot, volumes, advice) ->
                 _rawOverview.value = snapshot
+                _detectedVolumes.value = volumes
+                if (volumes.none { it.id == _selectedVolumeId.value } && volumes.isNotEmpty()) {
+                    _selectedVolumeId.value = volumes.first().id
+                }
+                _oemBatteryAdvice.value = advice
             }.onFailure { throwable ->
                 _overviewError.value = throwable.message ?: "Gagal membaca statistik penyimpanan."
             }
             _isRefreshing.value = false
         }
+    }
+
+    fun selectStorageVolume(volumeId: String) {
+        _selectedVolumeId.value = volumeId
+    }
+
+    fun dismissOemBatteryAdvice() {
+        oemAdviceDismissed = true
+        _oemBatteryAdvice.value = null
+    }
+
+    fun startSpaceAudit(overrideRoot: File? = null) {
+        if (scanCoordinator.scanMutex.isLocked.value) return
+        val volumes = _detectedVolumes.value
+        val activeVolume = volumes.firstOrNull { it.id == _selectedVolumeId.value }
+            ?: volumes.firstOrNull()
+        if (activeVolume == null) {
+            refreshStorageStats()
+            return
+        }
+
+        val serviceStarted = ScanForegroundService.startScan(
+            context = appContext,
+            volumeId = activeVolume.id,
+            overrideRootPath = overrideRoot?.absolutePath,
+        )
+        if (!serviceStarted) {
+            scanCoordinator.launchFallbackInScope(
+                scope = viewModelScope,
+                volume = activeVolume,
+                overrideRoot = overrideRoot,
+            )
+        }
+    }
+
+    fun startSpaceAuditFromSafUri(uri: Uri) {
+        viewModelScope.launch {
+            val resolved = withContext(Dispatchers.IO) {
+                takePersistableSafPermission(uri)
+                SafUriResolver.resolveTreeUri(appContext, uri)
+            }
+            if (resolved == null) {
+                emitSnackbar(R.string.whitelist_saf_unresolvable)
+                return@launch
+            }
+            startSpaceAudit(overrideRoot = File(resolved.canonicalPath))
+        }
+    }
+
+    fun stopSpaceAudit() {
+        ScanForegroundService.stopScan(appContext)
+        scanCoordinator.cancelActiveScan()
+        emitSnackbar(R.string.home_audit_cancelled)
     }
 
     fun acceptConsent() {
@@ -348,6 +439,7 @@ class MainViewModel(
                 preferencesRepository = app.preferencesRepository,
                 storageAuditRepository = app.storageAuditRepository,
                 whitelistRepository = app.whitelistRepository,
+                scanCoordinator = app.scanCoordinator,
                 appContext = app.applicationContext,
             ) as T
         }
