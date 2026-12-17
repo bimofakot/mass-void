@@ -1,46 +1,33 @@
-name: CI & Release
+name: Rilis APK
 
 on:
   push:
     branches:
       - main
-      - master
-  pull_request:
-    branches:
-      - main
-      - master
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  test-and-release:
-    name: Build
+  build-and-release:
+    name: Build & Rilis APK
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
 
     steps:
-      - name: Checkout repository
+      - name: Checkout repositori
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Set up Temurin JDK 21
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Run unit & Robolectric tests
-        run: ./gradlew testDebugUnitTest --no-daemon
-
-      - name: Extract versionName and evaluate release eligibility
+      - name: Baca versionName & cek tag rilis
         id: release_check
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -60,21 +47,32 @@ jobs:
             exit 0
           fi
 
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "Event pull_request: tahap signing & rilis dilewati dengan aman."
-            echo "should_release=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "INFO: Secret KEYSTORE_BASE64 belum diatur di GitHub Secrets. Tahap signing & rilis dilewati dengan status sukses."
+            echo "INFO: Secret KEYSTORE_BASE64 belum diatur. Tahap signing & rilis dilewati."
             echo "should_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           echo "should_release=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build signed release APK & generate checksums
+      - name: Setup JDK 21 (Temurin)
+        if: steps.release_check.outputs.should_release == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Gradle
+        if: steps.release_check.outputs.should_release == 'true'
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Jalankan Unit Test Sebelum Rilis
+        if: steps.release_check.outputs.should_release == 'true'
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build Signed Release APK & Checksum
         if: steps.release_check.outputs.should_release == 'true'
         id: build_release
         env:
@@ -87,7 +85,7 @@ jobs:
           KEYSTORE_FILE="${RUNNER_TEMP}/massvoid-release.jks"
           echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
 
-          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew assembleRelease --no-daemon
+          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew assembleRelease --no-daemon --stacktrace
 
           APK_SOURCE=$(find app/build/outputs/apk/release -maxdepth 2 -name "*.apk" | head -n 1)
           if [ -z "$APK_SOURCE" ]; then
@@ -111,16 +109,20 @@ jobs:
 
           echo "apk_file=$OUT_APK" >> "$GITHUB_OUTPUT"
 
-      - name: Create Git tag for release
+      - name: Hapus Keystore Sementara
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/massvoid-release.jks"
+
+      - name: Buat & Push Tag Git
         if: steps.release_check.outputs.should_release == 'true'
         run: |
           VERSION="${{ steps.release_check.outputs.version }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "Massbim Dev Release Bot"
+          git config user.email "noreply@massbim.my.id"
           git tag -a "v${VERSION}" -m "Mass Void v${VERSION}"
           git push origin "v${VERSION}"
 
-      - name: Publish GitHub Release
+      - name: Publikasikan GitHub Release
         if: steps.release_check.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v3
         with:

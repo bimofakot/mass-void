@@ -5,22 +5,47 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+      time: "09:00"
+      timezone: "Asia/Jakarta"
     open-pull-requests-limit: 3
-    commit-message:
-      prefix: "build(deps)"
     groups:
-      android-dependencies:
+      build-tools:
+        patterns:
+          - "gradle-wrapper"
+          - "com.android.application*"
+          - "com.android.library*"
+          - "org.jetbrains.kotlin.*"
+        update-types:
+          - "minor"
+          - "patch"
+      androidx-and-libraries:
         patterns:
           - "*"
+        exclude-patterns:
+          - "gradle-wrapper"
+          - "com.android.application*"
+          - "com.android.library*"
+          - "org.jetbrains.kotlin.*"
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "pemeliharaan"
+    commit-message:
+      prefix: "chore(deps)"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+      time: "09:00"
+      timezone: "Asia/Jakarta"
     open-pull-requests-limit: 2
-    commit-message:
-      prefix: "ci(deps)"
     groups:
-      actions-dependencies:
+      ci-actions:
         patterns:
           - "*"
+    labels:
+      - "pemeliharaan"
+    commit-message:
+      prefix: "chore(ci)"
