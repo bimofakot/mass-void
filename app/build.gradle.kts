@@ -88,6 +88,7 @@ room3 {
 }
 
 dependencies {
+  implementation(libs.massbim.core.common)
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.core.splashscreen)

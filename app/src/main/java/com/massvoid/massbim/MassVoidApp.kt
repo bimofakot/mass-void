@@ -1,6 +1,7 @@
 package com.massvoid.massbim
 
 import android.app.Application
+import com.massbim.core.common.crash.CrashRecoveryManager
 import com.massvoid.massbim.data.local.MassVoidDatabase
 import com.massvoid.massbim.data.preferences.MassVoidPreferencesRepository
 import com.massvoid.massbim.data.repository.StorageAuditRepository
@@ -58,6 +59,11 @@ class MassVoidApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Sengaja kosong dari I/O berat agar Cold Start secepat mungkin.
+        CrashRecoveryManager.install(
+            context = this,
+            appName = "MassVoid",
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+        )
     }
 }
