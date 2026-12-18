@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.massvoid.massbim.BuildConfig
 import com.massvoid.massbim.R
 import com.massvoid.massbim.domain.scanner.ExploreToolCategory
 import com.massvoid.massbim.domain.scanner.FindingTypeFilter
@@ -392,7 +393,10 @@ fun ExploreScreen(
 
                     item(key = "explore_active_header") {
                         Text(
-                            text = stringResource(R.string.explore_active_tools_header),
+                            text = stringResource(
+                                R.string.explore_active_tools_header,
+                                BuildConfig.VERSION_NAME,
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

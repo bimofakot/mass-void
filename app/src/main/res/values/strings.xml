@@ -189,8 +189,8 @@
     <string name="scan_notif_text_progress">%1$d file • %2$s</string>
     <string name="scan_notif_action_stop">Hentikan</string>
 
-    <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, Duplikat, APK, Screenshot, & CorpseFinder (v0.4.0–v0.6.0) -->
-    <string name="explore_active_tools_header">Alat Pemindai Aktif (v0.6.0)</string>
+    <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, Duplikat, APK, Screenshot, & CorpseFinder -->
+    <string name="explore_active_tools_header">Alat Pemindai Aktif (v%1$s)</string>
     <string name="explore_scan_all_cta">Scan Sampah &amp; Messenger Cepat</string>
     <string name="explore_tool_safe_junk_title">Sampah Aman &amp; Temp</string>
     <string name="explore_tool_safe_junk_desc">.thumbnails, file temp (&gt;10 mnt), 0 Byte, folder kosong, &amp; residu .trashed-*</string>
