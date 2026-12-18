@@ -252,7 +252,8 @@ object SafeJunkScanner {
             ExploreToolCategory.CORPSE_FINDER,
             ExploreToolCategory.SWIPE_DECLUTTER,
             ExploreToolCategory.MEDIA_SQUEEZER,
-            ExploreToolCategory.APP_CONTROL -> {
+            ExploreToolCategory.APP_CONTROL,
+            ExploreToolCategory.APP_CACHE_CLEANER -> {
                 if (category == ExploreToolCategory.SCREENSHOT_MANAGER) {
                     ScreenshotManagerAnalyzer.analyze(
                         rootDirectory = rootDirectory,

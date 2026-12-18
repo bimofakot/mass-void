@@ -20,6 +20,7 @@ enum class ExploreToolCategory(val id: String) {
     SWIPE_DECLUTTER("swipe_declutter"),
     MEDIA_SQUEEZER("media_squeezer"),
     APP_CONTROL("app_control"),
+    APP_CACHE_CLEANER("app_cache_cleaner"),
     ALL("all_tools"),
 }
 

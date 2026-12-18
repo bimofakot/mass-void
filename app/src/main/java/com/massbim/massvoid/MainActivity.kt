@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
                             onResetExploreFilters = viewModel::resetExploreFilters,
                             onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
                             v07ToolsActions = viewModel.v07ToolsActions,
+                            v08CacheCleanerActions = viewModel.v08CacheCleanerActions,
                             pendingCleanupSummary = pendingCleanupSummary,
                             isCleanupExecuting = isCleanupExecuting,
                             pendingMediaStoreConsent = pendingMediaStoreConsent,

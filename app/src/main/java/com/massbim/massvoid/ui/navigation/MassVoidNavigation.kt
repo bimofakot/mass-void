@@ -73,6 +73,7 @@ import com.massbim.massvoid.ui.UiSnackbarMessage
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.ExploreScreen
 import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
+import com.massbim.massvoid.ui.screens.explore.V08CacheCleanerActions
 import com.massbim.massvoid.ui.screens.home.HomeScreen
 import com.massbim.massvoid.ui.screens.settings.SettingsScreen
 import com.massbim.massvoid.ui.screens.settings.WhitelistScreen
@@ -176,6 +177,7 @@ fun MassVoidMainShell(
     onResetExploreFilters: () -> Unit,
     onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
     v07ToolsActions: V07ToolsActions,
+    v08CacheCleanerActions: V08CacheCleanerActions,
     pendingCleanupSummary: CleanupValidationSummary?,
     isCleanupExecuting: Boolean,
     pendingMediaStoreConsent: PendingMediaStoreBatchConsent?,
@@ -372,6 +374,7 @@ fun MassVoidMainShell(
                                     onResetFilters = onResetExploreFilters,
                                     onLargeOldConfigChange = onUpdateLargeOldConfig,
                                     v07ToolsActions = v07ToolsActions,
+                                    v08CacheCleanerActions = v08CacheCleanerActions,
                                     pendingCleanupSummary = pendingCleanupSummary,
                                     trashRetentionDays = preferences.trashRetentionDays,
                                     isCleanupExecuting = isCleanupExecuting,

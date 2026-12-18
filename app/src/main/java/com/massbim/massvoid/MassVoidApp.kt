@@ -7,6 +7,8 @@ import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import com.massbim.massvoid.data.repository.StorageAuditRepository
 import com.massbim.massvoid.data.repository.WhitelistRepository
 import com.massbim.massvoid.domain.appcontrol.AppControlAnalyzer
+import com.massbim.massvoid.domain.cachecleaner.BatchCacheCleanCoordinator
+import com.massbim.massvoid.domain.cachecleaner.CacheStatsReader
 import com.massbim.massvoid.domain.scanner.SpaceScanCoordinator
 import com.massbim.massvoid.domain.squeezer.MediaSqueezerEngine
 import com.massbim.massvoid.domain.trash.HybridTrashEngine
@@ -64,6 +66,20 @@ class MassVoidApp : Application() {
     val appControlAnalyzer: AppControlAnalyzer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         AppControlAnalyzer(
             context = applicationContext,
+        )
+    }
+
+    val cacheStatsReader: CacheStatsReader by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        CacheStatsReader(
+            context = applicationContext,
+        )
+    }
+
+    val batchCacheCleanCoordinator: BatchCacheCleanCoordinator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        BatchCacheCleanCoordinator(
+            appContext = applicationContext,
+            cacheStatsReader = cacheStatsReader,
+            cleanupHistoryDao = database.cleanupHistoryDao(),
         )
     }
 

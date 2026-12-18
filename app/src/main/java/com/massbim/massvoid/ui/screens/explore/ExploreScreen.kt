@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesomeMotion
+import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Compress
@@ -153,6 +154,12 @@ private val ACTIVE_TOOL_CARDS = listOf(
         descRes = R.string.explore_tool_appcontrol_desc,
         icon = Icons.Outlined.Apps,
     ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.APP_CACHE_CLEANER,
+        titleRes = R.string.explore_tool_cache_cleaner_title,
+        descRes = R.string.explore_tool_cache_cleaner_desc,
+        icon = Icons.Outlined.Cached,
+    ),
 )
 
 @Composable
@@ -180,6 +187,7 @@ fun ExploreScreen(
     onResetFilters: () -> Unit,
     onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
     v07ToolsActions: V07ToolsActions,
+    v08CacheCleanerActions: V08CacheCleanerActions,
     pendingCleanupSummary: CleanupValidationSummary?,
     trashRetentionDays: Int,
     isCleanupExecuting: Boolean,
@@ -280,6 +288,15 @@ fun ExploreScreen(
                 onShareApk = v07ToolsActions.onAppControlShareApk,
                 onOpenAppInfo = v07ToolsActions.onAppControlOpenAppInfo,
                 onUninstallApp = v07ToolsActions.onAppControlUninstallApp,
+                modifier = modifier,
+            )
+        }
+
+        is ExploreScanUiState.AppCacheCleaner -> {
+            CacheCleanerScreen(
+                session = exploreState.session,
+                actions = v08CacheCleanerActions,
+                onNavigateBack = onCloseResults,
                 modifier = modifier,
             )
         }

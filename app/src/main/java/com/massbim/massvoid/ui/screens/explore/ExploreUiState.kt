@@ -1,6 +1,7 @@
 package com.massbim.massvoid.ui.screens.explore
 
 import com.massbim.massvoid.domain.appcontrol.AppControlUiSession
+import com.massbim.massvoid.domain.cachecleaner.CacheCleanerUiSession
 import com.massbim.massvoid.domain.scanner.ExploreScanResult
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
 import com.massbim.massvoid.domain.scanner.LargeOldFilterConfig
@@ -35,6 +36,10 @@ sealed interface ExploreScanUiState {
 
     data class AppControl(
         val session: AppControlUiSession,
+    ) : ExploreScanUiState
+
+    data class AppCacheCleaner(
+        val session: CacheCleanerUiSession,
     ) : ExploreScanUiState
 
     data class Error(

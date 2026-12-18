@@ -9,7 +9,6 @@ import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class ModuleArea {
@@ -29,15 +28,6 @@ data class UpcomingModuleSpec(
 
 object RoadmapCatalog {
     val exploreModules: List<UpcomingModuleSpec> = listOf(
-        UpcomingModuleSpec(
-            id = "app_cache_cleaner",
-            title = "Dual-Mode App Cache Cleaner",
-            summary = "Pembersih cache aplikasi non-root lewat StorageStatsManager, Info Aplikasi, atau Shizuku opsional.",
-            details = "Mematuhi aturan akses sistem Android tanpa memaksa root dan mendukung mode Info Aplikasi universal.",
-            targetVersion = "v0.8.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.Terminal,
-        ),
         UpcomingModuleSpec(
             id = "glance_widget_scheduler",
             title = "Widget Glance & Jadwal Audit",

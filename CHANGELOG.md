@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-18
+
+### Ditambahkan
+- ***Dual-Mode App Cache Cleaner* (Non-Root) (`domain/cachecleaner/` & `CacheCleanerView`):**
+  - **Audit Cache Nyata via `StorageStatsManager` (`CacheStatsReader`):** Membaca `cacheBytes` (serta `externalCacheBytes` pada Android 12+ / API 31+) setiap aplikasi terpasang setelah izin *Usage Access* (`PACKAGE_USAGE_STATS`) diberikan secara *Just-in-Time*, lengkap dengan penyortiran (*Cache Terbesar*, *Nama A–Z*), pencarian, filter aplikasi ber-cache (`> 0 B`), dan toggle aplikasi sistem.
+  - **Mode Universal (*Guided App Details*):** Panduan interaktif langkah demi langkah lintas merk OEM (Samsung One UI, Xiaomi HyperOS/MIUI, Oppo/Realme ColorOS, Vivo FuntouchOS, & AOSP) yang membuka `ACTION_APPLICATION_DETAILS_SETTINGS` tiap aplikasi dan memverifikasi pengurangan byte cache nyata saat kembali ke Mass Void (`LifecycleResumeEffect`) sebelum mencatat penghematan ke `CleanupHistoryEntity`.
+  - **Mode Batch Otomatis (`CacheCleanerAccessibilityService` & `BatchCacheCleanCoordinator`):** Layanan Aksesibilitas khusus yang hanya aktif selama sesi batch Mass Void, menggunakan ***Dual-Locale Matcher* (Indonesia & Inggris)** + View-ID OEM (`CacheAccessibilityNodeMatcher`), menolak keras tombol *"Hapus data"* / *"Clear data"*, serta menegakkan ***auto-stop watchdog* 15 detik** per aplikasi dengan hitung mundur langsung dan tombol *Hentikan*.
+  - **Panduan *Restricted Settings* (Android 13+), Fallback *Advanced Protection Mode* (Android 17), & Opsi Shizuku:** Menampilkan panduan membuka *"Izinkan setelan terbatas"* di Info Aplikasi Mass Void, mendeteksi `AdvancedProtectionManager` agar otomatis beralih ke Mode Universal/Shizuku bila Aksesibilitas dibatasi sistem, serta menyediakan opsi **Shizuku** (`Android/data/*/cache` & `pm trim-caches`) tanpa pernah menjalankan `pm clear`.
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `CacheAccessibilityNodeMatcherTest` dan `CacheCleanerEngineTest`.
+
 ## [0.7.0] - 2026-12-18
 
 ### Ditambahkan

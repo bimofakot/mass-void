@@ -1256,5 +1256,6 @@ fun toolTitleForCategory(category: ExploreToolCategory): String = when (category
     ExploreToolCategory.SWIPE_DECLUTTER -> "Swipe Declutter"
     ExploreToolCategory.MEDIA_SQUEEZER -> "Media Squeezer"
     ExploreToolCategory.APP_CONTROL -> "AppControl & APK Extractor"
+    ExploreToolCategory.APP_CACHE_CLEANER -> "App Cache Cleaner"
     ExploreToolCategory.ALL -> "Sampah & Messenger"
 }

@@ -64,7 +64,7 @@
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
     <string name="explore_empty_title">Belum ada alat pembersih aktif di v0.3.0</string>
     <string name="explore_empty_desc">Versi v0.3.0 menghadirkan mesin penjelajah lintas-OEM dan Peta Ruang Treemap di tab Beranda. Modul pemindai sampah dan duplikat akan aktif mulai v0.4.0.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v0.8.0 – v1.0.0)</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v0.9.0 – v1.0.0)</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
@@ -216,6 +216,8 @@
     <string name="explore_tool_squeezer_desc">Kompres foto hemat ruang dengan penjagaan EXIF, Motion Photo, &amp; Ultra HDR Gainmap</string>
     <string name="explore_tool_appcontrol_title">AppControl &amp; APK Extractor</string>
     <string name="explore_tool_appcontrol_desc">Ekstrak Single/Split APK (.apks) ke Download &amp; deteksi aplikasi jarang dipakai</string>
+    <string name="explore_tool_cache_cleaner_title">App Cache Cleaner</string>
+    <string name="explore_tool_cache_cleaner_desc">Audit cache asli (StorageStatsManager) + Mode Universal &amp; Batch Aksesibilitas / Shizuku</string>
     <string name="explore_tool_active_badge">Aktif</string>
     <string name="explore_results_back_desc">Kembali ke daftar alat</string>
     <string name="explore_scanning_title">Memindai %1$s…</string>
@@ -469,4 +471,57 @@
     <string name="appcontrol_extract_success">Berhasil diekstrak ke %1$s (%2$s)</string>
     <string name="appcontrol_share_failed">Gagal menyiapkan berkas APK untuk dibagikan.</string>
     <string name="appcontrol_share_chooser_title">Bagikan APK %1$s</string>
+
+    <!-- Dual-Mode App Cache Cleaner (v0.8.0) -->
+    <string name="cache_cleaner_a11y_service_label">Mass Void Cache Cleaner (Mode Batch)</string>
+    <string name="cache_cleaner_a11y_service_desc">Membantu mengetuk tombol \"Hapus cache\" secara bertahap pada layar Info Aplikasi saat kamu memulai Mode Batch di Mass Void. Tidak pernah mengetuk \"Hapus data\" dan otomatis berhenti dalam 15 detik.</string>
+    <string name="cache_cleaner_title">App Cache Cleaner</string>
+    <string name="cache_cleaner_subtitle_count">%1$d aplikasi • Total cache: %2$s</string>
+    <string name="cache_cleaner_refresh_desc">Muat ulang ukuran cache aplikasi</string>
+    <string name="cache_cleaner_sort_largest">Cache Terbesar</string>
+    <string name="cache_cleaner_sort_name">Nama A–Z</string>
+    <string name="cache_cleaner_usage_title">Aktifkan Akses Penggunaan (Usage Access)</string>
+    <string name="cache_cleaner_usage_desc">Mass Void membutuhkan izin Usage Access (PACKAGE_USAGE_STATS) secara Just-in-Time untuk membaca ukuran cache nyata setiap aplikasi dari StorageStatsManager sistem.</string>
+    <string name="cache_cleaner_usage_cta">Aktifkan Akses Penggunaan</string>
+    <string name="cache_cleaner_mode_universal">Mode Universal</string>
+    <string name="cache_cleaner_mode_batch">Mode Batch</string>
+    <string name="cache_cleaner_mode_shizuku">Shizuku (Opsional)</string>
+    <string name="cache_cleaner_oem_guide_title">Panduan %1$s</string>
+    <string name="cache_cleaner_oem_guide_steps">1. Ketuk \"%1$s\" • 2. Pilih \"%2$s\"</string>
+    <string name="cache_cleaner_restricted_title">Panduan Restricted Settings (Android 13+)</string>
+    <string name="cache_cleaner_restricted_desc">Jika tombol layanan Aksesibilitas Mass Void terlihat abu-abu atau diblokir Android 13+: buka Info Aplikasi Mass Void → ketuk ikon ⋮ pojok kanan atas → pilih \"Izinkan setelan terbatas\".</string>
+    <string name="cache_cleaner_restricted_cta_app_info">Buka Info Mass Void</string>
+    <string name="cache_cleaner_restricted_cta_a11y">Buka Aksesibilitas</string>
+    <string name="cache_cleaner_adv_prot_title">Mode Perlindungan Lanjutan Aktif (Android 17+)</string>
+    <string name="cache_cleaner_adv_prot_desc">Advanced Protection Mode membatasi otomatisasi Aksesibilitas untuk aplikasi pihak ketiga. Mass Void otomatis mengarahkan ke Mode Universal (aman 100%) atau opsi Shizuku.</string>
+    <string name="cache_cleaner_a11y_ready_badge">Layanan Aksesibilitas Mode Batch sudah aktif (auto-stop 15 detik • anti Hapus Data).</string>
+    <string name="cache_cleaner_shizuku_ready">Shizuku terhubung — siap memangkas cache eksternal &amp; meminta trim-caches sistem tanpa Hapus Data.</string>
+    <string name="cache_cleaner_shizuku_connect">Hubungkan Shizuku</string>
+    <string name="cache_cleaner_only_clearable_chip">Ada Cache (&gt; 0 B)</string>
+    <string name="cache_cleaner_select_all">Pilih Semua</string>
+    <string name="cache_cleaner_clear_selection">Batal Pilih</string>
+    <string name="cache_cleaner_search_hint">Cari aplikasi atau package ID…</string>
+    <string name="cache_cleaner_external_cache_tag">Eksternal: %1$s</string>
+    <string name="cache_cleaner_quick_info_desc">Buka Info Aplikasi untuk %1$s</string>
+    <string name="cache_cleaner_guided_header">Mode Panduan Universal (%1$d dari %2$d)</string>
+    <string name="cache_cleaner_guided_open_app">Buka Info Aplikasi</string>
+    <string name="cache_cleaner_guided_next">Berikutnya</string>
+    <string name="cache_cleaner_guided_finish">Selesai &amp; Simpan Riwayat</string>
+    <string name="cache_cleaner_guided_reclaimed">Terverifikasi berkurang: %1$s</string>
+    <string name="cache_cleaner_batch_running_title">Membersihkan Otomatis (%1$d/%2$d)</string>
+    <string name="cache_cleaner_batch_timer">Auto-stop: %1$d dtk</string>
+    <string name="cache_cleaner_batch_stop">Hentikan</string>
+    <string name="cache_cleaner_bottom_selected">%1$d aplikasi terpilih</string>
+    <string name="cache_cleaner_bottom_cache_size">Total cache: %1$s</string>
+    <string name="cache_cleaner_cta_universal">Mulai Panduan</string>
+    <string name="cache_cleaner_cta_batch">Bersihkan Otomatis</string>
+    <string name="cache_cleaner_cta_enable_a11y">Aktifkan Aksesibilitas</string>
+    <string name="cache_cleaner_cta_shizuku">Trim via Shizuku</string>
+    <string name="cache_cleaner_summary_title">Sesi Cache Cleaner Selesai</string>
+    <string name="cache_cleaner_summary_desc">Diproses: %1$d aplikasi • Berhasil: %2$d • Timeout 15 dtk: %3$d • Dihemat: %4$s</string>
+    <string name="cache_cleaner_empty_title">Tidak ada aplikasi ber-cache ditemukan</string>
+    <string name="cache_cleaner_empty_desc">Cache aplikasi kosong, izin Usage Access belum aktif, atau filter terlalu sempit.</string>
+    <string name="cache_cleaner_snackbar_done">%1$d aplikasi diproses, ruang cache berkurang %2$s</string>
+    <string name="cache_cleaner_snackbar_no_change">Sesi selesai. Tidak ada penurunan cache terukur di StorageStatsManager.</string>
+    <string name="cache_cleaner_snackbar_a11y_required">Aktifkan Aksesibilitas Mass Void terlebih dahulu atau gunakan Mode Universal.</string>
 </resources>

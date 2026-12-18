@@ -55,6 +55,8 @@ import com.massbim.massvoid.domain.trash.HybridTrashEngine
 import com.massbim.massvoid.domain.trash.MediaStoreConsentAction
 import com.massbim.massvoid.domain.trash.PendingMediaStoreBatchConsent
 import com.massbim.massvoid.domain.appcontrol.AppControlAnalyzer
+import com.massbim.massvoid.domain.cachecleaner.BatchCacheCleanCoordinator
+import com.massbim.massvoid.domain.cachecleaner.CacheStatsReader
 import com.massbim.massvoid.domain.squeezer.MediaSqueezerEngine
 import com.massbim.massvoid.domain.update.AppUpdateCoordinator
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
@@ -63,6 +65,7 @@ import com.massbim.massvoid.data.remote.ReleaseUpdateInfo
 import com.massbim.massvoid.service.ScanForegroundService
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
+import com.massbim.massvoid.ui.screens.explore.V08CacheCleanerActions
 import com.massbim.massvoid.ui.theme.ThemeMode
 import com.massbim.massvoid.worker.TrashPurgeScheduler
 import rikka.shizuku.Shizuku
@@ -107,6 +110,8 @@ class MainViewModel(
     private val appContext: Context,
     private val mediaSqueezerEngine: MediaSqueezerEngine,
     private val appControlAnalyzer: AppControlAnalyzer,
+    private val cacheStatsReader: CacheStatsReader,
+    private val batchCacheCleanCoordinator: BatchCacheCleanCoordinator,
     private val minimumSupportedSdk: Int = Build.VERSION_CODES.O,
 ) : ViewModel() {
 
@@ -208,6 +213,21 @@ class MainViewModel(
 
     val v07ToolsActions: V07ToolsActions = v07ToolsDelegate.buildActions()
 
+    private val v08CacheCleanerDelegate = V08CacheCleanerDelegate(
+        appContext = appContext,
+        scope = viewModelScope,
+        exploreUiState = _exploreUiState,
+        cacheStatsReader = cacheStatsReader,
+        batchCoordinator = batchCacheCleanCoordinator,
+        onEmitSnackbar = { msgRes, args -> emitSnackbar(msgRes, args) },
+        onAfterStorageMutated = {
+            refreshStorageStats()
+            refreshTrashStateInternal()
+        },
+    )
+
+    val v08CacheCleanerActions: V08CacheCleanerActions = v08CacheCleanerDelegate.buildActions()
+
     val storageDashboardState: StateFlow<StorageDashboardUiState> = combine(
         _rawOverview,
         _overviewError,
@@ -230,6 +250,8 @@ class MainViewModel(
                 emitSnackbar(R.string.explore_corpse_shizuku_granted)
                 if (activeExploreCategory == ExploreToolCategory.CORPSE_FINDER) {
                     startExploreScan(category = ExploreToolCategory.CORPSE_FINDER, isPullRefresh = true)
+                } else if (activeExploreCategory == ExploreToolCategory.APP_CACHE_CLEANER) {
+                    v08CacheCleanerDelegate.launchCacheCleaner()
                 }
             } else {
                 emitSnackbar(R.string.explore_corpse_shizuku_denied)
@@ -349,6 +371,10 @@ class MainViewModel(
         }
 
         activeExploreCategory = category
+        if (category == ExploreToolCategory.APP_CACHE_CLEANER) {
+            v08CacheCleanerDelegate.launchCacheCleaner()
+            return
+        }
         if (category == ExploreToolCategory.SWIPE_DECLUTTER ||
             category == ExploreToolCategory.MEDIA_SQUEEZER ||
             category == ExploreToolCategory.APP_CONTROL
@@ -1175,6 +1201,8 @@ class MainViewModel(
                 appContext = app.applicationContext,
                 mediaSqueezerEngine = app.mediaSqueezerEngine,
                 appControlAnalyzer = app.appControlAnalyzer,
+                cacheStatsReader = app.cacheStatsReader,
+                batchCacheCleanCoordinator = app.batchCacheCleanCoordinator,
             ) as T
         }
     }
