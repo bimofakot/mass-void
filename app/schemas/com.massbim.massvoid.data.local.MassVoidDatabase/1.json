@@ -1,0 +1,385 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "af32c6f24f5afc9e40d8a31dc94ba8c4",
+    "entities": [
+      {
+        "tableName": "void_trash",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuidName` TEXT NOT NULL, `originalPath` TEXT NOT NULL, `trashPath` TEXT NOT NULL, `fileSize` INTEGER NOT NULL, `diskBlocksBytes` INTEGER NOT NULL, `mimeType` TEXT NOT NULL, `tierType` TEXT NOT NULL, `state` TEXT NOT NULL, `trashedAtEpochMs` INTEGER NOT NULL, `expiresAtEpochMs` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uuidName",
+            "columnName": "uuidName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalPath",
+            "columnName": "originalPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trashPath",
+            "columnName": "trashPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileSize",
+            "columnName": "fileSize",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "diskBlocksBytes",
+            "columnName": "diskBlocksBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mimeType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tierType",
+            "columnName": "tierType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trashedAtEpochMs",
+            "columnName": "trashedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiresAtEpochMs",
+            "columnName": "expiresAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_void_trash_uuidName",
+            "unique": true,
+            "columnNames": [
+              "uuidName"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_void_trash_uuidName` ON `${TABLE_NAME}` (`uuidName`)"
+          },
+          {
+            "name": "index_void_trash_state_expiresAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "state",
+              "expiresAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_void_trash_state_expiresAtEpochMs` ON `${TABLE_NAME}` (`state`, `expiresAtEpochMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "file_hash_cache",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`canonicalPath` TEXT NOT NULL, `fileSize` INTEGER NOT NULL, `lastModifiedMs` INTEGER NOT NULL, `sparseHash48k` TEXT NOT NULL, `fullSha256` TEXT, `dHash64` INTEGER, `isMotionOrHdr` INTEGER NOT NULL, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`canonicalPath`))",
+        "fields": [
+          {
+            "fieldPath": "canonicalPath",
+            "columnName": "canonicalPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileSize",
+            "columnName": "fileSize",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastModifiedMs",
+            "columnName": "lastModifiedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sparseHash48k",
+            "columnName": "sparseHash48k",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fullSha256",
+            "columnName": "fullSha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "dHash64",
+            "columnName": "dHash64",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isMotionOrHdr",
+            "columnName": "isMotionOrHdr",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "canonicalPath"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_file_hash_cache_fileSize_sparseHash48k",
+            "unique": false,
+            "columnNames": [
+              "fileSize",
+              "sparseHash48k"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_file_hash_cache_fileSize_sparseHash48k` ON `${TABLE_NAME}` (`fileSize`, `sparseHash48k`)"
+          },
+          {
+            "name": "index_file_hash_cache_fullSha256",
+            "unique": false,
+            "columnNames": [
+              "fullSha256"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_file_hash_cache_fullSha256` ON `${TABLE_NAME}` (`fullSha256`)"
+          }
+        ]
+      },
+      {
+        "tableName": "whitelist",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `canonicalPath` TEXT NOT NULL, `displayName` TEXT NOT NULL, `treeUriString` TEXT, `addedAtEpochMs` INTEGER NOT NULL, `isUserProtected` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "canonicalPath",
+            "columnName": "canonicalPath",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "treeUriString",
+            "columnName": "treeUriString",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "addedAtEpochMs",
+            "columnName": "addedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isUserProtected",
+            "columnName": "isUserProtected",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_whitelist_canonicalPath",
+            "unique": true,
+            "columnNames": [
+              "canonicalPath"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_whitelist_canonicalPath` ON `${TABLE_NAME}` (`canonicalPath`)"
+          }
+        ]
+      },
+      {
+        "tableName": "cleanup_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionTimestampMs` INTEGER NOT NULL, `category` TEXT NOT NULL, `itemsDeletedCount` INTEGER NOT NULL, `reclaimedBytes` INTEGER NOT NULL, `trashMode` TEXT NOT NULL, `durationMs` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionTimestampMs",
+            "columnName": "sessionTimestampMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemsDeletedCount",
+            "columnName": "itemsDeletedCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reclaimedBytes",
+            "columnName": "reclaimedBytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trashMode",
+            "columnName": "trashMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "durationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_cleanup_history_sessionTimestampMs",
+            "unique": false,
+            "columnNames": [
+              "sessionTimestampMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_cleanup_history_sessionTimestampMs` ON `${TABLE_NAME}` (`sessionTimestampMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "bug_drafts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `category` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `attachmentUrisJson` TEXT NOT NULL, `deviceTechJson` TEXT NOT NULL, `isCrashReport` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, `lastAttemptMs` INTEGER, `attemptCount` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attachmentUrisJson",
+            "columnName": "attachmentUrisJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceTechJson",
+            "columnName": "deviceTechJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isCrashReport",
+            "columnName": "isCrashReport",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "createdAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAttemptMs",
+            "columnName": "lastAttemptMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attemptCount",
+            "columnName": "attemptCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'af32c6f24f5afc9e40d8a31dc94ba8c4')"
+    ]
+  }
+}

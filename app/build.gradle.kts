@@ -7,15 +7,15 @@ plugins {
 }
 
 android {
-  namespace = "com.massvoid.massbim"
+  namespace = "com.massbim.massvoid"
   compileSdk { version = release(37) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.massvoid.massbim"
+    applicationId = "com.massbim.massvoid"
     minSdk = 26
     targetSdk = 37
-    versionCode = 601
-    versionName = "0.6.1"
+    versionCode = 602
+    versionName = "0.6.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -11,8 +11,8 @@ body:
     id: app_version
     attributes:
       label: Versi Aplikasi
-      description: Contoh v0.3.0
-      placeholder: "v0.3.0"
+      description: Contoh v0.6.2
+      placeholder: "v0.6.2"
     validations:
       required: true
   - type: dropdown

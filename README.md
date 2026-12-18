@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="Mass Void Banner" width="100%" />
+  <img src=".github/assets/banner.svg" alt="Mass Void Banner" width="100%" />
 
   <br /><br />
 
@@ -10,8 +10,8 @@
   <a href="https://github.com/bimofakot/mass-void/releases">
     <img src="https://img.shields.io/github/downloads/bimofakot/mass-void/total?style=for-the-badge&color=10B981&label=Total%20Unduhan" alt="Total Unduhan" />
   </a>
-  <a href="https://github.com/bimofakot/mass-void/actions/workflows/ci-release.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/bimofakot/mass-void/ci-release.yml?branch=main&style=for-the-badge&label=CI%20Build" alt="CI Build" />
+  <a href="https://github.com/bimofakot/mass-void/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/bimofakot/mass-void/ci.yml?branch=main&style=for-the-badge&label=CI%20Build" alt="CI Build" />
   </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/bimofakot/mass-void?style=for-the-badge&color=334155&label=Lisensi" alt="Lisensi GPL-3.0" />
@@ -79,7 +79,7 @@
 ## Tampilan Aplikasi
 
 <div align="center">
-  <img src="assets/preview.svg" alt="Pratinjau Antarmuka Mass Void" width="100%" />
+  <img src=".github/assets/preview.svg" alt="Pratinjau Antarmuka Mass Void" width="100%" />
   <br />
   <sub><i>Ilustrasi antarmuka Tactile Clean Utility Mass Void — screenshot perangkat asli &amp; demo GIF penuh akan ditambahkan saat rilis v1.0.0.</i></sub>
 </div>
@@ -94,7 +94,7 @@
 - **Audit Penyimpanan Real-Time:** Penjelajah direktori non-rekursif (*anti-symlink loop*), penghitung blok disk fisik, estimasi sisa waktu (*ETA*), dukungan **MicroSD / USB OTG**, serta **Peta Ruang Interaktif (*Treemap*)**.
 - **Perlindungan Data Cerdas:** Pengelolaan **Whitelist** folder tanpa ketik path manual (SAF + *fallback* pemilih folder internal untuk custom ROM) serta **Backup/Restore** pengaturan ke berkas `.json`.
 - **Ketahanan Perangkat:** Pengaturan suhu adaptif (*thermal throttling*) saat memindai puluhan ribu file agar HP tidak cepat panas atau *lag*.
-- **Pembersih Jujur Non-Root *(Bertahap)*:** Pembersih sampah WhatsApp/Telegram (`Android/media`), deteksi duplikat 3 tahap, *Hybrid Safe Trash* terintegrasi Galeri, *Media Squeezer*, dan *Cache Cleaner*.
+- **Pembersih Jujur Non-Root (`v0.6.2`):** Pembersih sampah aman &amp; WhatsApp/Telegram (`Android/media`), deteksi duplikat 3-tahap &amp; foto mirip (`dHash64`), *Smart APK Manager*, *CorpseFinder* (+ Shizuku opsional), *Hybrid Safe Trash* 3-Tier terintegrasi Galeri + *Auto-Purge*, serta *In-App Auto-Update* terverifikasi `SHA256SUMS.txt`. *(Tahap lanjut: Swipe Declutter, Media Squeezer, &amp; Cache Cleaner).*
 
 ---
 
@@ -109,6 +109,9 @@
    ```bash
    sha256sum -c SHA256SUMS.txt
    ```
+
+> [!NOTE]
+> Mulai **v0.6.2**, identitas paket (`applicationId`) resmi berubah dari `com.massvoid.massbim` menjadi **`com.massbim.massvoid`**. Pengguna versi `v0.6.1` ke bawah perlu memasang APK `v0.6.2` secara manual dari GitHub Releases (dan dapat menghapus versi lama setelahnya).
 
 <details>
 <summary><b>Transparansi Izin Android (Klik untuk melihat alasan setiap izin)</b></summary>
@@ -131,8 +134,8 @@ Mass Void menerapkan prinsip **Just-in-Time Permission** (izin baru diminta tepa
 <br />
 
 - **Toolchain:** AGP `9.5.3` • Gradle `9.9.4` • Kotlin `2.5.0` • KSP `2.3.15` • JDK `21`
-- **UI & Navigasi:** Jetpack Compose (`2026.12.00`) • Material 3 `1.5.0` • Navigation 3 `1.2.2`
-- **Database & Penyimpanan:** Room 3 (`3.0.3` mode `WAL`) • DataStore `1.3.0` • `kotlinx-serialization`
+- **UI & Navigasi:** Jetpack Compose (`2026.12.00`) • Material 3 • Navigation 3 `1.2.2` • Coil `3.7.0`
+- **Database & Utilitas:** Room 3 (`3.0.3` mode `WAL`) • DataStore `1.3.0` • WorkManager `2.12.0` • `android-core v0.1.0`
 - **Keamanan Build:** `dependenciesInfo` & `vcsInfo` dinonaktifkan agar bersih dan *reproducible* untuk F-Droid/Obtainium.
 
 ```bash

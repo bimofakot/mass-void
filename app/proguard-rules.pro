@@ -9,11 +9,11 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
--keep,includedescriptorclasses class com.massvoid.massbim.**$$serializer { *; }
--keepclassmembers class com.massvoid.massbim.** {
+-keep,includedescriptorclasses class com.massbim.massvoid.**$$serializer { *; }
+-keepclassmembers class com.massbim.massvoid.** {
     *** Companion;
 }
--keepclasseswithmembers class com.massvoid.massbim.** {
+-keepclasseswithmembers class com.massbim.massvoid.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 

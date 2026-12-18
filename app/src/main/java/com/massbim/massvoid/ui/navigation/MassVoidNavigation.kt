@@ -1,0 +1,455 @@
+package com.massbim.massvoid.ui.navigation
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.massbim.massvoid.R
+import com.massbim.massvoid.core.util.LauncherIconStyle
+import com.massbim.massvoid.core.util.OemBatteryAdvice
+import com.massbim.massvoid.data.local.entity.VoidTrashEntity
+import com.massbim.massvoid.data.local.entity.WhitelistEntity
+import com.massbim.massvoid.data.preferences.UserPreferencesState
+import com.massbim.massvoid.domain.MassVoidBackupPayload
+import com.massbim.massvoid.domain.scanner.DetectedStorageVolume
+import com.massbim.massvoid.domain.scanner.ExploreToolCategory
+import com.massbim.massvoid.domain.scanner.FindingTypeFilter
+import com.massbim.massvoid.domain.scanner.LargeOldFilterConfig
+import com.massbim.massvoid.domain.scanner.ScanFindingItem
+import com.massbim.massvoid.domain.scanner.ScanProgressState
+import com.massbim.massvoid.domain.scanner.ScanResultSortOrder
+import com.massbim.massvoid.domain.scanner.ScreenshotAgeFilter
+import com.massbim.massvoid.domain.scanner.SpaceAuditResult
+import com.massbim.massvoid.domain.scanner.ZoneFilter
+import com.massbim.massvoid.domain.trash.CleanupMode
+import com.massbim.massvoid.domain.trash.CleanupValidationSummary
+import com.massbim.massvoid.domain.trash.DisasterRecoveryCandidate
+import com.massbim.massvoid.domain.trash.PendingMediaStoreBatchConsent
+import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
+import com.massbim.massvoid.ui.StorageDashboardUiState
+import com.massbim.massvoid.ui.UiSnackbarMessage
+import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
+import com.massbim.massvoid.ui.screens.explore.ExploreScreen
+import com.massbim.massvoid.ui.screens.home.HomeScreen
+import com.massbim.massvoid.ui.screens.settings.SettingsScreen
+import com.massbim.massvoid.ui.screens.settings.WhitelistScreen
+import com.massbim.massvoid.ui.screens.trash.TrashScreen
+import com.massbim.massvoid.ui.theme.ThemeMode
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.serialization.Serializable
+import java.io.File
+
+@Serializable
+sealed interface MassVoidTabKey : NavKey
+
+@Serializable
+data object HomeKey : MassVoidTabKey
+
+@Serializable
+data object ExploreKey : MassVoidTabKey
+
+@Serializable
+data object TrashKey : MassVoidTabKey
+
+@Serializable
+data object SettingsKey : MassVoidTabKey
+
+@Serializable
+data object WhitelistKey : MassVoidTabKey
+
+enum class MassVoidDestination(
+    val key: MassVoidTabKey,
+    @param:StringRes val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String,
+) {
+    HOME(
+        key = HomeKey,
+        labelRes = R.string.nav_home,
+        selectedIcon = Icons.Filled.Home,
+        unselectedIcon = Icons.Outlined.Home,
+        testTag = "nav_tab_home",
+    ),
+    EXPLORE(
+        key = ExploreKey,
+        labelRes = R.string.nav_explore,
+        selectedIcon = Icons.Filled.Explore,
+        unselectedIcon = Icons.Outlined.Explore,
+        testTag = "nav_tab_explore",
+    ),
+    TRASH(
+        key = TrashKey,
+        labelRes = R.string.nav_trash,
+        selectedIcon = Icons.Filled.Delete,
+        unselectedIcon = Icons.Outlined.DeleteOutline,
+        testTag = "nav_tab_trash",
+    ),
+    SETTINGS(
+        key = SettingsKey,
+        labelRes = R.string.nav_settings,
+        selectedIcon = Icons.Filled.Settings,
+        unselectedIcon = Icons.Outlined.Settings,
+        testTag = "nav_tab_settings",
+    ),
+}
+
+@Composable
+fun MassVoidMainShell(
+    preferences: UserPreferencesState,
+    storageDashboardState: StorageDashboardUiState,
+    detectedVolumes: List<DetectedStorageVolume>,
+    selectedVolumeId: String,
+    scanProgress: ScanProgressState,
+    auditResult: SpaceAuditResult?,
+    oemBatteryAdvice: OemBatteryAdvice?,
+    whitelistEntries: List<WhitelistEntity>,
+    pendingRestorePayload: MassVoidBackupPayload?,
+    snackbarEvents: SharedFlow<UiSnackbarMessage>,
+    isRefreshing: Boolean,
+    onRefreshStorage: () -> Unit,
+    onSelectVolume: (String) -> Unit,
+    onStartSpaceAudit: (File?) -> Unit,
+    onStartSpaceAuditSafUri: (Uri) -> Unit,
+    onStopSpaceAudit: () -> Unit,
+    onDismissOemAdvice: () -> Unit,
+    exploreState: ExploreScanUiState,
+    onStartExploreToolScan: (ExploreToolCategory) -> Unit,
+    onRefreshExploreScan: () -> Unit,
+    onCloseExploreResults: () -> Unit,
+    onToggleExploreItem: (String) -> Unit,
+    onLongPressExploreItem: (String) -> Unit,
+    onExitExploreMultiSelect: () -> Unit,
+    onSelectExploreSafeOnly: () -> Unit,
+    onClearExploreSelection: () -> Unit,
+    onSelectAllInFolder: (String) -> Unit,
+    onProtectFolderFromExplore: (ScanFindingItem) -> Unit,
+    onExploreSearchQueryChange: (String) -> Unit,
+    onExploreZoneFilterChange: (ZoneFilter) -> Unit,
+    onExploreTypeFilterChange: (FindingTypeFilter) -> Unit,
+    onExploreSortOrderChange: (ScanResultSortOrder) -> Unit,
+    onExploreScreenshotAgeFilterChange: (ScreenshotAgeFilter) -> Unit,
+    onConnectShizukuForCorpseFinder: () -> Unit,
+    onResetExploreFilters: () -> Unit,
+    onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
+    pendingCleanupSummary: CleanupValidationSummary?,
+    isCleanupExecuting: Boolean,
+    pendingMediaStoreConsent: PendingMediaStoreBatchConsent?,
+    onRequestCleanupConfirmation: () -> Unit,
+    onConfirmCleanup: (CleanupMode) -> Unit,
+    onDismissCleanupConfirmation: () -> Unit,
+    onMediaStoreConsentCompleted: () -> Unit,
+    trashedItems: List<VoidTrashEntity>,
+    disasterRecoveryCandidate: DisasterRecoveryCandidate?,
+    isTrashBusy: Boolean,
+    onRefreshTrashState: () -> Unit,
+    onRestoreTrashItems: (List<VoidTrashEntity>) -> Unit,
+    onPermanentlyDeleteTrashItems: (List<VoidTrashEntity>) -> Unit,
+    onRecoverTrashFromManifest: () -> Unit,
+    manualUpdateCheckStatus: ManualUpdateCheckStatus,
+    onCheckForUpdates: () -> Unit,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onToggleDynamicColor: (Boolean) -> Unit,
+    onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
+    onSelectTrashRetentionDays: (Int) -> Unit,
+    onAddWhitelistSafUri: (Uri) -> Unit,
+    onAddWhitelistInternalDir: (File) -> Unit,
+    onRemoveWhitelistEntry: (WhitelistEntity) -> Unit,
+    onExportBackupUri: (Uri) -> Unit,
+    onImportBackupUri: (Uri) -> Unit,
+    onConfirmRestoreBackup: () -> Unit,
+    onDismissRestoreBackup: () -> Unit,
+    onDocumentPickerUnavailable: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val backStack = rememberNavBackStack(HomeKey)
+    val currentKey = backStack.lastOrNull() ?: HomeKey
+    val activeTabKey = if (currentKey is WhitelistKey) SettingsKey else currentKey
+
+    val mediaStoreConsentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) {
+        onMediaStoreConsentCompleted()
+    }
+
+    LaunchedEffect(pendingMediaStoreConsent) {
+        val consent = pendingMediaStoreConsent ?: return@LaunchedEffect
+        val launched = runCatching {
+            val request = IntentSenderRequest.Builder(consent.intentSender).build()
+            mediaStoreConsentLauncher.launch(request)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            onMediaStoreConsentCompleted()
+        }
+    }
+
+    LaunchedEffect(snackbarEvents) {
+        snackbarEvents.collect { event ->
+            val args = event.formatArgs.toTypedArray()
+            val message = event.rawMessage ?: if (args.isEmpty()) {
+                context.getString(event.messageRes)
+            } else {
+                context.getString(event.messageRes, *args)
+            }
+            val _ = snackbarHostState.showSnackbar(message = message)
+        }
+    }
+
+    val itemColors = NavigationSuiteDefaults.itemColors(
+        navigationBarItemColors = NavigationBarItemDefaults.colors(
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    )
+
+    NavigationSuiteScaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        navigationSuiteItems = {
+            MassVoidDestination.entries.forEach { destination ->
+                val isSelected = activeTabKey == destination.key
+                item(
+                    selected = isSelected,
+                    onClick = {
+                        if (currentKey is WhitelistKey && destination.key == SettingsKey) {
+                            val _ = backStack.removeLastOrNull()
+                        } else if (!isSelected) {
+                            while (backStack.size > 1) {
+                                val _ = backStack.removeLastOrNull()
+                            }
+                            if (destination.key != HomeKey) {
+                                backStack.add(destination.key)
+                            }
+                        }
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = stringResource(destination.labelRes),
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(destination.labelRes),
+                            maxLines = 1,
+                        )
+                    },
+                    colors = itemColors,
+                    modifier = Modifier.testTag(destination.testTag),
+                )
+            }
+        },
+    ) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                ),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                NavDisplay(
+                    modifier = Modifier.fillMaxSize(),
+                    backStack = backStack,
+                    onBack = {
+                        if (backStack.size > 1) {
+                            val _ = backStack.removeLastOrNull()
+                        }
+                    },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator(),
+                    ),
+                    entryProvider = { key ->
+                        when (key) {
+                            is HomeKey -> NavEntry(key) {
+                                HomeScreen(
+                                    uiState = storageDashboardState,
+                                    detectedVolumes = detectedVolumes,
+                                    selectedVolumeId = selectedVolumeId,
+                                    scanProgress = scanProgress,
+                                    auditResult = auditResult,
+                                    oemBatteryAdvice = oemBatteryAdvice,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = onRefreshStorage,
+                                    onSelectVolume = onSelectVolume,
+                                    onStartSpaceAudit = onStartSpaceAudit,
+                                    onStartSpaceAuditSafUri = onStartSpaceAuditSafUri,
+                                    onStopSpaceAudit = onStopSpaceAudit,
+                                    onDismissOemAdvice = onDismissOemAdvice,
+                                )
+                            }
+
+                            is ExploreKey -> NavEntry(key) {
+                                val hasPermission = (storageDashboardState as? StorageDashboardUiState.Ready)
+                                    ?.snapshot
+                                    ?.hasStoragePermission
+                                    ?: true
+                                val activeVolLabel = detectedVolumes
+                                    .firstOrNull { it.id == selectedVolumeId }
+                                    ?.label
+                                    ?: stringResource(R.string.home_volume_internal)
+
+                                ExploreScreen(
+                                    exploreState = exploreState,
+                                    hasStoragePermission = hasPermission,
+                                    selectedVolumeLabel = activeVolLabel,
+                                    onRefreshPermission = onRefreshStorage,
+                                    onStartToolScan = onStartExploreToolScan,
+                                    onPullToRefresh = onRefreshExploreScan,
+                                    onCloseResults = onCloseExploreResults,
+                                    onToggleItemSelection = onToggleExploreItem,
+                                    onLongPressItem = onLongPressExploreItem,
+                                    onExitMultiSelect = onExitExploreMultiSelect,
+                                    onSelectSafeZoneOnly = onSelectExploreSafeOnly,
+                                    onClearAllSelection = onClearExploreSelection,
+                                    onSelectAllInFolder = onSelectAllInFolder,
+                                    onProtectFolderToWhitelist = onProtectFolderFromExplore,
+                                    onSearchQueryChange = onExploreSearchQueryChange,
+                                    onZoneFilterChange = onExploreZoneFilterChange,
+                                    onTypeFilterChange = onExploreTypeFilterChange,
+                                    onSortOrderChange = onExploreSortOrderChange,
+                                    onScreenshotAgeFilterChange = onExploreScreenshotAgeFilterChange,
+                                    onConnectShizuku = onConnectShizukuForCorpseFinder,
+                                    onResetFilters = onResetExploreFilters,
+                                    onLargeOldConfigChange = onUpdateLargeOldConfig,
+                                    pendingCleanupSummary = pendingCleanupSummary,
+                                    trashRetentionDays = preferences.trashRetentionDays,
+                                    isCleanupExecuting = isCleanupExecuting,
+                                    onRequestCleanupConfirmation = onRequestCleanupConfirmation,
+                                    onConfirmCleanup = onConfirmCleanup,
+                                    onDismissCleanupConfirmation = onDismissCleanupConfirmation,
+                                )
+                            }
+
+                            is TrashKey -> NavEntry(key) {
+                                TrashScreen(
+                                    trashedItems = trashedItems,
+                                    retentionDays = preferences.trashRetentionDays,
+                                    disasterRecoveryCandidate = disasterRecoveryCandidate,
+                                    isTrashBusy = isTrashBusy,
+                                    onRefreshTrashState = onRefreshTrashState,
+                                    onRestoreItems = onRestoreTrashItems,
+                                    onPermanentlyDeleteItems = onPermanentlyDeleteTrashItems,
+                                    onRecoverFromManifest = onRecoverTrashFromManifest,
+                                )
+                            }
+
+                            is SettingsKey -> NavEntry(key) {
+                                SettingsScreen(
+                                    preferences = preferences,
+                                    whitelistCount = whitelistEntries.size,
+                                    pendingRestorePayload = pendingRestorePayload,
+                                    manualUpdateCheckStatus = manualUpdateCheckStatus,
+                                    onCheckForUpdates = onCheckForUpdates,
+                                    onSelectThemeMode = onSelectThemeMode,
+                                    onToggleDynamicColor = onToggleDynamicColor,
+                                    onSelectLauncherIcon = onSelectLauncherIcon,
+                                    onSelectTrashRetentionDays = onSelectTrashRetentionDays,
+                                    onOpenWhitelist = {
+                                        if (backStack.lastOrNull() != WhitelistKey) {
+                                            backStack.add(WhitelistKey)
+                                        }
+                                    },
+                                    onExportBackupUri = onExportBackupUri,
+                                    onImportBackupUri = onImportBackupUri,
+                                    onConfirmRestoreBackup = onConfirmRestoreBackup,
+                                    onDismissRestoreBackup = onDismissRestoreBackup,
+                                    onDocumentPickerUnavailable = onDocumentPickerUnavailable,
+                                )
+                            }
+
+                            is WhitelistKey -> NavEntry(key) {
+                                WhitelistScreen(
+                                    entries = whitelistEntries,
+                                    onNavigateBack = {
+                                        if (backStack.size > 1) {
+                                            val _ = backStack.removeLastOrNull()
+                                        }
+                                    },
+                                    onAddSafUri = onAddWhitelistSafUri,
+                                    onAddInternalDirectory = onAddWhitelistInternalDir,
+                                    onRemoveEntry = onRemoveWhitelistEntry,
+                                )
+                            }
+
+                            else -> NavEntry(key) {
+                                HomeScreen(
+                                    uiState = storageDashboardState,
+                                    detectedVolumes = detectedVolumes,
+                                    selectedVolumeId = selectedVolumeId,
+                                    scanProgress = scanProgress,
+                                    auditResult = auditResult,
+                                    oemBatteryAdvice = oemBatteryAdvice,
+                                    isRefreshing = isRefreshing,
+                                    onRefresh = onRefreshStorage,
+                                    onSelectVolume = onSelectVolume,
+                                    onStartSpaceAudit = onStartSpaceAudit,
+                                    onStartSpaceAuditSafUri = onStartSpaceAuditSafUri,
+                                    onStopSpaceAudit = onStopSpaceAudit,
+                                    onDismissOemAdvice = onDismissOemAdvice,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}

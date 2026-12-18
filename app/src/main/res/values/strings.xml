@@ -64,7 +64,7 @@
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
     <string name="explore_empty_title">Belum ada alat pembersih aktif di v0.3.0</string>
     <string name="explore_empty_desc">Versi v0.3.0 menghadirkan mesin penjelajah lintas-OEM dan Peta Ruang Treemap di tab Beranda. Modul pemindai sampah dan duplikat akan aktif mulai v0.4.0.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v0.4.0 – v1.0.0)</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v0.7.0 – v1.0.0)</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>

@@ -8,8 +8,8 @@ Pembaruan keamanan hanya diberikan untuk rilis terbaru di branch `main` dan hala
 
 | Versi | Status Dukungan |
 | :--- | :---: |
-| `0.3.x` (Terbaru) | ✅ Didukung |
-| `< 0.3.0` | ❌ Tidak Didukung |
+| `0.6.x` (Terbaru) | ✅ Didukung |
+| `< 0.6.0` | ❌ Tidak Didukung |
 
 ## Melaporkan Celah Keamanan
 

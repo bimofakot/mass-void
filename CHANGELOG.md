@@ -2,6 +2,15 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.6.2] - 2026-12-18
+
+### Diubah
+- **Migrasi `applicationId` & Package ke `com.massbim.massvoid`:** Menyelaraskan identitas paket aplikasi dari `com.massvoid.massbim` menjadi `com.massbim.massvoid` di seluruh modul, aturan ProGuard, dan ekspor skema Room 3, sekaligus menjaga kompatibilitas impor cadangan `.json` lama pada pemetaan alias ikon peluncur (`LauncherIconStyle`).
+  - **Catatan Pemasangan:** Karena `applicationId` berubah, pengguna rilis `v0.6.1` ke bawah perlu memasang APK `v0.6.2` secara manual dari GitHub Releases (dan dapat menghapus versi lama `com.massvoid.massbim` setelahnya).
+
+### Ditambahkan
+- **Pemulihan Crash Dasar (`android-core:v0.1.0`):** Mengintegrasikan `CrashRecoveryManager` dari library `com.github.bimofakot:android-core:v0.1.0` pada `MassVoidApp` serta memisahkan alur GitHub Actions `ci.yml` dan `release.yml`.
+
 ## [0.6.1] - 2026-12-16
 
 ### Diperbaiki
