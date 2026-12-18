@@ -17,6 +17,9 @@ enum class ExploreToolCategory(val id: String) {
     SMART_APK_MANAGER("smart_apk_manager"),
     SCREENSHOT_MANAGER("screenshot_manager"),
     CORPSE_FINDER("corpse_finder"),
+    SWIPE_DECLUTTER("swipe_declutter"),
+    MEDIA_SQUEEZER("media_squeezer"),
+    APP_CONTROL("app_control"),
     ALL("all_tools"),
 }
 
@@ -42,6 +45,7 @@ enum class JunkFindingKind {
     APK_REVIEW,
     SCREENSHOT_IMAGE,
     CORPSE_FOLDER,
+    SWIPE_DECLUTTER_MEDIA,
 }
 
 enum class MessengerApp(

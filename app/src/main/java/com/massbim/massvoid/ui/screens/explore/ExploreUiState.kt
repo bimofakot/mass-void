@@ -1,9 +1,12 @@
 package com.massbim.massvoid.ui.screens.explore
 
+import com.massbim.massvoid.domain.appcontrol.AppControlUiSession
 import com.massbim.massvoid.domain.scanner.ExploreScanResult
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
 import com.massbim.massvoid.domain.scanner.LargeOldFilterConfig
 import com.massbim.massvoid.domain.scanner.ScanFilterSortState
+import com.massbim.massvoid.domain.squeezer.MediaSqueezerUiSession
+import com.massbim.massvoid.domain.swiper.SwipeDeclutterSessionState
 
 sealed interface ExploreScanUiState {
     data object Idle : ExploreScanUiState
@@ -20,6 +23,18 @@ sealed interface ExploreScanUiState {
         val filterSort: ScanFilterSortState = ScanFilterSortState(),
         val largeOldConfig: LargeOldFilterConfig = LargeOldFilterConfig(),
         val isRefreshing: Boolean = false,
+    ) : ExploreScanUiState
+
+    data class SwipeDeclutter(
+        val session: SwipeDeclutterSessionState,
+    ) : ExploreScanUiState
+
+    data class MediaSqueezer(
+        val session: MediaSqueezerUiSession,
+    ) : ExploreScanUiState
+
+    data class AppControl(
+        val session: AppControlUiSession,
     ) : ExploreScanUiState
 
     data class Error(

@@ -1240,6 +1240,7 @@ private fun kindLabel(item: ScanFindingItem): String = when (item.kind) {
     JunkFindingKind.APK_REVIEW -> "APK Tinjau Dulu"
     JunkFindingKind.SCREENSHOT_IMAGE -> "Screenshot"
     JunkFindingKind.CORPSE_FOLDER -> "Sisa Aplikasi"
+    JunkFindingKind.SWIPE_DECLUTTER_MEDIA -> "Swipe Declutter"
 }
 
 fun toolTitleForCategory(category: ExploreToolCategory): String = when (category) {
@@ -1252,5 +1253,8 @@ fun toolTitleForCategory(category: ExploreToolCategory): String = when (category
     ExploreToolCategory.SMART_APK_MANAGER -> "Smart APK Manager"
     ExploreToolCategory.SCREENSHOT_MANAGER -> "Screenshot Manager"
     ExploreToolCategory.CORPSE_FINDER -> "CorpseFinder"
+    ExploreToolCategory.SWIPE_DECLUTTER -> "Swipe Declutter"
+    ExploreToolCategory.MEDIA_SQUEEZER -> "Media Squeezer"
+    ExploreToolCategory.APP_CONTROL -> "AppControl & APK Extractor"
     ExploreToolCategory.ALL -> "Sampah & Messenger"
 }

@@ -50,10 +50,10 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Jurnal atomik `.trash_manifest.json`, tab **Trash** (*Restore*, *WorkManager auto-purge* 7/14/30 hari), `MediaScannerConnection`, & pengamanan status *MediaStore* (`v0.6.1`).
   - Integrasi awal `android-core:v0.1.0` (`CrashRecoveryManager`), pemisahan workflow `ci.yml` & `release.yml`, serta migrasi `applicationId` & package ke `com.massbim.massvoid` (`v0.6.2`).
 
-- [ ] **v0.7.0 — *Swipe Declutter*, *Media Squeezer*, & *AppControl***
-  - *Swipe Declutter ("Swiper")* dengan Undo cepat & tata letak adaptif.
-  - *Media Squeezer* (kompresor foto dengan proteksi EXIF, *Motion Photos*, & *Ultra HDR Gainmap*).
-  - *AppControl & APK Extractor* + *Unused Apps Detector* (*Usage Access* *Just-in-Time*).
+- [x] **v0.7.0 — *Swipe Declutter*, *Media Squeezer*, & *AppControl***
+  - *Swipe Declutter ("Swiper")* dengan tumpukan kartu gestur geser kanan/kiri, Undo bertumpuk, filter sumber/urutan, perlindungan folder Whitelist, tata letak adaptif, & eksekusi antrean lewat *Hybrid Safe Trash*.
+  - *Media Squeezer* (kompresor foto dengan proteksi EXIF/GPS, penguncian otomatis *Motion Photos*, preservasi *Ultra HDR Gainmap* API 34+, preset kualitas, & cadangan opsional ke *Safe Trash*).
+  - *AppControl & APK Extractor* (ekstrak Single `.apk` & Split APK `.apks` ZIP ke `Download/MassVoid_APKs/`, berbagi via `FileProvider`, & *Unused Apps Detector* berbasis *Usage Access* *Just-in-Time*).
 
 - [ ] **v0.8.0 — *Dual-Mode App Cache Cleaner* (Non-Root)**
   - Pembacaan cache asli via `StorageStatsManager` (`PACKAGE_USAGE_STATS`).

@@ -19,9 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderDelete
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Screenshot
+import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -63,6 +66,7 @@ import com.massbim.massvoid.domain.scanner.ScreenshotAgeFilter
 import com.massbim.massvoid.domain.scanner.ZoneFilter
 import com.massbim.massvoid.domain.trash.CleanupMode
 import com.massbim.massvoid.domain.trash.CleanupValidationSummary
+import com.massbim.massvoid.ui.components.CleanupConfirmDialog
 import com.massbim.massvoid.ui.components.ModulePreviewBottomSheet
 import com.massbim.massvoid.ui.components.SkeletonShimmerCard
 import com.massbim.massvoid.ui.components.rememberStoragePermissionLauncher
@@ -131,6 +135,24 @@ private val ACTIVE_TOOL_CARDS = listOf(
         descRes = R.string.explore_tool_corpse_desc,
         icon = Icons.Outlined.FolderDelete,
     ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.SWIPE_DECLUTTER,
+        titleRes = R.string.explore_tool_swiper_title,
+        descRes = R.string.explore_tool_swiper_desc,
+        icon = Icons.Outlined.Swipe,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.MEDIA_SQUEEZER,
+        titleRes = R.string.explore_tool_squeezer_title,
+        descRes = R.string.explore_tool_squeezer_desc,
+        icon = Icons.Outlined.Compress,
+    ),
+    ActiveToolCardSpec(
+        category = ExploreToolCategory.APP_CONTROL,
+        titleRes = R.string.explore_tool_appcontrol_title,
+        descRes = R.string.explore_tool_appcontrol_desc,
+        icon = Icons.Outlined.Apps,
+    ),
 )
 
 @Composable
@@ -157,6 +179,7 @@ fun ExploreScreen(
     onConnectShizuku: () -> Unit,
     onResetFilters: () -> Unit,
     onLargeOldConfigChange: (LargeOldFilterConfig) -> Unit,
+    v07ToolsActions: V07ToolsActions,
     pendingCleanupSummary: CleanupValidationSummary?,
     trashRetentionDays: Int,
     isCleanupExecuting: Boolean,
@@ -197,6 +220,66 @@ fun ExploreScreen(
                 onRequestCleanupConfirmation = onRequestCleanupConfirmation,
                 onConfirmCleanup = onConfirmCleanup,
                 onDismissCleanupConfirmation = onDismissCleanupConfirmation,
+                modifier = modifier,
+            )
+        }
+
+        is ExploreScanUiState.SwipeDeclutter -> {
+            SwipeDeclutterScreen(
+                session = exploreState.session,
+                onNavigateBack = onCloseResults,
+                onDecision = v07ToolsActions.onSwipeDecision,
+                onUndo = v07ToolsActions.onSwipeUndo,
+                onResetSession = v07ToolsActions.onSwipeResetSession,
+                onFilterChange = v07ToolsActions.onSwipeFilterChange,
+                onSortChange = v07ToolsActions.onSwipeSortChange,
+                onProtectCurrentFolder = v07ToolsActions.onSwipeProtectFolder,
+                onProcessTrashQueue = v07ToolsActions.onSwipeProcessTrashQueue,
+                onRescan = { onStartToolScan(ExploreToolCategory.SWIPE_DECLUTTER) },
+                modifier = modifier,
+            )
+            pendingCleanupSummary?.let { summary ->
+                CleanupConfirmDialog(
+                    summary = summary,
+                    retentionDays = trashRetentionDays,
+                    onConfirm = onConfirmCleanup,
+                    onDismiss = onDismissCleanupConfirmation,
+                )
+            }
+        }
+
+        is ExploreScanUiState.MediaSqueezer -> {
+            MediaSqueezerScreen(
+                session = exploreState.session,
+                onNavigateBack = onCloseResults,
+                onToggleCandidate = v07ToolsActions.onSqueezerToggleCandidate,
+                onSelectAllReady = v07ToolsActions.onSqueezerSelectAllReady,
+                onClearSelection = v07ToolsActions.onSqueezerClearSelection,
+                onSelectPreset = v07ToolsActions.onSqueezerSelectPreset,
+                onToggleProtectMotionAndHdr = v07ToolsActions.onSqueezerToggleProtectMotionHdr,
+                onToggleBackupToTrash = v07ToolsActions.onSqueezerToggleBackupToTrash,
+                onFilterModeChange = v07ToolsActions.onSqueezerFilterChange,
+                onExecuteCompress = v07ToolsActions.onSqueezerExecuteCompress,
+                onRescan = { onStartToolScan(ExploreToolCategory.MEDIA_SQUEEZER) },
+                modifier = modifier,
+            )
+        }
+
+        is ExploreScanUiState.AppControl -> {
+            AppControlScreen(
+                session = exploreState.session,
+                onNavigateBack = onCloseResults,
+                onRefresh = v07ToolsActions.onAppControlRefresh,
+                onRequestUsageAccess = v07ToolsActions.onAppControlRequestUsageAccess,
+                onTabChange = v07ToolsActions.onAppControlTabChange,
+                onSortChange = v07ToolsActions.onAppControlSortChange,
+                onUnusedThresholdChange = v07ToolsActions.onAppControlUnusedThresholdChange,
+                onToggleSystemApps = v07ToolsActions.onAppControlToggleSystemApps,
+                onSearchQueryChange = v07ToolsActions.onAppControlSearchQueryChange,
+                onExtractApk = v07ToolsActions.onAppControlExtractApk,
+                onShareApk = v07ToolsActions.onAppControlShareApk,
+                onOpenAppInfo = v07ToolsActions.onAppControlOpenAppInfo,
+                onUninstallApp = v07ToolsActions.onAppControlUninstallApp,
                 modifier = modifier,
             )
         }

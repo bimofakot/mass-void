@@ -54,12 +54,15 @@ import com.massbim.massvoid.domain.trash.DisasterRecoveryCandidate
 import com.massbim.massvoid.domain.trash.HybridTrashEngine
 import com.massbim.massvoid.domain.trash.MediaStoreConsentAction
 import com.massbim.massvoid.domain.trash.PendingMediaStoreBatchConsent
+import com.massbim.massvoid.domain.appcontrol.AppControlAnalyzer
+import com.massbim.massvoid.domain.squeezer.MediaSqueezerEngine
 import com.massbim.massvoid.domain.update.AppUpdateCoordinator
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
 import com.massbim.massvoid.domain.update.UpdateUiState
 import com.massbim.massvoid.data.remote.ReleaseUpdateInfo
 import com.massbim.massvoid.service.ScanForegroundService
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
+import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
 import com.massbim.massvoid.ui.theme.ThemeMode
 import com.massbim.massvoid.worker.TrashPurgeScheduler
 import rikka.shizuku.Shizuku
@@ -102,6 +105,8 @@ class MainViewModel(
     private val voidTrashDao: VoidTrashDao,
     private val appUpdateCoordinator: AppUpdateCoordinator,
     private val appContext: Context,
+    private val mediaSqueezerEngine: MediaSqueezerEngine,
+    private val appControlAnalyzer: AppControlAnalyzer,
     private val minimumSupportedSdk: Int = Build.VERSION_CODES.O,
 ) : ViewModel() {
 
@@ -179,6 +184,29 @@ class MainViewModel(
     private var activeLargeOldConfig = LargeOldFilterConfig()
     private var activeExploreCategory: ExploreToolCategory? = null
     private var pendingCleanupCategoryLabel: String = "SAFE_JUNK"
+
+    private val v07ToolsDelegate = V07ToolsDelegate(
+        appContext = appContext,
+        scope = viewModelScope,
+        exploreUiState = _exploreUiState,
+        scanCoordinator = scanCoordinator,
+        whitelistRepository = whitelistRepository,
+        hybridTrashEngine = hybridTrashEngine,
+        mediaSqueezerEngine = mediaSqueezerEngine,
+        appControlAnalyzer = appControlAnalyzer,
+        onEmitSnackbar = { msgRes, args -> emitSnackbar(msgRes, args) },
+        onEmitRawSnackbar = { msg -> emitRawSnackbar(msg) },
+        onRequestCleanupDialog = { summary, categoryLabel ->
+            pendingCleanupCategoryLabel = categoryLabel
+            _pendingCleanupConfirmation.value = summary
+        },
+        onAfterStorageMutated = {
+            refreshStorageStats()
+            refreshTrashStateInternal()
+        },
+    )
+
+    val v07ToolsActions: V07ToolsActions = v07ToolsDelegate.buildActions()
 
     val storageDashboardState: StateFlow<StorageDashboardUiState> = combine(
         _rawOverview,
@@ -321,6 +349,13 @@ class MainViewModel(
         }
 
         activeExploreCategory = category
+        if (category == ExploreToolCategory.SWIPE_DECLUTTER ||
+            category == ExploreToolCategory.MEDIA_SQUEEZER ||
+            category == ExploreToolCategory.APP_CONTROL
+        ) {
+            v07ToolsDelegate.launchTool(category, activeVolume)
+            return
+        }
         val currentState = _exploreUiState.value
         if (isPullRefresh && currentState is ExploreScanUiState.Ready) {
             _exploreUiState.value = currentState.copy(isRefreshing = true)
@@ -713,6 +748,7 @@ class MainViewModel(
     }
 
     private fun pruneMissingExploreItems() {
+        v07ToolsDelegate.pruneMissingSwiperItems()
         val ready = _exploreUiState.value as? ExploreScanUiState.Ready ?: return
         val remainingItems = ready.result.items.filter { item ->
             File(item.canonicalPath).exists()
@@ -1137,6 +1173,8 @@ class MainViewModel(
                 voidTrashDao = app.database.voidTrashDao(),
                 appUpdateCoordinator = app.appUpdateCoordinator,
                 appContext = app.applicationContext,
+                mediaSqueezerEngine = app.mediaSqueezerEngine,
+                appControlAnalyzer = app.appControlAnalyzer,
             ) as T
         }
     }

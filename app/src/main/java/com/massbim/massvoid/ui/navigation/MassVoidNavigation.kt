@@ -72,6 +72,7 @@ import com.massbim.massvoid.ui.StorageDashboardUiState
 import com.massbim.massvoid.ui.UiSnackbarMessage
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.ExploreScreen
+import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
 import com.massbim.massvoid.ui.screens.home.HomeScreen
 import com.massbim.massvoid.ui.screens.settings.SettingsScreen
 import com.massbim.massvoid.ui.screens.settings.WhitelistScreen
@@ -174,6 +175,7 @@ fun MassVoidMainShell(
     onConnectShizukuForCorpseFinder: () -> Unit,
     onResetExploreFilters: () -> Unit,
     onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
+    v07ToolsActions: V07ToolsActions,
     pendingCleanupSummary: CleanupValidationSummary?,
     isCleanupExecuting: Boolean,
     pendingMediaStoreConsent: PendingMediaStoreBatchConsent?,
@@ -369,6 +371,7 @@ fun MassVoidMainShell(
                                     onConnectShizuku = onConnectShizukuForCorpseFinder,
                                     onResetFilters = onResetExploreFilters,
                                     onLargeOldConfigChange = onUpdateLargeOldConfig,
+                                    v07ToolsActions = v07ToolsActions,
                                     pendingCleanupSummary = pendingCleanupSummary,
                                     trashRetentionDays = preferences.trashRetentionDays,
                                     isCleanupExecuting = isCleanupExecuting,

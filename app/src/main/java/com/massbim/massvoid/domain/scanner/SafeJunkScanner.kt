@@ -249,7 +249,10 @@ object SafeJunkScanner {
             ExploreToolCategory.SIMILAR_BLURRY_PHOTOS,
             ExploreToolCategory.SMART_APK_MANAGER,
             ExploreToolCategory.SCREENSHOT_MANAGER,
-            ExploreToolCategory.CORPSE_FINDER -> {
+            ExploreToolCategory.CORPSE_FINDER,
+            ExploreToolCategory.SWIPE_DECLUTTER,
+            ExploreToolCategory.MEDIA_SQUEEZER,
+            ExploreToolCategory.APP_CONTROL -> {
                 if (category == ExploreToolCategory.SCREENSHOT_MANAGER) {
                     ScreenshotManagerAnalyzer.analyze(
                         rootDirectory = rootDirectory,

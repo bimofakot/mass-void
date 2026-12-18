@@ -30,15 +30,6 @@ data class UpcomingModuleSpec(
 object RoadmapCatalog {
     val exploreModules: List<UpcomingModuleSpec> = listOf(
         UpcomingModuleSpec(
-            id = "swipe_media_squeezer",
-            title = "Swipe Declutter & Media Squeezer",
-            summary = "Tinjau foto cepat dengan gestur usap serta kompresi media yang menjaga EXIF, Motion Photo, dan Ultra HDR.",
-            details = "Menjaga foto penting dan HDR Gainmap tetap utuh sebelum dipindahkan ke Hybrid Safe Trash.",
-            targetVersion = "v0.7.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.PhotoLibrary,
-        ),
-        UpcomingModuleSpec(
             id = "app_cache_cleaner",
             title = "Dual-Mode App Cache Cleaner",
             summary = "Pembersih cache aplikasi non-root lewat StorageStatsManager, Info Aplikasi, atau Shizuku opsional.",

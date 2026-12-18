@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
                             onConnectShizukuForCorpseFinder = viewModel::connectShizukuForCorpseFinder,
                             onResetExploreFilters = viewModel::resetExploreFilters,
                             onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
+                            v07ToolsActions = viewModel.v07ToolsActions,
                             pendingCleanupSummary = pendingCleanupSummary,
                             isCleanupExecuting = isCleanupExecuting,
                             pendingMediaStoreConsent = pendingMediaStoreConsent,

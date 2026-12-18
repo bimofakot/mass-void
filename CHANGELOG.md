@@ -2,6 +2,23 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-18
+
+### Ditambahkan
+- ***Swipe Declutter ("Swiper")* (`domain/swiper/` & `SwipeDeclutterView`):**
+  - Peninjau media cepat dengan tumpukan kartu interaktif (*geser kanan untuk Simpan*, *geser kiri untuk tandai ke Trash*, *Skip*), dukungan *Reduce Motion*, dan **Undo bertumpuk** instan.
+  - Filter sumber (*Semua Media*, *Kamera*, *Screenshot*, *Messenger*), pengurutan (*Terbaru*, *Terbesar*, *Terlama*), tombol **Lindungi Folder ke Whitelist**, serta tata letak adaptif (`BoxWithConstraints` 1 kolom vs 2 panel pada layar `>= 600.dp`).
+  - Seluruh antrean Trash tetap melewati validasi ulang `HybridTrashEngine` dan `CleanupConfirmDialog` sebelum dipindahkan ke brankas aman atau dihapus permanen.
+- ***Media Squeezer* (`domain/squeezer/` & `MediaSqueezerView`):**
+  - Pemindai foto beresolusi tinggi (`>= 150 KB`, menghormati `WhitelistMatcher`) dengan 3 preset kompresi (`Kualitas Tinggi 90%`, `Seimbang 82% / 2048px`, `Hemat Maksimal 70% / 1600px`) dan ambang lewati otomatis bila penghematan `< 5%`.
+  - **Perlindungan Metadata (`PhotoMetadataProtector`):** Menyalin tag EXIF/GPS/kamera (`ExifInterface`), mengunci otomatis *Motion Photos* (`MVIMG_`, XMP, *trailer* MP4/SEF) agar klip video tidak hilang, serta mendeteksi *Ultra HDR Gainmap* dan mempertahankannya di Android 14+ (`API 34+`) atau menguncinya di `API < 34`.
+  - Opsi aman **Cadangkan Asli ke Safe Trash** (Two-Phase Commit di `VoidTrashDao` + manifest `.massvoid_trash` + rollback otomatis bila gagal) dan pencatatan penghematan ke `CleanupHistoryEntity`.
+- ***AppControl, APK Extractor, & Unused Apps Detector* (`domain/appcontrol/` & `AppControlView`):**
+  - Daftar aplikasi terpasang lengkap dengan deteksi Split APK, pencarian, filter tab (*Semua*, *Jarang Dipakai*, *Terbesar*, *Split APK*), toggle aplikasi sistem, serta deteksi jujur pembatasan paket oleh ROM OEM (`QUERY_ALL_PACKAGES`).
+  - **Ekstraktor APK (`ApkExtractor`):** Mengekstrak **Single APK (`.apk`)** maupun **Split APK Bundle (`.apks` ZIP)** ke `Download/MassVoid_APKs/` (`MediaStore.Downloads` pada API 29+ atau `FileSafeguards`), berbagi via `FileProvider` (`ACTION_SEND`), serta pintasan *Info Aplikasi* & *Copot Pemasangan*.
+  - ***Unused Apps Detector* (*Just-in-Time*):** Meminta izin *Usage Access* (`PACKAGE_USAGE_STATS`) hanya saat fitur dibutuhkan, membaca statistik penggunaan (`UsageStatsManager`) & ukuran asli (`StorageStatsManager`), serta menyaring aplikasi yang tidak dibuka selama `30 / 60 / 90` hari.
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `SwipeDeclutterEngineTest`, `MediaSqueezerEngineTest`, dan `AppControlAnalyzerTest`.
+
 ## [0.6.2] - 2026-12-18
 
 ### Diubah

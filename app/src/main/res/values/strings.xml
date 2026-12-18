@@ -64,7 +64,7 @@
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
     <string name="explore_empty_title">Belum ada alat pembersih aktif di v0.3.0</string>
     <string name="explore_empty_desc">Versi v0.3.0 menghadirkan mesin penjelajah lintas-OEM dan Peta Ruang Treemap di tab Beranda. Modul pemindai sampah dan duplikat akan aktif mulai v0.4.0.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v0.7.0 – v1.0.0)</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v0.8.0 – v1.0.0)</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
@@ -210,6 +210,12 @@
     <string name="explore_tool_screenshot_desc">Kelola tangkapan layar lintas merk HP dengan pratinjau grid &amp; filter umur</string>
     <string name="explore_tool_corpse_title">CorpseFinder</string>
     <string name="explore_tool_corpse_desc">Temukan sisa folder aplikasi terhapus di penyimpanan publik &amp; opsi Shizuku</string>
+    <string name="explore_tool_swiper_title">Swipe Declutter</string>
+    <string name="explore_tool_swiper_desc">Tinjau foto cepat dengan gestur geser kanan (simpan) atau kiri (Trash) &amp; Undo instan</string>
+    <string name="explore_tool_squeezer_title">Media Squeezer</string>
+    <string name="explore_tool_squeezer_desc">Kompres foto hemat ruang dengan penjagaan EXIF, Motion Photo, &amp; Ultra HDR Gainmap</string>
+    <string name="explore_tool_appcontrol_title">AppControl &amp; APK Extractor</string>
+    <string name="explore_tool_appcontrol_desc">Ekstrak Single/Split APK (.apks) ke Download &amp; deteksi aplikasi jarang dipakai</string>
     <string name="explore_tool_active_badge">Aktif</string>
     <string name="explore_results_back_desc">Kembali ke daftar alat</string>
     <string name="explore_scanning_title">Memindai %1$s…</string>
@@ -358,4 +364,109 @@
     <string name="settings_trash_retention_days">%1$d hari</string>
     <string name="settings_trash_retention_days_default">%1$d hari (Default)</string>
     <string name="settings_trash_retention_updated">Retensi Auto-Purge Trash diubah ke %1$d hari</string>
+
+    <!-- Alat Utilitas v0.7.0: Umum -->
+    <string name="v07_volume_unavailable">Volume penyimpanan belum siap atau tidak terbaca.</string>
+    <string name="v07_scan_busy">Pemindaian lain sedang berjalan. Harap tunggu hingga selesai.</string>
+    <string name="v07_scan_failed">Gagal memindai data pada volume yang dipilih.</string>
+
+    <!-- Swipe Declutter ("Swiper") (v0.7.0) -->
+    <string name="swiper_title">Swipe Declutter</string>
+    <string name="swiper_reviewed_suffix">ditinjau</string>
+    <string name="swiper_sort_newest">Terbaru Dulu</string>
+    <string name="swiper_sort_largest">Ukuran Terbesar</string>
+    <string name="swiper_sort_oldest">Terlama Dulu</string>
+    <string name="swiper_rescan_desc">Pindai ulang daftar media</string>
+    <string name="swiper_filter_all">Semua Media</string>
+    <string name="swiper_filter_camera">Kamera</string>
+    <string name="swiper_filter_screenshots">Screenshot</string>
+    <string name="swiper_filter_messenger">Messenger</string>
+    <string name="swiper_queue_pill">Antrean Trash: %1$d (%2$s)</string>
+    <string name="swiper_protect_folder_short">Lindungi</string>
+    <string name="swiper_process_trash_cta">Bersihkan %1$d Item (%2$s)</string>
+    <string name="swiper_stamp_keep">SIMPAN</string>
+    <string name="swiper_stamp_trash">TRASH</string>
+    <string name="swiper_action_undo">Undo</string>
+    <string name="swiper_action_trash">Tandai ke Trash</string>
+    <string name="swiper_action_skip">Lewati</string>
+    <string name="swiper_action_keep">Simpan</string>
+    <string name="swiper_action_reset">Ulangi Sesi</string>
+    <string name="swiper_inspector_title">Detail Media Aktif</string>
+    <string name="swiper_session_summary_title">Ringkasan Sesi</string>
+    <string name="swiper_summary_kept">Disimpan: %1$d item</string>
+    <string name="swiper_gesture_hint">Geser kanan untuk simpan, geser kiri untuk tandai Trash, atau pakai Undo kapan saja.</string>
+    <string name="swiper_completed_title">Semua Media Sudah Ditinjau!</string>
+    <string name="swiper_completed_desc">Kamu menyimpan %1$d media dan menandai %2$d media (%3$s) ke antrean Trash.</string>
+    <string name="swiper_empty_title">Tidak ada media di filter ini</string>
+    <string name="swiper_empty_desc">Coba ganti filter sumber media atau pindai ulang setelah menambahkan foto baru.</string>
+
+    <!-- Media Squeezer (v0.7.0) -->
+    <string name="squeezer_title">Media Squeezer</string>
+    <string name="squeezer_candidates_suffix">kandidat foto</string>
+    <string name="squeezer_rescan_desc">Pindai ulang kandidat foto</string>
+    <string name="squeezer_progress_title">Mengompres %1$d dari %2$d foto…</string>
+    <string name="squeezer_preset_header">Preset Kompresi</string>
+    <string name="squeezer_preset_high">Kualitas Tinggi (90%)</string>
+    <string name="squeezer_preset_balanced">Seimbang (82%)</string>
+    <string name="squeezer_preset_max">Hemat Maksimal (70%)</string>
+    <string name="squeezer_protect_hdr_motion_title">Lindungi Motion Photo &amp; Ultra HDR</string>
+    <string name="squeezer_protect_hdr_motion_desc">Kunci Motion Photo agar klip videonya tidak hilang. Ultra HDR Gainmap tetap dipertahankan di Android 14+.</string>
+    <string name="squeezer_backup_trash_title">Cadangkan Asli ke Safe Trash</string>
+    <string name="squeezer_backup_trash_desc">Salin foto asli ke brankas Trash sebelum ditimpa agar bisa di-Restore kapan saja.</string>
+    <string name="squeezer_filter_ready">Siap Kompres</string>
+    <string name="squeezer_filter_protected">Terkunci Aman</string>
+    <string name="squeezer_select_all_ready">Pilih Siap Kompres</string>
+    <string name="squeezer_empty_title">Tidak ada foto yang cocok</string>
+    <string name="squeezer_empty_desc">Belum ada foto beresolusi tinggi yang ditemukan atau semua folder dilindungi Whitelist.</string>
+    <string name="squeezer_bottom_selected">%1$d foto dipilih</string>
+    <string name="squeezer_bottom_original_size">Ukuran asli: %1$s</string>
+    <string name="squeezer_execute_cta">Kompres Sekarang</string>
+    <string name="squeezer_summary_title">Kompresi Selesai: %1$d Foto Dihemat %2$s</string>
+    <string name="squeezer_summary_detail">Dilewati optimal: %1$d • Terkunci aman: %2$d • Backup ke Trash: %3$d</string>
+    <string name="squeezer_badge_locked_desc">Terkunci untuk keamanan metadata</string>
+    <string name="squeezer_badge_motion_locked">Motion Photo (Terkunci)</string>
+    <string name="squeezer_badge_ultrahdr_preserved">Ultra HDR (Gainmap Terjaga)</string>
+    <string name="squeezer_badge_ultrahdr_locked">Ultra HDR (Terkunci &lt; Android 14)</string>
+    <string name="squeezer_locked_snackbar">Foto ini dikunci otomatis agar Motion Photo atau Ultra HDR Gainmap tidak rusak.</string>
+    <string name="squeezer_snackbar_done">%1$d foto berhasil dikompres dan menghemat %2$s</string>
+    <string name="squeezer_snackbar_no_savings">Foto terpilih sudah optimal atau tidak memberikan penghematan ruang.</string>
+
+    <!-- AppControl, APK Extractor, & Unused Apps Detector (v0.7.0) -->
+    <string name="appcontrol_title">AppControl &amp; APK Extractor</string>
+    <string name="appcontrol_subtitle_count">%1$d aplikasi terpasang</string>
+    <string name="appcontrol_sort_largest">Ukuran Terbesar</string>
+    <string name="appcontrol_sort_least_used">Paling Jarang Dipakai</string>
+    <string name="appcontrol_sort_name">Nama A–Z</string>
+    <string name="appcontrol_sort_newest">Terbaru Dipasang</string>
+    <string name="appcontrol_refresh_desc">Muat ulang daftar aplikasi</string>
+    <string name="appcontrol_oem_restricted_notice">ROM perangkat membatasi daftar sebagian paket aplikasi. Mass Void hanya menampilkan paket yang diizinkan sistem.</string>
+    <string name="appcontrol_search_hint">Cari nama aplikasi atau package ID…</string>
+    <string name="appcontrol_tab_all">Semua</string>
+    <string name="appcontrol_tab_unused">Jarang Dipakai</string>
+    <string name="appcontrol_tab_largest">Terbesar</string>
+    <string name="appcontrol_tab_split">Split APK</string>
+    <string name="appcontrol_unused_threshold_label">Tidak dibuka ≥</string>
+    <string name="appcontrol_include_system_apps">Tampilkan aplikasi sistem</string>
+    <string name="appcontrol_unused_needs_permission_title">Aktifkan Akses Penggunaan (Usage Access)</string>
+    <string name="appcontrol_unused_needs_permission_desc">Mass Void membutuhkan izin Akses Penggunaan Android secara Just-in-Time untuk membaca kapan terakhir kali setiap aplikasi dibuka.</string>
+    <string name="appcontrol_empty_title">Tidak ada aplikasi ditemukan</string>
+    <string name="appcontrol_empty_desc">Ubah kata kunci pencarian, tab filter, atau aktifkan tampilan aplikasi sistem.</string>
+    <string name="appcontrol_usage_access_title">Deteksi Aplikasi Jarang Dipakai (Just-in-Time)</string>
+    <string name="appcontrol_usage_access_desc">Berikan izin Akses Penggunaan agar Mass Void bisa mendeteksi aplikasi yang tidak pernah dibuka 30–90 hari dan membaca ukuran aplikasi lebih akurat.</string>
+    <string name="appcontrol_usage_access_cta">Aktifkan Akses Penggunaan</string>
+    <string name="appcontrol_badge_split_apk">Split APK (%1$d bagian)</string>
+    <string name="appcontrol_badge_single_apk">Single APK</string>
+    <string name="appcontrol_badge_system">Sistem</string>
+    <string name="appcontrol_used_today">Dipakai hari ini</string>
+    <string name="appcontrol_used_days_ago">Terakhir %1$d hari lalu</string>
+    <string name="appcontrol_used_never_recent">Belum dipakai ≥ 90 hari</string>
+    <string name="appcontrol_action_extract">Ekstrak APK</string>
+    <string name="appcontrol_action_extract_bundle">Ekstrak .apks</string>
+    <string name="appcontrol_action_share">Bagikan APK</string>
+    <string name="appcontrol_action_info">Info Aplikasi</string>
+    <string name="appcontrol_action_uninstall">Copot Pemasangan</string>
+    <string name="appcontrol_settings_unavailable">Halaman setelan sistem tidak tersedia di perangkat ini.</string>
+    <string name="appcontrol_extract_success">Berhasil diekstrak ke %1$s (%2$s)</string>
+    <string name="appcontrol_share_failed">Gagal menyiapkan berkas APK untuk dibagikan.</string>
+    <string name="appcontrol_share_chooser_title">Bagikan APK %1$s</string>
 </resources>
