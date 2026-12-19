@@ -10,9 +10,13 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 enum class ThemeMode(val storageKey: String) {
     SYSTEM("system"),
@@ -26,6 +30,17 @@ enum class ThemeMode(val storageKey: String) {
 }
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
+
+private fun readReduceMotionSetting(context: android.content.Context): Boolean {
+    return runCatching {
+        val scale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
+        scale == 0f
+    }.getOrDefault(false)
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -49,22 +64,17 @@ fun MassVoidTheme(
         else -> MassVoidLightColorScheme
     }
 
-    val reduceMotion = remember(context) {
-        runCatching {
-            val scale = Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            )
-            scale == 0f
-        }.getOrDefault(false)
+    var reduceMotion by remember(context) {
+        mutableStateOf(readReduceMotionSetting(context))
     }
 
-    val motionScheme = if (reduceMotion) {
-        MotionScheme.standard()
-    } else {
-        MotionScheme.expressive()
+    LifecycleResumeEffect(context) {
+        reduceMotion = readReduceMotionSetting(context)
+        onPauseOrDispose {}
     }
+
+    // Standard motion keeps utility controls crisp and responsive without bouncy overshoot.
+    val motionScheme = MotionScheme.standard()
 
     CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
         MaterialTheme(

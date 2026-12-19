@@ -43,8 +43,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,32 +63,60 @@ import com.massbim.massvoid.ui.theme.LocalReduceMotion
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
 
 @Composable
+fun rememberSharedShimmerProgress(): () -> Float {
+    val reduceMotion = LocalReduceMotion.current
+    if (reduceMotion) return { 0f }
+    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
+    val progress = transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shimmer_progress",
+    )
+    return { progress.value }
+}
+
+private fun Modifier.shimmerBand(
+    reduceMotion: Boolean,
+    baseColor: Color,
+    highlightColor: Color,
+    progressProvider: () -> Float,
+): Modifier = if (reduceMotion) {
+    this.background(baseColor)
+} else {
+    this.drawWithCache {
+        val bandWidth = (size.width * 0.6f).coerceAtLeast(120f)
+        val brush = Brush.horizontalGradient(
+            colors = listOf(Color.Transparent, highlightColor, Color.Transparent),
+            startX = 0f,
+            endX = bandWidth,
+        )
+        onDrawBehind {
+            drawRect(color = baseColor)
+            val travel = size.width + bandWidth
+            val offsetX = (progressProvider() * travel) - bandWidth
+            translate(left = offsetX) {
+                drawRect(
+                    brush = brush,
+                    size = Size(bandWidth, size.height),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun SkeletonShimmerCard(
     modifier: Modifier = Modifier,
+    progressProvider: (() -> Float)? = null,
 ) {
     val reduceMotion = LocalReduceMotion.current
+    val resolvedProgress = progressProvider ?: rememberSharedShimmerProgress()
     val baseColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val highlightColor = MaterialTheme.colorScheme.surfaceContainerLowest
-
-    val brush: Brush = if (reduceMotion) {
-        Brush.linearGradient(listOf(baseColor, baseColor))
-    } else {
-        val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
-        val offset by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 900f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "shimmer_offset",
-        )
-        Brush.linearGradient(
-            colors = listOf(baseColor, highlightColor, baseColor),
-            start = Offset(offset - 300f, 0f),
-            end = Offset(offset, 240f),
-        )
-    }
 
     Card(
         modifier = modifier
@@ -107,21 +138,21 @@ fun SkeletonShimmerCard(
                     .fillMaxWidth(0.45f)
                     .height(18.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
-                    .background(brush),
+                    .shimmerBand(reduceMotion, baseColor, highlightColor, resolvedProgress),
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.7f)
                     .height(32.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(brush),
+                    .shimmerBand(reduceMotion, baseColor, highlightColor, resolvedProgress),
             )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(14.dp)
                     .clip(CircleShape)
-                    .background(brush),
+                    .shimmerBand(reduceMotion, baseColor, highlightColor, resolvedProgress),
             )
         }
     }

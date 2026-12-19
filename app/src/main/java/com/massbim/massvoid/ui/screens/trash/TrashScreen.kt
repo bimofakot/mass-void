@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.data.local.entity.VoidTrashEntity
@@ -68,7 +67,6 @@ import com.massbim.massvoid.domain.WhitelistMatcher
 import com.massbim.massvoid.domain.trash.DisasterRecoveryCandidate
 import com.massbim.massvoid.domain.trash.TrashRetentionPolicy
 import com.massbim.massvoid.domain.trash.TrashTierType
-import com.massbim.massvoid.ui.theme.LocalReduceMotion
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
 import java.io.File
 import java.util.Locale
@@ -524,7 +522,6 @@ private fun TrashItemCard(
     onRequestPermanentDelete: () -> Unit,
 ) {
     val context = LocalContext.current
-    val reduceMotion = LocalReduceMotion.current
     val fileName = remember(entity.originalPath) {
         File(entity.originalPath).name.ifBlank { entity.uuidName }
     }
@@ -576,7 +573,6 @@ private fun TrashItemCard(
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(imageData)
-                            .crossfade(!reduceMotion)
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,

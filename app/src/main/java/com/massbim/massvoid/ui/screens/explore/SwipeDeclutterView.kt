@@ -3,8 +3,10 @@ package com.massbim.massvoid.ui.screens.explore
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -58,8 +60,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,7 +87,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.domain.WhitelistMatcher
@@ -94,6 +97,7 @@ import com.massbim.massvoid.domain.swiper.SwipeDeclutterSessionState
 import com.massbim.massvoid.domain.swiper.SwipeSourceFilter
 import com.massbim.massvoid.ui.theme.LocalReduceMotion
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -520,20 +524,45 @@ private fun SwipeCardDeckStack(
         }
 
         key(currentItem.id) {
-            val offsetX = remember { Animatable(0f) }
+            val animOffsetX = remember { Animatable(0f) }
+            val dragOffsetX = remember { mutableFloatStateOf(0f) }
+            var isDragging by remember { mutableStateOf(false) }
+            var settleJob by remember { mutableStateOf<Job?>(null) }
             val scope = rememberCoroutineScope()
             var isImageError by remember(currentItem.id) { mutableStateOf(false) }
 
-            val dragFraction = (offsetX.value / swipeThresholdPx).coerceIn(-1.2f, 1.2f)
-            val rotationDeg = if (reduceMotion) 0f else (dragFraction * 9f)
+            val readOffsetX = remember(animOffsetX, dragOffsetX) {
+                { if (isDragging) dragOffsetX.floatValue else animOffsetX.value }
+            }
+            // Only recompose when crossing the decision threshold rather than every dragged pixel.
+            val borderZone by remember(swipeThresholdPx) {
+                derivedStateOf {
+                    val fraction = readOffsetX() / swipeThresholdPx
+                    when {
+                        fraction > 0.35f -> 1
+                        fraction < -0.35f -> -1
+                        else -> 0
+                    }
+                }
+            }
+            val stampZone by remember(swipeThresholdPx) {
+                derivedStateOf {
+                    val fraction = readOffsetX() / swipeThresholdPx
+                    when {
+                        fraction > 0.2f -> 1
+                        fraction < -0.2f -> -1
+                        else -> 0
+                    }
+                }
+            }
 
             Card(
                 shape = MaterialTheme.shapes.extraLarge,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = when {
-                        dragFraction > 0.35f -> MaterialTheme.colorScheme.secondary
-                        dragFraction < -0.35f -> MaterialTheme.colorScheme.error
+                    color = when (borderZone) {
+                        1 -> MaterialTheme.colorScheme.secondary
+                        -1 -> MaterialTheme.colorScheme.error
                         else -> MaterialTheme.colorScheme.outlineVariant
                     },
                 ),
@@ -543,35 +572,44 @@ private fun SwipeCardDeckStack(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        translationX = offsetX.value
-                        rotationZ = rotationDeg
+                        val currentX = readOffsetX()
+                        val dragFraction = (currentX / swipeThresholdPx).coerceIn(-1.2f, 1.2f)
+                        translationX = currentX
+                        rotationZ = if (reduceMotion) 0f else (dragFraction * 9f)
                     }
                     .pointerInput(currentItem.id) {
                         detectHorizontalDragGestures(
+                            onDragStart = {
+                                settleJob?.cancel()
+                                dragOffsetX.floatValue = animOffsetX.value
+                                isDragging = true
+                            },
                             onDragEnd = {
-                                scope.launch {
-                                    val currentOffset = offsetX.value
+                                val currentOffset = dragOffsetX.floatValue
+                                isDragging = false
+                                settleJob = scope.launch {
+                                    animOffsetX.snapTo(currentOffset)
                                     when {
                                         currentOffset >= swipeThresholdPx -> {
                                             if (!reduceMotion) {
-                                                offsetX.animateTo(
+                                                animOffsetX.animateTo(
                                                     flyOutOffsetPx,
-                                                    spring(stiffness = Spring.StiffnessMedium),
+                                                    tween(durationMillis = 120, easing = FastOutLinearInEasing),
                                                 )
                                             }
                                             onSwipeDecision(SwipeDecision.KEEP)
                                         }
                                         currentOffset <= -swipeThresholdPx -> {
                                             if (!reduceMotion) {
-                                                offsetX.animateTo(
+                                                animOffsetX.animateTo(
                                                     -flyOutOffsetPx,
-                                                    spring(stiffness = Spring.StiffnessMedium),
+                                                    tween(durationMillis = 120, easing = FastOutLinearInEasing),
                                                 )
                                             }
                                             onSwipeDecision(SwipeDecision.TRASH)
                                         }
                                         else -> {
-                                            offsetX.animateTo(
+                                            animOffsetX.animateTo(
                                                 0f,
                                                 spring(stiffness = Spring.StiffnessMediumLow),
                                             )
@@ -580,14 +618,18 @@ private fun SwipeCardDeckStack(
                                 }
                             },
                             onDragCancel = {
-                                scope.launch {
-                                    offsetX.animateTo(0f)
+                                val currentOffset = dragOffsetX.floatValue
+                                isDragging = false
+                                settleJob = scope.launch {
+                                    animOffsetX.snapTo(currentOffset)
+                                    animOffsetX.animateTo(
+                                        0f,
+                                        spring(stiffness = Spring.StiffnessMediumLow),
+                                    )
                                 }
                             },
                             onHorizontalDrag = { _, dragAmount ->
-                                scope.launch {
-                                    offsetX.snapTo(offsetX.value + dragAmount)
-                                }
+                                dragOffsetX.floatValue += dragAmount
                             },
                         )
                     }
@@ -620,7 +662,6 @@ private fun SwipeCardDeckStack(
                         AsyncImage(
                             model = ImageRequest.Builder(context)
                                 .data(File(currentItem.canonicalPath))
-                                .crossfade(!reduceMotion)
                                 .build(),
                             contentDescription = currentItem.name,
                             contentScale = ContentScale.Fit,
@@ -685,8 +726,8 @@ private fun SwipeCardDeckStack(
                     }
 
                     // Directional Drag Stamp
-                    if (abs(dragFraction) > 0.2f) {
-                        val isKeep = dragFraction > 0f
+                    if (stampZone != 0) {
+                        val isKeep = stampZone > 0
                         Surface(
                             color = if (isKeep) {
                                 MaterialTheme.colorScheme.secondaryContainer

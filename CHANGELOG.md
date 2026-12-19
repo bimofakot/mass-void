@@ -2,6 +2,21 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.2] - 2026-12-19
+
+### Dioptimalkan
+- **Skema *Motion* Standar & Deteksi *Reduce Motion* Dinamis (`Theme.kt`):**
+  - Mengganti default global `MotionScheme.expressive()` menjadi `MotionScheme.standard()` agar kontrol aplikasi utilitas (*Switch*, tombol, dialog, *sheet*) terasa lebih tegas dan responsif.
+  - Menyegarkan nilai `LocalReduceMotion` melalui `LifecycleResumeEffect` sehingga perubahan *Animator Duration Scale* di pengaturan sistem langsung berlaku saat kembali ke aplikasi.
+- **Animasi *Swipe Declutter* Bebas *Recomposition* per Piksel (`SwipeDeclutterView.kt`):**
+  - Memindahkan pembacaan offset geser ke fase *layer* (`graphicsLayer`), membatasi *recomposition* warna batas hanya saat melewati ambang batas (`derivedStateOf`), mengganti pemanggilan coroutine per event sentuh dengan pembaruan `mutableFloatStateOf`, mempercepat animasi lempar keluar (`tween 120ms`), serta menonaktifkan *crossfade* kartu aktif.
+- **Optimasi Shimmer, Bar Progres, & Treemap Beranda (`HomeAuditComponents.kt`, `HomeScreen.kt`, `StorageTreemapCard.kt`):**
+  - Menyatukan animasi shimmer kartu *loading* ke satu `rememberInfiniteTransition` bersama dan menggeser `Brush` yang di-cache di `drawWithCache` (nol alokasi `Brush` di komposisi).
+  - Menggambar animasi progres kapasitas penyimpanan pada `drawBehind` tanpa memicu *layout pass* ulang di tiap *frame*.
+  - Menghapus efek *fade* `0.94f -> 1f` `.alpha(revealScale)` pada `StorageTreemapCard` untuk menghindari *offscreen layer* dan *recomposition* ekstra.
+- **Thumbnail Daftar Tanpa *Crossfade* (`ExploreResultsView.kt`, `TrashScreen.kt`, `MediaSqueezerView.kt`, `ExploreV05Components.kt`):**
+  - Menonaktifkan transisi *crossfade* pada thumbnail kecil (`42dp–56dp`) di dalam *list/grid* agar *scroll* cepat tetap ringan dan instan.
+
 ## [0.9.1] - 2026-12-19
 
 ### Diperbaiki

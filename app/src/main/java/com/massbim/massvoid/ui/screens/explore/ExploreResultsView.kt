@@ -82,7 +82,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.domain.WhitelistMatcher
@@ -103,7 +102,6 @@ import com.massbim.massvoid.domain.trash.CleanupMode
 import com.massbim.massvoid.domain.trash.CleanupValidationSummary
 import com.massbim.massvoid.ui.components.CleanupConfirmDialog
 import com.massbim.massvoid.ui.components.SafeMediaPreviewBottomSheet
-import com.massbim.massvoid.ui.theme.LocalReduceMotion
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
 import java.io.File
 
@@ -910,7 +908,6 @@ private fun ScanFindingItemRow(
     onSelectFolder: () -> Unit,
 ) {
     val context = LocalContext.current
-    val reduceMotion = LocalReduceMotion.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     val borderStroke = when {
@@ -978,7 +975,6 @@ private fun ScanFindingItemRow(
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(File(item.canonicalPath))
-                        .crossfade(!reduceMotion)
                         .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,

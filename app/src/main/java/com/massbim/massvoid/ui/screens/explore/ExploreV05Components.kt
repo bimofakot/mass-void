@@ -50,12 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.domain.scanner.ScanFindingItem
 import com.massbim.massvoid.domain.scanner.ScreenshotAgeFilter
-import com.massbim.massvoid.ui.theme.LocalReduceMotion
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
 import java.io.File
 
@@ -221,7 +219,6 @@ fun ScreenshotGridCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val reduceMotion = LocalReduceMotion.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
@@ -256,7 +253,6 @@ fun ScreenshotGridCard(
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(File(item.canonicalPath))
-                        .crossfade(!reduceMotion)
                         .build(),
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
