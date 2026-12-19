@@ -64,9 +64,10 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
 
 ### Fase 4: Ekosistem Android & Rilis Final
 
-- [x] **v0.9.0 — Widget Glance, *Shortcuts*, & Status Sistem**
+- [x] **v0.9.0 — Widget Glance, *Shortcuts*, & Status Sistem** *(+ patch `v0.9.1`)*
   - Home Screen Widget **Jetpack Glance `1.2.0`** responsif (`SizeMode.Responsive`, murni vektor/teks patuh batas memori Android 17).
   - *App Shortcuts* launcher dinamis kompatibel *activity-alias*, pengingat ringan `WorkManager` (`7 / 14 hari` opsional), & halaman **Status Sistem & Izin**.
+  - Perbaikan pembaruan UI/Switch tertahan pada *Navigation 3* dengan memindahkan koleksi `StateFlow` ke dalam cakupan `NavEntry` (`v0.9.1`).
 
 - [ ] **v1.0.0 — Bug Report, *Crash Catcher*, & Rilis Stabil**
   - **Laporkan Bug / Masukan** ke `report.massbim.my.id` (`app_id = "mass_void"`, max 3 screenshot, *Locked ON*, `PathSanitizer`, cooldown 5 menit) & *Local Crash Catcher*.

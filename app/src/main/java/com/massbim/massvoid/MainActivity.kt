@@ -35,26 +35,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val preferences by viewModel.preferencesState.collectAsStateWithLifecycle()
-            val storageDashboardState by viewModel.storageDashboardState.collectAsStateWithLifecycle()
-            val detectedVolumes by viewModel.detectedVolumes.collectAsStateWithLifecycle()
-            val selectedVolumeId by viewModel.selectedVolumeId.collectAsStateWithLifecycle()
-            val scanProgress by viewModel.scanProgressState.collectAsStateWithLifecycle()
-            val auditResult by viewModel.spaceAuditResult.collectAsStateWithLifecycle()
-            val oemBatteryAdvice by viewModel.oemBatteryAdvice.collectAsStateWithLifecycle()
-            val whitelistEntries by viewModel.whitelistEntries.collectAsStateWithLifecycle()
-            val pendingRestorePayload by viewModel.pendingRestorePayload.collectAsStateWithLifecycle()
-            val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-            val exploreState by viewModel.exploreUiState.collectAsStateWithLifecycle()
-            val pendingCleanupSummary by viewModel.pendingCleanupConfirmation.collectAsStateWithLifecycle()
-            val isCleanupExecuting by viewModel.isCleanupExecuting.collectAsStateWithLifecycle()
-            val pendingMediaStoreConsent by viewModel.pendingMediaStoreConsent.collectAsStateWithLifecycle()
-            val trashedItems by viewModel.trashedItems.collectAsStateWithLifecycle()
-            val disasterRecoveryCandidate by viewModel.disasterRecoveryCandidate.collectAsStateWithLifecycle()
-            val isTrashBusy by viewModel.isTrashBusy.collectAsStateWithLifecycle()
             val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
-            val manualUpdateCheckStatus by viewModel.manualUpdateCheckStatus.collectAsStateWithLifecycle()
-            val systemStatusSnapshot by viewModel.systemStatusSnapshot.collectAsStateWithLifecycle()
-            val pendingShortcutAction by viewModel.pendingShortcutAction.collectAsStateWithLifecycle()
 
             LaunchedEffect(preferences.isLoaded) {
                 if (preferences.isLoaded && viewModel.isDeviceSdkSupported) {
@@ -99,24 +80,24 @@ class MainActivity : ComponentActivity() {
                     }
                     else -> {
                         MassVoidMainShell(
-                            preferences = preferences,
-                            storageDashboardState = storageDashboardState,
-                            detectedVolumes = detectedVolumes,
-                            selectedVolumeId = selectedVolumeId,
-                            scanProgress = scanProgress,
-                            auditResult = auditResult,
-                            oemBatteryAdvice = oemBatteryAdvice,
-                            whitelistEntries = whitelistEntries,
-                            pendingRestorePayload = pendingRestorePayload,
+                            preferencesState = viewModel.preferencesState,
+                            storageDashboardState = viewModel.storageDashboardState,
+                            detectedVolumesState = viewModel.detectedVolumes,
+                            selectedVolumeIdState = viewModel.selectedVolumeId,
+                            scanProgressState = viewModel.scanProgressState,
+                            auditResultState = viewModel.spaceAuditResult,
+                            oemBatteryAdviceState = viewModel.oemBatteryAdvice,
+                            whitelistEntriesState = viewModel.whitelistEntries,
+                            pendingRestorePayloadState = viewModel.pendingRestorePayload,
                             snackbarEvents = viewModel.snackbarEvents,
-                            isRefreshing = isRefreshing,
+                            isRefreshingState = viewModel.isRefreshing,
                             onRefreshStorage = viewModel::refreshStorageStats,
                             onSelectVolume = viewModel::selectStorageVolume,
                             onStartSpaceAudit = viewModel::startSpaceAudit,
                             onStartSpaceAuditSafUri = viewModel::startSpaceAuditFromSafUri,
                             onStopSpaceAudit = viewModel::stopSpaceAudit,
                             onDismissOemAdvice = viewModel::dismissOemBatteryAdvice,
-                            exploreState = exploreState,
+                            exploreStateFlow = viewModel.exploreUiState,
                             onStartExploreToolScan = { category -> viewModel.startExploreScan(category) },
                             onRefreshExploreScan = viewModel::refreshActiveExploreScan,
                             onCloseExploreResults = viewModel::closeExploreResults,
@@ -137,21 +118,21 @@ class MainActivity : ComponentActivity() {
                             onUpdateLargeOldConfig = viewModel::updateLargeOldConfig,
                             v07ToolsActions = viewModel.v07ToolsActions,
                             v08CacheCleanerActions = viewModel.v08CacheCleanerActions,
-                            pendingCleanupSummary = pendingCleanupSummary,
-                            isCleanupExecuting = isCleanupExecuting,
-                            pendingMediaStoreConsent = pendingMediaStoreConsent,
+                            pendingCleanupSummaryState = viewModel.pendingCleanupConfirmation,
+                            isCleanupExecutingState = viewModel.isCleanupExecuting,
+                            pendingMediaStoreConsentState = viewModel.pendingMediaStoreConsent,
                             onRequestCleanupConfirmation = viewModel::requestExploreCleanupConfirmation,
                             onConfirmCleanup = viewModel::confirmExecuteCleanup,
                             onDismissCleanupConfirmation = viewModel::dismissExploreCleanupConfirmation,
                             onMediaStoreConsentCompleted = viewModel::onMediaStoreConsentResult,
-                            trashedItems = trashedItems,
-                            disasterRecoveryCandidate = disasterRecoveryCandidate,
-                            isTrashBusy = isTrashBusy,
+                            trashedItemsState = viewModel.trashedItems,
+                            disasterRecoveryCandidateState = viewModel.disasterRecoveryCandidate,
+                            isTrashBusyState = viewModel.isTrashBusy,
                             onRefreshTrashState = viewModel::refreshTrashState,
                             onRestoreTrashItems = viewModel::restoreTrashItems,
                             onPermanentlyDeleteTrashItems = viewModel::permanentlyDeleteTrashItems,
                             onRecoverTrashFromManifest = viewModel::recoverTrashFromManifest,
-                            manualUpdateCheckStatus = manualUpdateCheckStatus,
+                            manualUpdateCheckStatusState = viewModel.manualUpdateCheckStatus,
                             onCheckForUpdates = viewModel::checkForUpdatesManually,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
@@ -159,10 +140,10 @@ class MainActivity : ComponentActivity() {
                             onSelectTrashRetentionDays = viewModel::setTrashRetentionDays,
                             onSelectAuditReminderDays = viewModel::setAuditReminderIntervalDays,
                             onAuditReminderNeedsNotificationPermission = viewModel::notifyAuditReminderNeedsNotificationPermission,
-                            systemStatusSnapshot = systemStatusSnapshot,
+                            systemStatusSnapshotState = viewModel.systemStatusSnapshot,
                             onRefreshSystemStatus = viewModel::refreshSystemStatus,
                             onConnectShizukuFromStatus = viewModel::connectShizukuFromSystemStatus,
-                            pendingShortcutAction = pendingShortcutAction,
+                            pendingShortcutActionState = viewModel.pendingShortcutAction,
                             onConsumeShortcutAction = viewModel::consumePendingShortcutAction,
                             onAddWhitelistSafUri = viewModel::addWhitelistFromSafUri,
                             onAddWhitelistInternalDir = viewModel::addWhitelistFromInternalPicker,

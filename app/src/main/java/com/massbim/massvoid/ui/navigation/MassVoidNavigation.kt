@@ -33,6 +33,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaul
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -83,6 +85,7 @@ import com.massbim.massvoid.ui.screens.settings.WhitelistScreen
 import com.massbim.massvoid.ui.screens.trash.TrashScreen
 import com.massbim.massvoid.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import java.io.File
 
@@ -146,24 +149,24 @@ enum class MassVoidDestination(
 
 @Composable
 fun MassVoidMainShell(
-    preferences: UserPreferencesState,
-    storageDashboardState: StorageDashboardUiState,
-    detectedVolumes: List<DetectedStorageVolume>,
-    selectedVolumeId: String,
-    scanProgress: ScanProgressState,
-    auditResult: SpaceAuditResult?,
-    oemBatteryAdvice: OemBatteryAdvice?,
-    whitelistEntries: List<WhitelistEntity>,
-    pendingRestorePayload: MassVoidBackupPayload?,
+    preferencesState: StateFlow<UserPreferencesState>,
+    storageDashboardState: StateFlow<StorageDashboardUiState>,
+    detectedVolumesState: StateFlow<List<DetectedStorageVolume>>,
+    selectedVolumeIdState: StateFlow<String>,
+    scanProgressState: StateFlow<ScanProgressState>,
+    auditResultState: StateFlow<SpaceAuditResult?>,
+    oemBatteryAdviceState: StateFlow<OemBatteryAdvice?>,
+    whitelistEntriesState: StateFlow<List<WhitelistEntity>>,
+    pendingRestorePayloadState: StateFlow<MassVoidBackupPayload?>,
     snackbarEvents: SharedFlow<UiSnackbarMessage>,
-    isRefreshing: Boolean,
+    isRefreshingState: StateFlow<Boolean>,
     onRefreshStorage: () -> Unit,
     onSelectVolume: (String) -> Unit,
     onStartSpaceAudit: (File?) -> Unit,
     onStartSpaceAuditSafUri: (Uri) -> Unit,
     onStopSpaceAudit: () -> Unit,
     onDismissOemAdvice: () -> Unit,
-    exploreState: ExploreScanUiState,
+    exploreStateFlow: StateFlow<ExploreScanUiState>,
     onStartExploreToolScan: (ExploreToolCategory) -> Unit,
     onRefreshExploreScan: () -> Unit,
     onCloseExploreResults: () -> Unit,
@@ -184,21 +187,21 @@ fun MassVoidMainShell(
     onUpdateLargeOldConfig: (LargeOldFilterConfig) -> Unit,
     v07ToolsActions: V07ToolsActions,
     v08CacheCleanerActions: V08CacheCleanerActions,
-    pendingCleanupSummary: CleanupValidationSummary?,
-    isCleanupExecuting: Boolean,
-    pendingMediaStoreConsent: PendingMediaStoreBatchConsent?,
+    pendingCleanupSummaryState: StateFlow<CleanupValidationSummary?>,
+    isCleanupExecutingState: StateFlow<Boolean>,
+    pendingMediaStoreConsentState: StateFlow<PendingMediaStoreBatchConsent?>,
     onRequestCleanupConfirmation: () -> Unit,
     onConfirmCleanup: (CleanupMode) -> Unit,
     onDismissCleanupConfirmation: () -> Unit,
     onMediaStoreConsentCompleted: () -> Unit,
-    trashedItems: List<VoidTrashEntity>,
-    disasterRecoveryCandidate: DisasterRecoveryCandidate?,
-    isTrashBusy: Boolean,
+    trashedItemsState: StateFlow<List<VoidTrashEntity>>,
+    disasterRecoveryCandidateState: StateFlow<DisasterRecoveryCandidate?>,
+    isTrashBusyState: StateFlow<Boolean>,
     onRefreshTrashState: () -> Unit,
     onRestoreTrashItems: (List<VoidTrashEntity>) -> Unit,
     onPermanentlyDeleteTrashItems: (List<VoidTrashEntity>) -> Unit,
     onRecoverTrashFromManifest: () -> Unit,
-    manualUpdateCheckStatus: ManualUpdateCheckStatus,
+    manualUpdateCheckStatusState: StateFlow<ManualUpdateCheckStatus>,
     onCheckForUpdates: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
@@ -206,10 +209,10 @@ fun MassVoidMainShell(
     onSelectTrashRetentionDays: (Int) -> Unit,
     onSelectAuditReminderDays: (Int) -> Unit,
     onAuditReminderNeedsNotificationPermission: () -> Unit,
-    systemStatusSnapshot: SystemStatusSnapshot?,
+    systemStatusSnapshotState: StateFlow<SystemStatusSnapshot?>,
     onRefreshSystemStatus: () -> Unit,
     onConnectShizukuFromStatus: () -> Unit,
-    pendingShortcutAction: MassVoidShortcutAction?,
+    pendingShortcutActionState: StateFlow<MassVoidShortcutAction?>,
     onConsumeShortcutAction: () -> Unit,
     onAddWhitelistSafUri: (Uri) -> Unit,
     onAddWhitelistInternalDir: (File) -> Unit,
@@ -231,6 +234,8 @@ fun MassVoidMainShell(
     } else {
         currentKey
     }
+    val pendingMediaStoreConsent by pendingMediaStoreConsentState.collectAsStateWithLifecycle()
+    val pendingShortcutAction by pendingShortcutActionState.collectAsStateWithLifecycle()
 
     val mediaStoreConsentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
@@ -368,8 +373,17 @@ fun MassVoidMainShell(
                     entryProvider = { key ->
                         when (key) {
                             is HomeKey -> NavEntry(key) {
+                                // Collect state inside NavEntry so updates recompose immediately despite NavDisplay caching entries by backStack.
+                                val uiState by storageDashboardState.collectAsStateWithLifecycle()
+                                val detectedVolumes by detectedVolumesState.collectAsStateWithLifecycle()
+                                val selectedVolumeId by selectedVolumeIdState.collectAsStateWithLifecycle()
+                                val scanProgress by scanProgressState.collectAsStateWithLifecycle()
+                                val auditResult by auditResultState.collectAsStateWithLifecycle()
+                                val oemBatteryAdvice by oemBatteryAdviceState.collectAsStateWithLifecycle()
+                                val isRefreshing by isRefreshingState.collectAsStateWithLifecycle()
+
                                 HomeScreen(
-                                    uiState = storageDashboardState,
+                                    uiState = uiState,
                                     detectedVolumes = detectedVolumes,
                                     selectedVolumeId = selectedVolumeId,
                                     scanProgress = scanProgress,
@@ -386,7 +400,14 @@ fun MassVoidMainShell(
                             }
 
                             is ExploreKey -> NavEntry(key) {
-                                val hasPermission = (storageDashboardState as? StorageDashboardUiState.Ready)
+                                val dashboardState by storageDashboardState.collectAsStateWithLifecycle()
+                                val detectedVolumes by detectedVolumesState.collectAsStateWithLifecycle()
+                                val selectedVolumeId by selectedVolumeIdState.collectAsStateWithLifecycle()
+                                val exploreState by exploreStateFlow.collectAsStateWithLifecycle()
+                                val pendingCleanupSummary by pendingCleanupSummaryState.collectAsStateWithLifecycle()
+                                val isCleanupExecuting by isCleanupExecutingState.collectAsStateWithLifecycle()
+                                val preferences by preferencesState.collectAsStateWithLifecycle()
+                                val hasPermission = (dashboardState as? StorageDashboardUiState.Ready)
                                     ?.snapshot
                                     ?.hasStoragePermission
                                     ?: true
@@ -430,6 +451,11 @@ fun MassVoidMainShell(
                             }
 
                             is TrashKey -> NavEntry(key) {
+                                val trashedItems by trashedItemsState.collectAsStateWithLifecycle()
+                                val preferences by preferencesState.collectAsStateWithLifecycle()
+                                val disasterRecoveryCandidate by disasterRecoveryCandidateState.collectAsStateWithLifecycle()
+                                val isTrashBusy by isTrashBusyState.collectAsStateWithLifecycle()
+
                                 TrashScreen(
                                     trashedItems = trashedItems,
                                     retentionDays = preferences.trashRetentionDays,
@@ -443,6 +469,11 @@ fun MassVoidMainShell(
                             }
 
                             is SettingsKey -> NavEntry(key) {
+                                val preferences by preferencesState.collectAsStateWithLifecycle()
+                                val whitelistEntries by whitelistEntriesState.collectAsStateWithLifecycle()
+                                val pendingRestorePayload by pendingRestorePayloadState.collectAsStateWithLifecycle()
+                                val manualUpdateCheckStatus by manualUpdateCheckStatusState.collectAsStateWithLifecycle()
+
                                 SettingsScreen(
                                     preferences = preferences,
                                     whitelistCount = whitelistEntries.size,
@@ -475,6 +506,8 @@ fun MassVoidMainShell(
                             }
 
                             is SystemStatusKey -> NavEntry(key) {
+                                val systemStatusSnapshot by systemStatusSnapshotState.collectAsStateWithLifecycle()
+
                                 SystemStatusScreen(
                                     snapshot = systemStatusSnapshot,
                                     onNavigateBack = {
@@ -489,6 +522,8 @@ fun MassVoidMainShell(
                             }
 
                             is WhitelistKey -> NavEntry(key) {
+                                val whitelistEntries by whitelistEntriesState.collectAsStateWithLifecycle()
+
                                 WhitelistScreen(
                                     entries = whitelistEntries,
                                     onNavigateBack = {
@@ -503,8 +538,16 @@ fun MassVoidMainShell(
                             }
 
                             else -> NavEntry(key) {
+                                val uiState by storageDashboardState.collectAsStateWithLifecycle()
+                                val detectedVolumes by detectedVolumesState.collectAsStateWithLifecycle()
+                                val selectedVolumeId by selectedVolumeIdState.collectAsStateWithLifecycle()
+                                val scanProgress by scanProgressState.collectAsStateWithLifecycle()
+                                val auditResult by auditResultState.collectAsStateWithLifecycle()
+                                val oemBatteryAdvice by oemBatteryAdviceState.collectAsStateWithLifecycle()
+                                val isRefreshing by isRefreshingState.collectAsStateWithLifecycle()
+
                                 HomeScreen(
-                                    uiState = storageDashboardState,
+                                    uiState = uiState,
                                     detectedVolumes = detectedVolumes,
                                     selectedVolumeId = selectedVolumeId,
                                     scanProgress = scanProgress,

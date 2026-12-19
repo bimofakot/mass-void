@@ -2,6 +2,13 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.1] - 2026-12-19
+
+### Diperbaiki
+- **Pembaruan UI & *Toggle* Tertahan di *Navigation 3* (`MainActivity.kt` & `MassVoidNavigation.kt`):**
+  - Memperbaiki bug akibat *closure* usang pada `NavDisplay` / `rememberDecoratedNavEntries` (`androidx.navigation3:navigation3-runtime:1.2.2`) yang hanya mengingat isi `NavEntry` berdasarkan `backStack.toList()`.
+  - Memindahkan pemanggilan `collectAsStateWithLifecycle()` dari root `MainActivity` ke dalam masing-masing `NavEntry(key)` pada `MassVoidMainShell` dengan meneruskan referensi `StateFlow` sehingga klik halaman dan perubahan tombol *Switch* langsung diperbarui tanpa harus berpindah tab terlebih dahulu sekaligus mengurangi *recomposition* di tingkat root.
+
 ## [0.9.0] - 2026-12-19
 
 ### Ditambahkan
