@@ -98,5 +98,6 @@ class MassVoidApp : Application() {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
         )
+        val _ = com.massbim.massvoid.shortcuts.MassVoidShortcutRouter.syncDynamicShortcuts(this)
     }
 }

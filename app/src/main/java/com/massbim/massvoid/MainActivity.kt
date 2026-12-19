@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        viewModel.dispatchShortcutFromIntent(intent)
 
         splashScreen.setKeepOnScreenCondition {
             viewModel.isDeviceSdkSupported && !viewModel.preferencesState.value.isLoaded
@@ -52,6 +53,8 @@ class MainActivity : ComponentActivity() {
             val isTrashBusy by viewModel.isTrashBusy.collectAsStateWithLifecycle()
             val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
             val manualUpdateCheckStatus by viewModel.manualUpdateCheckStatus.collectAsStateWithLifecycle()
+            val systemStatusSnapshot by viewModel.systemStatusSnapshot.collectAsStateWithLifecycle()
+            val pendingShortcutAction by viewModel.pendingShortcutAction.collectAsStateWithLifecycle()
 
             LaunchedEffect(preferences.isLoaded) {
                 if (preferences.isLoaded && viewModel.isDeviceSdkSupported) {
@@ -154,6 +157,13 @@ class MainActivity : ComponentActivity() {
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
                             onSelectLauncherIcon = viewModel::setLauncherIconStyle,
                             onSelectTrashRetentionDays = viewModel::setTrashRetentionDays,
+                            onSelectAuditReminderDays = viewModel::setAuditReminderIntervalDays,
+                            onAuditReminderNeedsNotificationPermission = viewModel::notifyAuditReminderNeedsNotificationPermission,
+                            systemStatusSnapshot = systemStatusSnapshot,
+                            onRefreshSystemStatus = viewModel::refreshSystemStatus,
+                            onConnectShizukuFromStatus = viewModel::connectShizukuFromSystemStatus,
+                            pendingShortcutAction = pendingShortcutAction,
+                            onConsumeShortcutAction = viewModel::consumePendingShortcutAction,
                             onAddWhitelistSafUri = viewModel::addWhitelistFromSafUri,
                             onAddWhitelistInternalDir = viewModel::addWhitelistFromInternalPicker,
                             onRemoveWhitelistEntry = viewModel::removeWhitelistEntry,
@@ -163,6 +173,9 @@ class MainActivity : ComponentActivity() {
                             onDismissRestoreBackup = viewModel::dismissPendingRestore,
                             onDocumentPickerUnavailable = {
                                 viewModel.showSnackbarMessage(R.string.settings_backup_picker_unavailable)
+                            },
+                            onSystemSettingsUnavailable = {
+                                viewModel.showSnackbarMessage(R.string.appcontrol_settings_unavailable)
                             },
                         )
                     }
@@ -180,5 +193,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        viewModel.dispatchShortcutFromIntent(intent)
     }
 }

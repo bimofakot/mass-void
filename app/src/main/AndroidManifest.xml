@@ -65,9 +65,22 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <receiver
+            android:name=".widget.MassVoidStorageWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_storage_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/massvoid_storage_widget_info" />
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="false"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.MassVoid.Splash" />
 
         <activity-alias

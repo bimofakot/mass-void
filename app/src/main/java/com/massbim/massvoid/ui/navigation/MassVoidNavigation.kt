@@ -63,11 +63,13 @@ import com.massbim.massvoid.domain.scanner.ScanResultSortOrder
 import com.massbim.massvoid.domain.scanner.ScreenshotAgeFilter
 import com.massbim.massvoid.domain.scanner.SpaceAuditResult
 import com.massbim.massvoid.domain.scanner.ZoneFilter
+import com.massbim.massvoid.domain.status.SystemStatusSnapshot
 import com.massbim.massvoid.domain.trash.CleanupMode
 import com.massbim.massvoid.domain.trash.CleanupValidationSummary
 import com.massbim.massvoid.domain.trash.DisasterRecoveryCandidate
 import com.massbim.massvoid.domain.trash.PendingMediaStoreBatchConsent
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
+import com.massbim.massvoid.shortcuts.MassVoidShortcutAction
 import com.massbim.massvoid.ui.StorageDashboardUiState
 import com.massbim.massvoid.ui.UiSnackbarMessage
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
@@ -76,6 +78,7 @@ import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
 import com.massbim.massvoid.ui.screens.explore.V08CacheCleanerActions
 import com.massbim.massvoid.ui.screens.home.HomeScreen
 import com.massbim.massvoid.ui.screens.settings.SettingsScreen
+import com.massbim.massvoid.ui.screens.settings.SystemStatusScreen
 import com.massbim.massvoid.ui.screens.settings.WhitelistScreen
 import com.massbim.massvoid.ui.screens.trash.TrashScreen
 import com.massbim.massvoid.ui.theme.ThemeMode
@@ -100,6 +103,9 @@ data object SettingsKey : MassVoidTabKey
 
 @Serializable
 data object WhitelistKey : MassVoidTabKey
+
+@Serializable
+data object SystemStatusKey : MassVoidTabKey
 
 enum class MassVoidDestination(
     val key: MassVoidTabKey,
@@ -198,6 +204,13 @@ fun MassVoidMainShell(
     onToggleDynamicColor: (Boolean) -> Unit,
     onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
     onSelectTrashRetentionDays: (Int) -> Unit,
+    onSelectAuditReminderDays: (Int) -> Unit,
+    onAuditReminderNeedsNotificationPermission: () -> Unit,
+    systemStatusSnapshot: SystemStatusSnapshot?,
+    onRefreshSystemStatus: () -> Unit,
+    onConnectShizukuFromStatus: () -> Unit,
+    pendingShortcutAction: MassVoidShortcutAction?,
+    onConsumeShortcutAction: () -> Unit,
     onAddWhitelistSafUri: (Uri) -> Unit,
     onAddWhitelistInternalDir: (File) -> Unit,
     onRemoveWhitelistEntry: (WhitelistEntity) -> Unit,
@@ -206,13 +219,18 @@ fun MassVoidMainShell(
     onConfirmRestoreBackup: () -> Unit,
     onDismissRestoreBackup: () -> Unit,
     onDocumentPickerUnavailable: () -> Unit,
+    onSystemSettingsUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val backStack = rememberNavBackStack(HomeKey)
     val currentKey = backStack.lastOrNull() ?: HomeKey
-    val activeTabKey = if (currentKey is WhitelistKey) SettingsKey else currentKey
+    val activeTabKey = if (currentKey is WhitelistKey || currentKey is SystemStatusKey) {
+        SettingsKey
+    } else {
+        currentKey
+    }
 
     val mediaStoreConsentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
@@ -244,6 +262,31 @@ fun MassVoidMainShell(
         }
     }
 
+    LaunchedEffect(pendingShortcutAction) {
+        val shortcut = pendingShortcutAction ?: return@LaunchedEffect
+        while (backStack.size > 1) {
+            val _ = backStack.removeLastOrNull()
+        }
+        when (shortcut) {
+            MassVoidShortcutAction.OPEN_AUDIT -> {
+                onStartSpaceAudit(null)
+            }
+            MassVoidShortcutAction.OPEN_SAFE_JUNK -> {
+                backStack.add(ExploreKey)
+                onStartExploreToolScan(ExploreToolCategory.SAFE_JUNK)
+            }
+            MassVoidShortcutAction.OPEN_CACHE_CLEANER -> {
+                backStack.add(ExploreKey)
+                onStartExploreToolScan(ExploreToolCategory.APP_CACHE_CLEANER)
+            }
+            MassVoidShortcutAction.OPEN_TRASH -> {
+                backStack.add(TrashKey)
+                onRefreshTrashState()
+            }
+        }
+        onConsumeShortcutAction()
+    }
+
     val itemColors = NavigationSuiteDefaults.itemColors(
         navigationBarItemColors = NavigationBarItemDefaults.colors(
             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -262,7 +305,9 @@ fun MassVoidMainShell(
                 item(
                     selected = isSelected,
                     onClick = {
-                        if (currentKey is WhitelistKey && destination.key == SettingsKey) {
+                        if ((currentKey is WhitelistKey || currentKey is SystemStatusKey) &&
+                            destination.key == SettingsKey
+                        ) {
                             val _ = backStack.removeLastOrNull()
                         } else if (!isSelected) {
                             while (backStack.size > 1) {
@@ -408,9 +453,17 @@ fun MassVoidMainShell(
                                     onToggleDynamicColor = onToggleDynamicColor,
                                     onSelectLauncherIcon = onSelectLauncherIcon,
                                     onSelectTrashRetentionDays = onSelectTrashRetentionDays,
+                                    onSelectAuditReminderDays = onSelectAuditReminderDays,
+                                    onAuditReminderNeedsNotificationPermission = onAuditReminderNeedsNotificationPermission,
                                     onOpenWhitelist = {
                                         if (backStack.lastOrNull() != WhitelistKey) {
                                             backStack.add(WhitelistKey)
+                                        }
+                                    },
+                                    onOpenSystemStatus = {
+                                        if (backStack.lastOrNull() != SystemStatusKey) {
+                                            onRefreshSystemStatus()
+                                            backStack.add(SystemStatusKey)
                                         }
                                     },
                                     onExportBackupUri = onExportBackupUri,
@@ -418,6 +471,20 @@ fun MassVoidMainShell(
                                     onConfirmRestoreBackup = onConfirmRestoreBackup,
                                     onDismissRestoreBackup = onDismissRestoreBackup,
                                     onDocumentPickerUnavailable = onDocumentPickerUnavailable,
+                                )
+                            }
+
+                            is SystemStatusKey -> NavEntry(key) {
+                                SystemStatusScreen(
+                                    snapshot = systemStatusSnapshot,
+                                    onNavigateBack = {
+                                        if (backStack.size > 1) {
+                                            val _ = backStack.removeLastOrNull()
+                                        }
+                                    },
+                                    onRefresh = onRefreshSystemStatus,
+                                    onConnectShizuku = onConnectShizukuFromStatus,
+                                    onSettingsIntentFailed = onSystemSettingsUnavailable,
                                 )
                             }
 

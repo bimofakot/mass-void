@@ -29,15 +29,6 @@ data class UpcomingModuleSpec(
 object RoadmapCatalog {
     val exploreModules: List<UpcomingModuleSpec> = listOf(
         UpcomingModuleSpec(
-            id = "glance_widget_scheduler",
-            title = "Widget Glance & Jadwal Audit",
-            summary = "Pantau ruang bebas dari layar utama (Jetpack Glance) dan pengingat ringan via WorkManager.",
-            details = "Didesain hemat baterai tanpa layanan latar belakang agresif.",
-            targetVersion = "v0.9.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.Schedule,
-        ),
-        UpcomingModuleSpec(
             id = "offline_bug_draft",
             title = "Auto-Update & Laporan Bug Terstruktur",
             summary = "Cek rilis GitHub terverifikasi SHA-256 dan kirim laporan bug dengan diagnostik lokal transparan.",

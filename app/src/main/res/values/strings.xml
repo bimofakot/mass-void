@@ -64,7 +64,7 @@
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
     <string name="explore_empty_title">Belum ada alat pembersih aktif di v0.3.0</string>
     <string name="explore_empty_desc">Versi v0.3.0 menghadirkan mesin penjelajah lintas-OEM dan Peta Ruang Treemap di tab Beranda. Modul pemindai sampah dan duplikat akan aktif mulai v0.4.0.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v0.9.0 – v1.0.0)</string>
+    <string name="explore_upcoming_header">Modul Mendatang (v1.0.0)</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
@@ -524,4 +524,101 @@
     <string name="cache_cleaner_snackbar_done">%1$d aplikasi diproses, ruang cache berkurang %2$s</string>
     <string name="cache_cleaner_snackbar_no_change">Sesi selesai. Tidak ada penurunan cache terukur di StorageStatsManager.</string>
     <string name="cache_cleaner_snackbar_a11y_required">Aktifkan Aksesibilitas Mass Void terlebih dahulu atau gunakan Mode Universal.</string>
+
+    <!-- Widget Glance, App Shortcuts, Pengingat WorkManager, & Status Sistem (v0.9.0) -->
+    <string name="widget_storage_name">Ringkasan Penyimpanan Mass Void</string>
+    <string name="widget_storage_description">Pantau ruang bebas dan jalankan audit cepat langsung dari layar utama.</string>
+    <string name="widget_loading_subtitle">Memuat ringkasan ruang penyimpanan…</string>
+    <string name="widget_refresh_desc">Muat ulang data widget penyimpanan</string>
+    <string name="widget_storage_free_value">%1$s Tersedia</string>
+    <string name="widget_storage_percent_used">%1$d%% terpakai</string>
+    <string name="widget_storage_used_total">Terpakai %1$s dari %2$s</string>
+    <string name="widget_storage_reclaimed_total">Total dihemat: %1$s</string>
+    <string name="widget_storage_no_cleanup_yet">Belum ada riwayat pembersihan</string>
+    <string name="widget_action_audit">Audit Ruang</string>
+    <string name="widget_action_cache">Cache</string>
+
+    <string name="shortcut_audit_short">Audit Ruang</string>
+    <string name="shortcut_audit_long">Audit Ruang Penyimpanan Cepat</string>
+    <string name="shortcut_junk_short">Scan Sampah</string>
+    <string name="shortcut_junk_long">Pindai Sampah Aman &amp; Temp</string>
+    <string name="shortcut_cache_short">Cache Cleaner</string>
+    <string name="shortcut_cache_long">Buka App Cache Cleaner</string>
+    <string name="shortcut_trash_short">Buka Trash</string>
+    <string name="shortcut_trash_long">Kelola Brankas Pemulihan Trash</string>
+
+    <string name="reminder_notif_channel_name">Pengingat Audit Penyimpanan</string>
+    <string name="reminder_notif_channel_desc">Notifikasi ringan berkala untuk mengecek sisa ruang penyimpanan perangkat.</string>
+    <string name="reminder_notif_title">Waktunya cek cepat ruang penyimpanan</string>
+    <string name="reminder_notif_body">Sisa ruang tersedia %1$s (%2$d%% terpakai). Ketuk untuk membuka Audit Ruang Mass Void.</string>
+
+    <string name="settings_section_audit_reminder">Pengingat Audit Ringan</string>
+    <string name="settings_audit_reminder_desc">Jadwalkan notifikasi pengingat hemat baterai melalui WorkManager tanpa memindai penuh di latar belakang.</string>
+    <string name="settings_audit_reminder_off">Nonaktif</string>
+    <string name="settings_audit_reminder_weekly">Tiap 7 hari</string>
+    <string name="settings_audit_reminder_biweekly">Tiap 14 hari</string>
+    <string name="settings_audit_reminder_updated_off">Pengingat audit berkala dinonaktifkan</string>
+    <string name="settings_audit_reminder_updated_days">Pengingat audit dijadwalkan setiap %1$d hari</string>
+    <string name="settings_audit_reminder_notif_needed">Aktifkan izin Notifikasi agar pengingat terjadwal dapat muncul.</string>
+
+    <string name="settings_system_status_title">Status Sistem &amp; Izin</string>
+    <string name="settings_system_status_desc">Audit langsung izin penyimpanan, Aksesibilitas, Shizuku, proteksi OS, &amp; WorkManager</string>
+    <string name="settings_system_status_open_desc">Buka halaman Status Sistem dan Izin</string>
+
+    <string name="sys_status_title">Status Sistem &amp; Izin</string>
+    <string name="sys_status_subtitle">Kondisi nyata izin, perlindungan OS, &amp; tugas terjadwal</string>
+    <string name="sys_status_back_desc">Kembali ke Pengaturan</string>
+    <string name="sys_status_refresh_desc">Periksa ulang status sistem dan izin</string>
+    <string name="sys_status_android_sdk">Android %1$s (API %2$d)</string>
+    <string name="sys_status_badge_adv_protection">Advanced Protection Aktif</string>
+    <string name="sys_status_badge_power_save">Penghemat Baterai Aktif</string>
+    <string name="sys_status_pill_granted">Aktif</string>
+    <string name="sys_status_pill_optional">Opsional • Belum Aktif</string>
+    <string name="sys_status_pill_missing">Belum Diizinkan</string>
+    <string name="sys_status_pill_restricted">Dibatasi Sistem</string>
+
+    <string name="sys_check_storage_title">Akses Semua File (Penyimpanan)</string>
+    <string name="sys_check_storage_ok">Izin aktif. Mass Void dapat mengaudit direktori bersama, file residu, dan Safe Trash secara akurat.</string>
+    <string name="sys_check_storage_missing">Belum aktif. Diperlukan untuk pemindaian sampah, duplikat, dan audit folder penyimpanan bersama.</string>
+    <string name="sys_check_usage_title">Akses Penggunaan (Usage Access)</string>
+    <string name="sys_check_usage_ok">Aktif. Mass Void dapat membaca ukuran cache asli via StorageStatsManager dan aplikasi jarang dipakai.</string>
+    <string name="sys_check_usage_missing">Opsional. Dibutuhkan hanya saat membuka App Cache Cleaner atau filter Unused Apps di AppControl.</string>
+    <string name="sys_check_a11y_title">Layanan Aksesibilitas Mode Batch</string>
+    <string name="sys_check_a11y_ok">Layanan aktif dan siaga dengan auto-stop 15 detik khusus saat Mode Batch dijalankan.</string>
+    <string name="sys_check_a11y_restricted">Opsional &amp; nonaktif. Pada Android 13+, buka Info Aplikasi Mass Void → ⋮ → \"Izinkan setelan terbatas\" bila toggle terlihat abu-abu.</string>
+    <string name="sys_check_a11y_adv_prot">Dibatasi oleh Android Advanced Protection Mode. Gunakan Mode Universal atau Shizuku di Cache Cleaner.</string>
+    <string name="sys_check_a11y_inactive">Opsional &amp; nonaktif. Anda tetap bisa membersihkan cache secara manual aman lewat Mode Universal.</string>
+    <string name="sys_check_notif_title">Izin Notifikasi</string>
+    <string name="sys_check_notif_ok">Diizinkan. Progres Scan latar depan, status Trash, dan pengingat audit berkala dapat tampil rapi.</string>
+    <string name="sys_check_notif_inactive">Opsional &amp; nonaktif. Aktifkan untuk melihat progres Audit Ruang saat app di-minimize atau pengingat audit.</string>
+    <string name="sys_check_install_title">Pemasangan APK Pembaruan Resmi</string>
+    <string name="sys_check_install_ok">Diizinkan untuk membuka installer APK rilis GitHub setelah verifikasi SHA-256 &amp; sertifikat berhasil.</string>
+    <string name="sys_check_install_inactive">Opsional &amp; nonaktif. Hanya dibutuhkan jika kamu memakai fitur In-App Auto-Update dari GitHub Releases.</string>
+    <string name="sys_check_shizuku_title">Jembatan Shizuku</string>
+    <string name="sys_check_shizuku_ready">Terhubung &amp; berizin. CorpseFinder dan Cache Cleaner dapat menjangkau cache eksternal Android 11+.</string>
+    <string name="sys_check_shizuku_needs_perm">Layanan Shizuku aktif, tetapi izin untuk Mass Void belum diberikan.</string>
+    <string name="sys_check_shizuku_not_running">Aplikasi Shizuku terpasang, namun layanan latar belakangnya belum dijalankan.</string>
+    <string name="sys_check_shizuku_not_installed">Tidak terpasang (opsional). Semua fitur utama Mass Void tetap berjalan 100% non-root.</string>
+    <string name="sys_check_battery_title">Optimasi Baterai &amp; Kebijakan OEM</string>
+    <string name="sys_check_battery_powersave">Mode Penghemat Baterai sistem sedang menyala; laju scan otomatis diperlambat demi hemat daya.</string>
+    <string name="sys_check_battery_unrestricted">Mass Void dikecualikan dari pembatasan baterai agresif untuk sesi audit panjang.</string>
+    <string name="sys_check_battery_optimized">Berjalan dalam optimasi baterai %1$s. Ubah ke Tanpa Pembatasan jika audit ribuan file terpotong.</string>
+
+    <string name="sys_action_grant_storage">Berikan Izin File</string>
+    <string name="sys_action_grant_usage">Aktifkan Usage Access</string>
+    <string name="sys_action_enable_a11y">Buka Aksesibilitas</string>
+    <string name="sys_action_open_app_info">Info Aplikasi Mass Void</string>
+    <string name="sys_action_enable_notif">Aktifkan Notifikasi</string>
+    <string name="sys_action_open_install_perm">Atur Izin Pasang APK</string>
+    <string name="sys_action_open_battery">Setelan Baterai</string>
+    <string name="sys_action_connect_shizuku">Hubungkan Shizuku</string>
+    <string name="sys_action_shizuku_connected">Shizuku Siap</string>
+    <string name="sys_action_open_settings">Buka Setelan</string>
+
+    <string name="sys_status_work_title">Jadwal Tugas Latar Belakang (WorkManager)</string>
+    <string name="sys_status_work_trash_row">• Auto-Purge Trash: Berjalan berkala setiap %1$d jam.</string>
+    <string name="sys_status_work_reminder_active">• Pengingat Audit Ringan: Aktif tiap %1$d hari (terjadwal di antrean WorkManager).</string>
+    <string name="sys_status_work_reminder_pending">• Pengingat Audit Ringan: Preferensi tiap %1$d hari.</string>
+    <string name="sys_status_work_reminder_off">• Pengingat Audit Ringan: Nonaktif.</string>
+    <string name="sys_status_work_privacy_note">100% lokal • Bebas pelacak &amp; tanpa bangun layar paksa.</string>
 </resources>

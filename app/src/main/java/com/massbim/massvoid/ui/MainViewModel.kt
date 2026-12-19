@@ -59,15 +59,21 @@ import com.massbim.massvoid.domain.appcontrol.AppControlAnalyzer
 import com.massbim.massvoid.domain.cachecleaner.BatchCacheCleanCoordinator
 import com.massbim.massvoid.domain.cachecleaner.CacheStatsReader
 import com.massbim.massvoid.domain.squeezer.MediaSqueezerEngine
+import com.massbim.massvoid.domain.status.SystemStatusInspector
+import com.massbim.massvoid.domain.status.SystemStatusSnapshot
 import com.massbim.massvoid.domain.update.AppUpdateCoordinator
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
 import com.massbim.massvoid.domain.update.UpdateUiState
 import com.massbim.massvoid.data.remote.ReleaseUpdateInfo
 import com.massbim.massvoid.service.ScanForegroundService
+import com.massbim.massvoid.shortcuts.MassVoidShortcutAction
+import com.massbim.massvoid.shortcuts.MassVoidShortcutRouter
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
 import com.massbim.massvoid.ui.screens.explore.V08CacheCleanerActions
 import com.massbim.massvoid.ui.theme.ThemeMode
+import com.massbim.massvoid.widget.MassVoidWidgetUpdater
+import com.massbim.massvoid.worker.AuditReminderScheduler
 import com.massbim.massvoid.worker.TrashPurgeScheduler
 import rikka.shizuku.Shizuku
 import kotlinx.coroutines.Dispatchers
@@ -187,6 +193,14 @@ class MainViewModel(
     val updateUiState: StateFlow<UpdateUiState> = appUpdateCoordinator.updateUiState
     val manualUpdateCheckStatus: StateFlow<ManualUpdateCheckStatus> = appUpdateCoordinator.manualCheckStatus
 
+    private val systemStatusInspector = SystemStatusInspector(appContext)
+    private val _systemStatusSnapshot = MutableStateFlow<SystemStatusSnapshot?>(null)
+    val systemStatusSnapshot: StateFlow<SystemStatusSnapshot?> = _systemStatusSnapshot.asStateFlow()
+
+    private val _pendingShortcutAction = MutableStateFlow<MassVoidShortcutAction?>(null)
+    val pendingShortcutAction: StateFlow<MassVoidShortcutAction?> = _pendingShortcutAction.asStateFlow()
+
+    private var pendingShizukuReturnToStatus: Boolean = false
     private var activeLargeOldConfig = LargeOldFilterConfig()
     private var activeExploreCategory: ExploreToolCategory? = null
     private var pendingCleanupCategoryLabel: String = "SAFE_JUNK"
@@ -209,6 +223,9 @@ class MainViewModel(
         onAfterStorageMutated = {
             refreshStorageStats()
             refreshTrashStateInternal()
+            viewModelScope.launch(Dispatchers.IO) {
+                MassVoidWidgetUpdater.notifyStorageChanged(appContext)
+            }
         },
     )
 
@@ -224,6 +241,9 @@ class MainViewModel(
         onAfterStorageMutated = {
             refreshStorageStats()
             refreshTrashStateInternal()
+            viewModelScope.launch(Dispatchers.IO) {
+                MassVoidWidgetUpdater.notifyStorageChanged(appContext)
+            }
         },
     )
 
@@ -249,13 +269,18 @@ class MainViewModel(
         if (requestCode == ShizukuBridge.REQUEST_CODE_SHIZUKU_PERMISSION) {
             if (grantResult == PackageManager.PERMISSION_GRANTED) {
                 emitSnackbar(R.string.explore_corpse_shizuku_granted)
-                if (activeExploreCategory == ExploreToolCategory.CORPSE_FINDER) {
+                if (pendingShizukuReturnToStatus) {
+                    pendingShizukuReturnToStatus = false
+                    refreshSystemStatus()
+                } else if (activeExploreCategory == ExploreToolCategory.CORPSE_FINDER) {
                     startExploreScan(category = ExploreToolCategory.CORPSE_FINDER, isPullRefresh = true)
                 } else if (activeExploreCategory == ExploreToolCategory.APP_CACHE_CLEANER) {
                     v08CacheCleanerDelegate.launchCacheCleaner()
                 }
             } else {
+                pendingShizukuReturnToStatus = false
                 emitSnackbar(R.string.explore_corpse_shizuku_denied)
+                refreshSystemStatus()
             }
         }
     }
@@ -266,6 +291,9 @@ class MainViewModel(
             refreshStorageStats()
             viewModelScope.launch(Dispatchers.IO) {
                 val _ = TrashPurgeScheduler.ensureScheduled(appContext)
+                val reminderDays = preferencesRepository.readAuditReminderIntervalDays()
+                val _ = AuditReminderScheduler.syncSchedule(appContext, reminderDays)
+                val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
             }
         }
     }
@@ -299,6 +327,9 @@ class MainViewModel(
                     _selectedVolumeId.value = volumes.first().id
                 }
                 _oemBatteryAdvice.value = advice
+                viewModelScope.launch(Dispatchers.IO) {
+                    MassVoidWidgetUpdater.notifyStorageChanged(appContext)
+                }
             }.onFailure { throwable ->
                 _overviewError.value = throwable.message ?: "Gagal membaca statistik penyimpanan."
             }
@@ -323,6 +354,10 @@ class MainViewModel(
         if (activeVolume == null) {
             refreshStorageStats()
             return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepository.recordLastAuditTimestamp()
         }
 
         val serviceStarted = ScanForegroundService.startScan(
@@ -895,6 +930,73 @@ class MainViewModel(
         }
     }
 
+    fun setAuditReminderIntervalDays(days: Int) {
+        viewModelScope.launch {
+            val sanitized = MassVoidPreferencesRepository.sanitizeAuditReminderDays(days)
+            preferencesRepository.setAuditReminderIntervalDays(sanitized)
+            val _ = withContext(Dispatchers.IO) {
+                AuditReminderScheduler.syncSchedule(appContext, sanitized)
+            }
+            refreshSystemStatus()
+            if (sanitized <= 0) {
+                emitSnackbar(R.string.settings_audit_reminder_updated_off)
+            } else {
+                emitSnackbar(R.string.settings_audit_reminder_updated_days, listOf(sanitized))
+            }
+        }
+    }
+
+    fun notifyAuditReminderNeedsNotificationPermission() {
+        emitSnackbar(R.string.settings_audit_reminder_notif_needed)
+    }
+
+    fun dispatchShortcutFromIntent(intent: Intent?) {
+        val action = MassVoidShortcutAction.fromIntent(intent) ?: return
+        _pendingShortcutAction.value = action
+    }
+
+    fun consumePendingShortcutAction() {
+        _pendingShortcutAction.value = null
+    }
+
+    fun refreshSystemStatus() {
+        viewModelScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                val intervalDays = preferencesRepository.readAuditReminderIntervalDays()
+                systemStatusInspector.inspect(auditReminderIntervalDays = intervalDays)
+            }
+            _systemStatusSnapshot.value = snapshot
+        }
+    }
+
+    fun connectShizukuFromSystemStatus() {
+        val status = ShizukuBridge.inspectStatus(appContext)
+        when {
+            status.isReadyForPrivilegedScan -> {
+                emitSnackbar(R.string.explore_corpse_shizuku_granted)
+                refreshSystemStatus()
+            }
+            status.isBinderAlive -> {
+                pendingShizukuReturnToStatus = true
+                val requested = ShizukuBridge.requestPermissionIfReady()
+                if (!requested) {
+                    pendingShizukuReturnToStatus = false
+                    emitSnackbar(R.string.explore_corpse_shizuku_not_running)
+                }
+            }
+            status.isAppInstalled -> {
+                val intent = ShizukuBridge.createLaunchShizukuIntent(appContext)
+                if (intent != null) {
+                    val _ = runCatching { appContext.startActivity(intent) }.isSuccess
+                }
+                emitSnackbar(R.string.explore_corpse_shizuku_not_running)
+            }
+            else -> {
+                emitSnackbar(R.string.explore_corpse_shizuku_not_installed)
+            }
+        }
+    }
+
     fun acceptConsent() {
         viewModelScope.launch {
             preferencesRepository.acceptConsent()
@@ -924,6 +1026,7 @@ class MainViewModel(
         viewModelScope.launch {
             AppIconManager.switchIcon(appContext, style)
             preferencesRepository.setLauncherIconStyle(style)
+            val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
         }
     }
 
@@ -1073,6 +1176,7 @@ class MainViewModel(
 
             if (targetLauncherStyle != currentLauncherStyle) {
                 AppIconManager.switchIcon(appContext, targetLauncherStyle)
+                val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
             }
 
             val restoredWhitelistCount = whitelistRepository.upsertFromBackup(payload.whitelist)

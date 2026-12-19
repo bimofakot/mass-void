@@ -2,6 +2,23 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-19
+
+### Ditambahkan
+- **Home Screen Widget *Jetpack Glance `1.2.0`* (`widget/MassVoidStorageWidget.kt` & `WidgetSnapshotLoader.kt`):**
+  - Tata letak murni vektor dan teks (`SizeMode.Responsive` untuk ukuran ringkas, sedang, dan lebar) tanpa alokasi bitmap besar agar sepenuhnya aman terhadap batas memori widget Android 17.
+  - Menampilkan kapasitas tersedia & persentase terpakai (SI desimal dari `StorageStatsProvider`), total ruang dihemat dari `CleanupHistoryDao`, aksi refresh langsung (`RefreshStorageWidgetAction` berkonstruktor tanpa argumen & aturan keep R8), serta pintasan cepat menuju **Audit Ruang** dan **Cache Cleaner**.
+- ***App Shortcuts* Launcher Adaptif (`shortcuts/MassVoidShortcutRouter.kt`):**
+  - Mendaftarkan 4 pintasan dinamis via `ShortcutManagerCompat` (*Audit Ruang*, *Scan Sampah*, *Cache Cleaner*, *Buka Trash*) yang selalu menargetkan `<activity-alias>` ikon peluncur yang sedang aktif (termasuk saat ganti gaya ikon) dan ditangani mulus di `MainActivity` (`launchMode="singleTop"` + `onNewIntent`).
+- **Pengingat Audit Ringan Berbasis *WorkManager* (`worker/AuditReminderWorker.kt`):**
+  - Opsi jadwal **Pengingat Audit Ringan** (`Nonaktif` [Default], `Tiap 7 hari`, `Tiap 14 hari`) di tab Pengaturan (`MassVoidPreferencesRepository`), menggunakan `Constraints.Builder().setRequiresBatteryNotLow(true)` dan `ExistingPeriodicWorkPolicy.UPDATE` yang otomatis batal saat dinonaktifkan serta menghormati izin `POST_NOTIFICATIONS` Android 13+.
+- **Halaman *Status Sistem & Izin* (`domain/status/SystemStatusInspector.kt` & `SystemStatusScreen.kt`):**
+  - Menu baru di Pengaturan untuk mengaudit kondisi nyata izin penyimpanan (*All Files* / *Legacy*), *Usage Access*, Aksesibilitas Mode Batch (+ *Restricted Settings* Android 13+ dan *Advanced Protection Mode* Android 17), Notifikasi, Pemasangan APK, Shizuku, optimasi baterai OEM (`OemBatteryDetector`), serta status tugas terjadwal *WorkManager*.
+- **Pengujian Unit & Robolectric (`4.18.1`):** Penambahan `SystemStatusInspectorTest` dan `WidgetShortcutAndReminderTest`.
+
+### Diubah
+- **Navigasi & Katalog Modul (`RoadmapCatalog.kt`):** Memindahkan entri *Widget Glance & Jadwal Audit* dari daftar modul mendatang `ExploreScreen` karena kini telah aktif penuh pada `v0.9.0`.
+
 ## [0.8.1] - 2026-12-19
 
 ### Ditambahkan

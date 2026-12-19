@@ -14,8 +14,8 @@ android {
     applicationId = "com.massbim.massvoid"
     minSdk = 26
     targetSdk = 37
-    versionCode = 801
-    versionName = "0.8.1"
+    versionCode = 900
+    versionName = "0.9.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -112,7 +112,7 @@ dependencies {
 
   // Modul rilis aktif & rilis lanjutan agar ukuran APK tetap optimal:
   implementation(libs.coil.compose)
-  // implementation(libs.androidx.glance.appwidget)
+  implementation(libs.androidx.glance.appwidget)
   implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.shizuku.api)
   implementation(libs.shizuku.provider)
