@@ -55,10 +55,10 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - *Media Squeezer* (kompresor foto dengan proteksi EXIF/GPS, penguncian otomatis *Motion Photos*, preservasi *Ultra HDR Gainmap* API 34+, preset kualitas, & cadangan opsional ke *Safe Trash*).
   - *AppControl & APK Extractor* (ekstrak Single `.apk` & Split APK `.apks` ZIP ke `Download/MassVoid_APKs/`, berbagi via `FileProvider`, & *Unused Apps Detector* berbasis *Usage Access* *Just-in-Time*).
 
-- [x] **v0.8.0 — *Dual-Mode App Cache Cleaner* (Non-Root)**
+- [x] **v0.8.0 — *Dual-Mode App Cache Cleaner* (Non-Root)** *(+ patch `v0.8.1`)*
   - Pembacaan cache asli via `StorageStatsManager` (`PACKAGE_USAGE_STATS`).
   - Mode Universal (*Info Aplikasi* + kartu panduan) & Mode Batch (`AccessibilityService` *Dual-Locale Matcher* + ID OEM + *auto-stop* 15 detik).
-  - Panduan *Restricted Settings* (Android 13+), fallback *Advanced Protection Mode* (Android 17), & opsi **Shizuku**.
+  - Panduan *Restricted Settings* (Android 13+), fallback *Advanced Protection Mode* (Android 17), opsi **Shizuku**, & helper `suspendRunCatching` (`v0.8.1`).
 
 ---
 

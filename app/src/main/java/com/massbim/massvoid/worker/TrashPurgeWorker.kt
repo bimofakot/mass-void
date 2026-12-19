@@ -6,6 +6,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.massbim.massvoid.core.util.suspendRunCatching
 import com.massbim.massvoid.data.local.MassVoidDatabase
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import com.massbim.massvoid.domain.trash.HybridTrashEngine
@@ -17,7 +18,7 @@ class TrashPurgeWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        return runCatching {
+        return suspendRunCatching {
             val database = MassVoidDatabase.getInstance(applicationContext)
             val preferencesRepo = MassVoidPreferencesRepository(applicationContext)
             val engine = HybridTrashEngine(

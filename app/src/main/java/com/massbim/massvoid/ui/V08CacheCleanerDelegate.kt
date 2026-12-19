@@ -3,6 +3,7 @@ package com.massbim.massvoid.ui
 import android.content.Context
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
+import com.massbim.massvoid.core.util.suspendRunCatching
 import com.massbim.massvoid.domain.appcontrol.UsageAccessHelper
 import com.massbim.massvoid.domain.cachecleaner.AppCacheRecord
 import com.massbim.massvoid.domain.cachecleaner.BatchCacheCleanCoordinator
@@ -59,7 +60,7 @@ class V08CacheCleanerDelegate(
         }
 
         scope.launch {
-            runCatching {
+            suspendRunCatching {
                 cacheStatsReader.readSnapshot()
             }.onSuccess { snapshot ->
                 val existingGuided = previous?.guidedSession?.let { guided ->

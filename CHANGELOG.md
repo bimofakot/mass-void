@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.8.1] - 2026-12-19
+
+### Ditambahkan
+- **Helper `suspendRunCatching` (`core/util/CoroutineUtils.kt`):** Menambahkan utilitas `suspend inline fun <T> suspendRunCatching(...)` untuk menjaga *structured concurrency* dengan melempar ulang `CancellationException` secara konsisten saat membungkus pemanggilan fungsi `suspend`.
+
+### Diubah
+- **Migrasi Pemanggilan Coroutine Aman:** Mengadopsi `suspendRunCatching` pada alur `MainViewModel.refreshStorageStats`, `V07ToolsDelegate.startAppControl`, `V08CacheCleanerDelegate.launchCacheCleaner`, dan `TrashPurgeWorker.doWork` serta penambahan unit test `CoroutineUtilsTest`.
+
 ## [0.8.0] - 2026-12-18
 
 ### Ditambahkan

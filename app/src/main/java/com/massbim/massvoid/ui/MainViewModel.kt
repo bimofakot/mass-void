@@ -16,6 +16,7 @@ import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.core.util.OemBatteryAdvice
 import com.massbim.massvoid.core.util.OemBatteryDetector
 import com.massbim.massvoid.core.util.StorageOverviewSnapshot
+import com.massbim.massvoid.core.util.suspendRunCatching
 import com.massbim.massvoid.data.local.dao.CleanupSummaryTuple
 import com.massbim.massvoid.data.local.dao.VoidTrashDao
 import com.massbim.massvoid.data.local.entity.VoidTrashEntity
@@ -278,7 +279,7 @@ class MainViewModel(
         viewModelScope.launch {
             _isRefreshing.value = true
             _overviewError.value = null
-            runCatching {
+            suspendRunCatching {
                 val overview = storageAuditRepository.fetchStorageOverview()
                 val volumes = withContext(Dispatchers.IO) {
                     StorageVolumeDetector.detectVolumes(appContext)
@@ -591,7 +592,7 @@ class MainViewModel(
             status.isAppInstalled -> {
                 val intent = ShizukuBridge.createLaunchShizukuIntent(appContext)
                 if (intent != null) {
-                    runCatching { appContext.startActivity(intent) }.getOrNull()
+                    val _ = runCatching { appContext.startActivity(intent) }.isSuccess
                 }
                 emitSnackbar(R.string.explore_corpse_shizuku_not_running)
             }
@@ -1179,9 +1180,9 @@ class MainViewModel(
             resolver.takePersistableUriPermission(uri, rwFlags)
         }.isSuccess
         if (!rwTaken) {
-            runCatching {
+            val _ = runCatching {
                 resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }.getOrNull()
+            }.isSuccess
         }
     }
 

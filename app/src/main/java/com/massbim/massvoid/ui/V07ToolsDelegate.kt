@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
+import com.massbim.massvoid.core.util.suspendRunCatching
 import com.massbim.massvoid.data.repository.AddWhitelistOutcome
 import com.massbim.massvoid.data.repository.WhitelistRepository
 import com.massbim.massvoid.domain.WhitelistMatcher
@@ -185,7 +186,7 @@ class V07ToolsDelegate(
         }
 
         scope.launch {
-            val result = runCatching {
+            val result = suspendRunCatching {
                 appControlAnalyzer.inspectInstalledApps()
             }
             result.onSuccess { snapshot ->
