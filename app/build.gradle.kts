@@ -8,7 +8,11 @@ plugins {
 
 android {
   namespace = "com.massbim.massvoid"
-  compileSdk { version = release(37) { minorApiLevel = 1 } }
+  compileSdk { 
+        version = release(37) { 
+            minorApiLevel = 2 
+        } 
+    }
 
   defaultConfig {
     applicationId = "com.massbim.massvoid"
@@ -80,6 +84,8 @@ room3 {
 
 dependencies {
   implementation(libs.massbim.core.common)
+  implementation(libs.massbim.core.update)
+  
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.core.splashscreen)

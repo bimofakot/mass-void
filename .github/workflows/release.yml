@@ -55,12 +55,12 @@ jobs:
 
           echo "should_release=true" >> "$GITHUB_OUTPUT"
 
-      - name: Setup JDK 21 (Temurin)
+      - name: Setup JDK 17 (Temurin)
         if: steps.release_check.outputs.should_release == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: "temurin"
-          java-version: "21"
+          java-version: "17"
 
       - name: Setup Gradle
         if: steps.release_check.outputs.should_release == 'true'
@@ -97,15 +97,39 @@ jobs:
           cp "$APK_SOURCE" "$OUT_APK"
           sha256sum "$OUT_APK" > SHA256SUMS.txt
 
-          awk -v ver="$VERSION" '
+          APK_SIZE=$(stat -c%s "$OUT_APK")
+          PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          BASE_DL_URL="https://github.com/${{ github.repository }}/releases/download/v${VERSION}"
+
+          RELEASE_NOTES=$(awk -v ver="$VERSION" '
             $0 ~ "^## \\[" ver "\\]" { flag=1; next }
             flag && /^## \[/ { exit }
             flag { print }
-          ' CHANGELOG.md > release_notes.md
-
-          if [ ! -s release_notes.md ]; then
-            echo "Rilis Mass Void v${VERSION}" > release_notes.md
+          ' CHANGELOG.md)
+          if [ -z "$RELEASE_NOTES" ]; then
+            RELEASE_NOTES="Rilis Mass Void v${VERSION}"
           fi
+          printf '%s\n' "$RELEASE_NOTES" > release_notes.md
+
+          jq -n \
+            --arg versionTag "$VERSION" \
+            --arg releaseTitle "Mass Void v${VERSION}" \
+            --arg changelog "$RELEASE_NOTES" \
+            --arg publishedAt "$PUBLISHED_AT" \
+            --arg apkName "$OUT_APK" \
+            --arg apkDownloadUrl "${BASE_DL_URL}/${OUT_APK}" \
+            --argjson apkSizeBytes "$APK_SIZE" \
+            --arg sha256SumsUrl "${BASE_DL_URL}/SHA256SUMS.txt" \
+            '{
+              versionTag: $versionTag,
+              releaseTitle: $releaseTitle,
+              changelog: $changelog,
+              publishedAt: $publishedAt,
+              apkName: $apkName,
+              apkDownloadUrl: $apkDownloadUrl,
+              apkSizeBytes: $apkSizeBytes,
+              sha256SumsUrl: $sha256SumsUrl
+            }' > version.json
 
           echo "apk_file=$OUT_APK" >> "$GITHUB_OUTPUT"
 
@@ -132,3 +156,4 @@ jobs:
           files: |
             ${{ steps.build_release.outputs.apk_file }}
             SHA256SUMS.txt
+            version.json
