@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality-gate:
@@ -24,29 +24,182 @@ jobs:
       - name: Checkout repositori
         uses: actions/checkout@v7
 
+      - name: Validasi Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
       - name: Setup JDK 21 (Temurin)
         uses: actions/setup-java@v6
         with:
-          distribution: "temurin"
+          distribution: temurin
           java-version: "21"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          add-job-summary: never
 
-      - name: Jalankan Unit Test & Build Debug
+      - name: Beri izin eksekusi gradlew & siapkan folder log
         run: |
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest assembleDebug --stacktrace
+          mkdir -p "$RUNNER_TEMP/ci-logs"
 
-      - name: Panduan Jika Uji Gagal
-        if: failure()
+      # --- Unit test & build debug dipisah agar error tertangkap jelas ---
+      - name: Jalankan Unit Test (:app)
+        id: unit-tests
+        continue-on-error: true
         run: |
-          cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
-          ### ❌ Uji Unit atau Kompilasi Gagal
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --continue --stacktrace 2>&1 | tee "$RUNNER_TEMP/ci-logs/unit-tests.log"
 
-          **Jangan di-merge ke `main` terlebih dahulu.**
+      - name: Build Debug APK (:app)
+        id: app-debug
+        if: steps.unit-tests.outcome == 'success'
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/ci-logs/app-debug.log"
 
-          1. Buka langkah **Jalankan Unit Test & Build Debug** di atas dan salin baris error-nya.
-          2. Jika ini PR **Dependabot**, Anda boleh membiarkannya atau menekan **Close pull request** sementara.
-          3. Setelah diperbaiki dan di-*push* ke `main`, komentar **`@dependabot rebase`** di PR ini agar diuji ulang otomatis.
-          EOF
+      - name: Gagalkan job jika tahap pemeriksaan gagal
+        if: steps.unit-tests.outcome != 'success' || steps.app-debug.outcome == 'failure'
+        run: exit 1
+
+      # --- Summary Saat Hijau ---
+      - name: Ringkasan CI (Hijau)
+        if: success()
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          SHORT_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          def read_junit(mod):
+              files = sorted(glob.glob(f"{mod}/build/test-results/**/TEST-*.xml", recursive=True))
+              if not files:
+                  return None
+              total = failures = errors = skipped = 0
+              for path in files:
+                  root = ET.parse(path).getroot()
+                  suites = [root] if root.tag == "testsuite" else root.findall(".//testsuite")
+                  for s in suites:
+                      total += int(s.attrib.get("tests", 0))
+                      failures += int(s.attrib.get("failures", 0))
+                      errors += int(s.attrib.get("errors", 0))
+                      skipped += int(s.attrib.get("skipped", 0))
+              passed = total - failures - errors - skipped
+              return total, passed, skipped
+
+          def apk_info(pattern):
+              apks = sorted(glob.glob(pattern, recursive=True))
+              if not apks:
+                  return "APK dibuat"
+              size_mb = os.path.getsize(apks[0]) / (1024 * 1024)
+              return f"`{os.path.basename(apks[0])}` ({size_mb:.2f} MB)"
+
+          res = read_junit("app")
+          if res is None:
+              test_detail = "0 test"
+          else:
+              total, passed, skipped = res
+              skip_note = f", {skipped} dilewati" if skipped else ""
+              test_detail = f"**{passed}/{total}** test lulus{skip_note}"
+
+          lines = [
+              f"## ✅ CI Hijau — `{os.environ['REF_NAME']}`",
+              f"- **Trigger:** `{os.environ['EVENT_NAME']}` | **Commit:** `{os.environ['SHORT_SHA'][:7]}`",
+              "",
+              "| Tahap | Status | Detail |",
+              "| :--- | :--- | :--- |",
+              f"| `:app:testDebugUnitTest` | ✅ Lulus | {test_detail} |",
+              f"| `:app:assembleDebug` | ✅ Lulus | {apk_info('app/build/outputs/apk/debug/*.apk')} |",
+          ]
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+
+      # --- Summary Saat Merah ---
+      - name: Ringkasan CI & Panduan Debug (Gagal)
+        if: failure()
+        env:
+          STEP_TESTS: ${{ steps.unit-tests.outcome }}
+          STEP_DEBUG: ${{ steps.app-debug.outcome }}
+          CI_LOG_DIR: ${{ runner.temp }}/ci-logs
+          REPO_NAME: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, xml.etree.ElementTree as ET
+
+          stages = [
+              ("unit-tests", ":app:testDebugUnitTest", os.environ["STEP_TESTS"], "unit-tests.log"),
+              ("app-debug", ":app:assembleDebug", os.environ["STEP_DEBUG"], "app-debug.log"),
+          ]
+          badge = {"success": "✅ Lulus", "failure": "❌ Gagal", "skipped": "⏭️ Dilewati", "cancelled": "⚪ Dibatalkan"}
+          failed_stages = [s for s in stages if s[2] == "failure"]
+          repo_short = os.environ["REPO_NAME"].split("/")[-1]
+          ws_prefix = f"/home/runner/work/{repo_short}/{repo_short}/"
+
+          def clean_line(text):
+              return text.replace(ws_prefix, "")
+
+          lines = [
+              f"## ❌ CI Gagal — `{os.environ['REF_NAME']}`",
+              f"- **Trigger:** `{os.environ['EVENT_NAME']}` | **Run:** [Lihat log lengkap]({os.environ['RUN_URL']})",
+              "",
+              "| Tahap | Status |",
+              "| :--- | :--- |",
+          ]
+          for _, label, outcome, _ in stages:
+              lines.append(f"| `{label}` | {badge.get(outcome, outcome)} |")
+
+          error_lines = []
+          local_cmds = []
+          if failed_stages:
+              slabel = ", ".join(s[1] for s in failed_stages)
+              for sid, stage_label, _, log_name in failed_stages:
+                  log_path = os.path.join(os.environ["CI_LOG_DIR"], log_name)
+                  log_text = open(log_path, encoding="utf-8", errors="replace").read().splitlines() if os.path.exists(log_path) else []
+                  stage_errors = []
+                  if sid == "unit-tests":
+                      for xml_path in sorted(glob.glob("app/build/test-results/**/TEST-*.xml", recursive=True)):
+                          root = ET.parse(xml_path).getroot()
+                          for tc in root.findall(".//testcase"):
+                              err = tc.find("failure") or tc.find("error")
+                              if err is not None:
+                                  msg = (err.attrib.get("message") or (err.text or "")).strip().splitlines()[:2]
+                                  stage_errors.append(f"{tc.attrib.get('classname')}.{tc.attrib.get('name')}: {' '.join(msg)}")
+                      if not stage_errors:
+                          stage_errors = [clean_line(l) for l in log_text if re.search(r"(^e: |FAILED|Caused by:)", l)][:30]
+                      local_cmds.append(r".\gradlew :app:testDebugUnitTest --stacktrace; .\gradlew --stop")
+                  elif sid == "app-debug":
+                      stage_errors = [clean_line(l) for l in log_text if re.search(r"(^e: |ERROR:|Caused by:)", l)][:30]
+                      local_cmds.append(r".\gradlew :app:assembleDebug --stacktrace; .\gradlew --stop")
+                  error_lines.extend(stage_errors)
+          else:
+              slabel = "Setup / Infra"
+              local_cmds = ["# Cek log step setup di GitHub Actions."]
+
+          trimmed_error = "\n".join(error_lines[:40]) if error_lines else "(Cek log lengkap CI)"
+          lines.extend([
+              "",
+              "### 📋 Konteks Ringkas (Siap Copy-Paste ke Agent)",
+              "```text",
+              f"Repo: {os.environ['REPO_NAME']} | Branch: {os.environ['REF_NAME']} | Gagal: {slabel}",
+              f"Run: {os.environ['RUN_URL']}",
+              trimmed_error,
+              "```",
+              "",
+              "### 💻 Perintah Lokal Ringan",
+              "```powershell",
+              *local_cmds,
+              "```",
+              "",
+              "> 💡 **Jika ini PR Dependabot:** setelah masalah diperbaiki di `main`, komentar **`@dependabot rebase`** agar diuji ulang otomatis.",
+          ])
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
