@@ -2,9 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
@@ -44,14 +52,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ci-logs"
 
       # --- Unit test & build debug dipisah agar error tertangkap jelas ---
-      - name: Jalankan Unit Test (:app)
+      - name: Jalankan Unit Test 
         id: unit-tests
         continue-on-error: true
         run: |
           set -o pipefail
           ./gradlew :app:testDebugUnitTest --continue --stacktrace 2>&1 | tee "$RUNNER_TEMP/ci-logs/unit-tests.log"
 
-      - name: Build Debug APK (:app)
+      - name: Build Debug APK 
         id: app-debug
         if: steps.unit-tests.outcome == 'success'
         run: |
@@ -66,12 +74,39 @@ jobs:
       - name: Ringkasan CI (Hijau)
         if: success()
         env:
+          CI_LOG_DIR: ${{ runner.temp }}/ci-logs
+          REPO_NAME: ${{ github.repository }}
           REF_NAME: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
           SHORT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
+
+          repo_name = os.environ["REPO_NAME"]
+          repo_short = repo_name.split("/")[-1]
+          ws_prefix = f"/home/runner/work/{repo_short}/{repo_short}/"
+
+          def clean_line(text):
+              return text.replace(f"file://{ws_prefix}", "").replace(ws_prefix, "").strip()
+
+          def collect_warnings(log_dir):
+              seen = set()
+              warnings = []
+              for log_name in ("unit-tests.log", "app-debug.log"):
+                  log_path = os.path.join(log_dir, log_name)
+                  if not os.path.exists(log_path):
+                      continue
+                  with open(log_path, encoding="utf-8", errors="replace") as f:
+                      for raw in f:
+                          stripped = raw.strip()
+                          if stripped.startswith("w: "):
+                              cleaned = clean_line(stripped)
+                              if cleaned not in seen:
+                                  seen.add(cleaned)
+                                  warnings.append(cleaned)
+              return warnings
 
           def read_junit(mod):
               files = sorted(glob.glob(f"{mod}/build/test-results/**/TEST-*.xml", recursive=True))
@@ -106,13 +141,31 @@ jobs:
 
           lines = [
               f"## ✅ CI Hijau — `{os.environ['REF_NAME']}`",
-              f"- **Trigger:** `{os.environ['EVENT_NAME']}` | **Commit:** `{os.environ['SHORT_SHA'][:7]}`",
+              f"- **Trigger:** `{os.environ['EVENT_NAME']}` | **Commit:** `{os.environ['SHORT_SHA'][:7]}` | **Run:** [Lihat log lengkap]({os.environ['RUN_URL']})",
               "",
               "| Tahap | Status | Detail |",
               "| :--- | :--- | :--- |",
               f"| `:app:testDebugUnitTest` | ✅ Lulus | {test_detail} |",
               f"| `:app:assembleDebug` | ✅ Lulus | {apk_info('app/build/outputs/apk/debug/*.apk')} |",
           ]
+
+          warnings = collect_warnings(os.environ["CI_LOG_DIR"])
+          if warnings:
+              shown = warnings[:30]
+              more_note = f"\n... (+{len(warnings) - len(shown)} warning lainnya di log CI)" if len(warnings) > len(shown) else ""
+              lines.extend([
+                  "",
+                  f"<details><summary>⚠️ Warning Kompiler — {len(warnings)} temuan (Pengingat Non-Mendesak)</summary>",
+                  "",
+                  "```text",
+                  f"Repo: {repo_name} | Branch: {os.environ['REF_NAME']} | Status: CI Hijau",
+                  f"Run: {os.environ['RUN_URL']}",
+                  "Tipe: Warning Kompiler (Non-Mendesak)",
+                  "Catatan: Build dan tes tetap lulus. Ini hanya pengingat untuk dirapikan saat sempat.",
+                  *shown,
+                  "```" if not more_note else f"{more_note.lstrip()}\n```",
+                  "</details>",
+              ])
 
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
               f.write("\n".join(lines) + "\n")
@@ -139,11 +192,29 @@ jobs:
           ]
           badge = {"success": "✅ Lulus", "failure": "❌ Gagal", "skipped": "⏭️ Dilewati", "cancelled": "⚪ Dibatalkan"}
           failed_stages = [s for s in stages if s[2] == "failure"]
-          repo_short = os.environ["REPO_NAME"].split("/")[-1]
+          repo_name = os.environ["REPO_NAME"]
+          repo_short = repo_name.split("/")[-1]
           ws_prefix = f"/home/runner/work/{repo_short}/{repo_short}/"
 
           def clean_line(text):
-              return text.replace(ws_prefix, "")
+              return text.replace(f"file://{ws_prefix}", "").replace(ws_prefix, "").strip()
+
+          def collect_warnings(log_dir):
+              seen = set()
+              warnings = []
+              for log_name in ("unit-tests.log", "app-debug.log"):
+                  log_path = os.path.join(log_dir, log_name)
+                  if not os.path.exists(log_path):
+                      continue
+                  with open(log_path, encoding="utf-8", errors="replace") as f:
+                      for raw in f:
+                          stripped = raw.strip()
+                          if stripped.startswith("w: "):
+                              cleaned = clean_line(stripped)
+                              if cleaned not in seen:
+                                  seen.add(cleaned)
+                                  warnings.append(cleaned)
+              return warnings
 
           lines = [
               f"## ❌ CI Gagal — `{os.environ['REF_NAME']}`",
@@ -187,10 +258,31 @@ jobs:
               "",
               "### 📋 Konteks Ringkas (Siap Copy-Paste ke Agent)",
               "```text",
-              f"Repo: {os.environ['REPO_NAME']} | Branch: {os.environ['REF_NAME']} | Gagal: {slabel}",
+              f"Repo: {repo_name} | Branch: {os.environ['REF_NAME']} | Gagal: {slabel}",
               f"Run: {os.environ['RUN_URL']}",
               trimmed_error,
               "```",
+          ])
+
+          warnings = collect_warnings(os.environ["CI_LOG_DIR"])
+          if warnings:
+              shown = warnings[:30]
+              more_note = f"\n... (+{len(warnings) - len(shown)} warning lainnya di log CI)" if len(warnings) > len(shown) else ""
+              lines.extend([
+                  "",
+                  f"<details><summary>⚠️ Warning Kompiler — {len(warnings)} temuan (Pengingat Non-Mendesak)</summary>",
+                  "",
+                  "```text",
+                  f"Repo: {repo_name} | Branch: {os.environ['REF_NAME']} | Status: CI Gagal ({slabel})",
+                  f"Run: {os.environ['RUN_URL']}",
+                  "Tipe: Warning Kompiler (Non-Mendesak)",
+                  "Catatan: Warning ini terpisah dari error penyebab gagal. Prioritaskan error di atas dulu.",
+                  *shown,
+                  "```" if not more_note else f"{more_note.lstrip()}\n```",
+                  "</details>",
+              ])
+
+          lines.extend([
               "",
               "### 💻 Perintah Lokal Ringan",
               "```powershell",
