@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.3] - 2026-12-22
+
+### Changed
+- Migrasi penuh alur *self-update* lokal ke `com.massbim.core.update.*` (`android-core:v0.5.1`) dengan GitHub REST API + ETag utama dan fallback otomatis `version.json` (skema kanonik 8 field, ADR-05).
+- Sinkronisasi `.github/workflows/ci.yml` dengan `paths-ignore` dokumentasi dan ringkasan warning kompiler non-mendesak.
+
+### Fixed
+- Pengamanan `ShizukuBridge` terpusat: sanitasi input path, timeout `waitFor()`, dan validasi exit code asli beserta unit test (`ShizukuBridgeSafetyTest`).
+- Penambahan tombol batal cadangan pada dialog verifikasi pembaruan dan perbaikan *bottom inset* `NavigationRail` pada layar lebar.
+
 ## [0.9.2] - 2026-12-19
 
 ### Dioptimalkan
