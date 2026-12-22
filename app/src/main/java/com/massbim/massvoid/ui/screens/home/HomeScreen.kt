@@ -16,6 +16,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
@@ -133,15 +134,19 @@ fun HomeScreen(
     val isScanning = scanProgress.phase == ScanPhase.SCANNING
     val showVolumesCard = detectedVolumes.size > 1 || detectedVolumes.any { it.needsSafAccess }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 680.dp
+        val horizontalPadding = if (isWideLayout) 24.dp else 16.dp
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+                .widthIn(max = contentMaxWidth),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "home_header") {
@@ -241,7 +246,7 @@ fun HomeScreen(
                         }
                     }
 
-                    item(key = "capacity_dashboard") {
+                    val capacityCard: @Composable () -> Unit = {
                         StorageCapacityDashboardCard(
                             usedFormatted = LocaleFormatters.formatFileSizeDisplay(context, snapshot.usedBytes),
                             freeFormatted = LocaleFormatters.formatFileSizeDisplay(context, snapshot.freeBytes),
@@ -263,8 +268,7 @@ fun HomeScreen(
                             },
                         )
                     }
-
-                    item(key = "audit_action_or_progress") {
+                    val auditBlock: @Composable () -> Unit = {
                         if (isScanning) {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 LiveScanProgressCard(
@@ -299,11 +303,10 @@ fun HomeScreen(
                             }
                         }
                     }
-
-                    if (oemBatteryAdvice != null) {
-                        item(key = "oem_battery_advice") {
+                    val oemCard: (@Composable () -> Unit)? = oemBatteryAdvice?.let { advice ->
+                        {
                             OemBatteryAdviceCard(
-                                advice = oemBatteryAdvice,
+                                advice = advice,
                                 onOpenBatterySettings = {
                                     val _ = runCatching {
                                         context.startActivity(
@@ -315,9 +318,8 @@ fun HomeScreen(
                             )
                         }
                     }
-
-                    if (showVolumesCard) {
-                        item(key = "detected_volumes") {
+                    val volumesCard: (@Composable () -> Unit)? = if (showVolumesCard) {
+                        {
                             StorageVolumesCard(
                                 volumes = detectedVolumes,
                                 selectedVolumeId = selectedVolumeId,
@@ -331,18 +333,10 @@ fun HomeScreen(
                                 },
                             )
                         }
+                    } else {
+                        null
                     }
-
-                    if (auditResult != null && !isScanning) {
-                        item(key = "space_treemap") {
-                            StorageTreemapCard(
-                                auditResult = auditResult,
-                                onSelectCategory = { selectedCategoryForSheet = it },
-                            )
-                        }
-                    }
-
-                    item(key = "cleanup_history_summary") {
+                    val historyCard: @Composable () -> Unit = {
                         CleanupHistorySummaryCard(
                             reclaimedFormatted = LocaleFormatters.formatFileSizeDisplay(
                                 context,
@@ -351,8 +345,7 @@ fun HomeScreen(
                             sessionCount = summary.sessionCount,
                         )
                     }
-
-                    item(key = "app_storage_stat") {
+                    val appStorageCard: @Composable () -> Unit = {
                         AppStorageUsageCard(
                             allocatedFormatted = LocaleFormatters.formatFileSizeDisplay(
                                 context,
@@ -365,6 +358,56 @@ fun HomeScreen(
                             fileCount = snapshot.appPrivateFileCount,
                             startExpanded = snapshot.hasStoragePermission,
                         )
+                    }
+
+                    if (isWideLayout) {
+                        item(key = "home_wide_overview_grid") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1.1f),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    capacityCard()
+                                    auditBlock()
+                                    oemCard?.invoke()
+                                }
+                                Column(
+                                    modifier = Modifier.weight(0.9f),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    historyCard()
+                                    appStorageCard()
+                                    volumesCard?.invoke()
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "capacity_dashboard") { capacityCard() }
+                        item(key = "audit_action_or_progress") { auditBlock() }
+                        if (oemCard != null) {
+                            item(key = "oem_battery_advice") { oemCard() }
+                        }
+                        if (volumesCard != null) {
+                            item(key = "detected_volumes") { volumesCard() }
+                        }
+                    }
+
+                    if (auditResult != null && !isScanning) {
+                        item(key = "space_treemap") {
+                            StorageTreemapCard(
+                                auditResult = auditResult,
+                                onSelectCategory = { selectedCategoryForSheet = it },
+                            )
+                        }
+                    }
+
+                    if (!isWideLayout) {
+                        item(key = "cleanup_history_summary") { historyCard() }
+                        item(key = "app_storage_stat") { appStorageCard() }
                     }
                 }
             }

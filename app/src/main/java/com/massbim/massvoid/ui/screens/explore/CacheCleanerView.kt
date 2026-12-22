@@ -11,19 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.CleaningServices
@@ -108,55 +102,21 @@ fun CacheCleanerScreen(
         selectedApps.sumOf { it.cacheBytes }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Header Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 920.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButton(
-                onClick = onNavigateBack,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("cache_cleaner_back_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.explore_results_back_desc),
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.cache_cleaner_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.cache_cleaner_subtitle_count,
-                        filteredApps.size,
-                        LocaleFormatters.formatFileSizeDisplay(
-                            context,
-                            session.snapshot.totalReclaimableCacheBytes,
-                        ),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
+    ExploreToolAdaptiveScaffold(
+        title = stringResource(R.string.cache_cleaner_title),
+        subtitle = stringResource(
+            R.string.cache_cleaner_subtitle_count,
+            filteredApps.size,
+            LocaleFormatters.formatFileSizeDisplay(
+                context,
+                session.snapshot.totalReclaimableCacheBytes,
+            ),
+        ),
+        backButtonTag = "cache_cleaner_back_button",
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        subtitleMaxLines = 2,
+        headerActions = {
             Box {
                 IconButton(
                     onClick = { showSortMenu = true },
@@ -201,16 +161,52 @@ fun CacheCleanerScreen(
                     contentDescription = stringResource(R.string.cache_cleaner_refresh_desc),
                 )
             }
-        }
+        },
+        bottomBar = { contentMaxWidth, horizontalPadding ->
+            ExploreToolBottomActionBar(
+                contentMaxWidth = contentMaxWidth,
+                horizontalPadding = horizontalPadding,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.cache_cleaner_bottom_selected, selectedApps.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.cache_cleaner_bottom_cache_size,
+                            LocaleFormatters.formatFileSizeDisplay(context, selectedCacheTotalBytes),
+                        ),
+                        style = MassVoidTextStyles.CapacityCaption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .widthIn(max = 920.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+                val ctaLabelRes = when (session.selectedMode) {
+                    CacheCleanerMode.UNIVERSAL_GUIDED -> R.string.cache_cleaner_cta_universal
+                    CacheCleanerMode.ACCESSIBILITY_BATCH -> {
+                        if (session.snapshot.protectionState.isAccessibilityEnabled) {
+                            R.string.cache_cleaner_cta_batch
+                        } else {
+                            R.string.cache_cleaner_cta_enable_a11y
+                        }
+                    }
+                    CacheCleanerMode.SHIZUKU_BATCH -> R.string.cache_cleaner_cta_shizuku
+                }
+
+                Button(
+                    onClick = actions.onStartPrimaryAction,
+                    enabled = !session.batchState.isRunning && selectedApps.isNotEmpty(),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("cache_primary_execute_button"),
+                ) {
+                    Text(text = stringResource(ctaLabelRes))
+                }
+            }
+        },
+    ) { itemColumns ->
             if (!session.snapshot.hasUsageAccess) {
                 item(key = "usage_access_banner") {
                     CacheUsageAccessBannerCard(onGrantClick = actions.onRequestUsageAccess)
@@ -275,7 +271,7 @@ fun CacheCleanerScreen(
                         onClick = { actions.onSelectMode(CacheCleanerMode.UNIVERSAL_GUIDED) },
                         label = { Text(stringResource(R.string.cache_cleaner_mode_universal)) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cache_mode_universal"),
                     )
                     FilterChip(
@@ -283,7 +279,7 @@ fun CacheCleanerScreen(
                         onClick = { actions.onSelectMode(CacheCleanerMode.ACCESSIBILITY_BATCH) },
                         label = { Text(stringResource(R.string.cache_cleaner_mode_batch)) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cache_mode_batch"),
                     )
                     FilterChip(
@@ -291,7 +287,7 @@ fun CacheCleanerScreen(
                         onClick = { actions.onSelectMode(CacheCleanerMode.SHIZUKU_BATCH) },
                         label = { Text(stringResource(R.string.cache_cleaner_mode_shizuku)) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cache_mode_shizuku"),
                     )
                 }
@@ -334,13 +330,12 @@ fun CacheCleanerScreen(
                             .testTag("cache_cleaner_search_input"),
                     )
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FlexBox(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             config = {
                                 wrap(FlexWrap.Wrap)
                                 columnGap(8.dp)
@@ -351,7 +346,7 @@ fun CacheCleanerScreen(
                                 selected = session.onlyClearableCache,
                                 onClick = { actions.onToggleOnlyClearable(!session.onlyClearableCache) },
                                 label = { Text(stringResource(R.string.cache_cleaner_only_clearable_chip)) },
-                                modifier = Modifier.height(48.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
                             )
                             OutlinedButton(
                                 onClick = {
@@ -362,7 +357,7 @@ fun CacheCleanerScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("cache_select_all_button"),
                             ) {
                                 Text(
@@ -376,13 +371,17 @@ fun CacheCleanerScreen(
                         }
 
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = stringResource(R.string.appcontrol_include_system_apps),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
                             )
                             Switch(
                                 checked = session.includeSystemApps,
@@ -429,73 +428,21 @@ fun CacheCleanerScreen(
                     }
                 }
             } else {
-                items(
-                    items = filteredApps,
-                    key = { it.packageName },
-                ) { app ->
+                adaptiveTwoColumnItems(
+                    itemsList = filteredApps,
+                    columns = itemColumns,
+                    itemKey = { it.packageName },
+                ) { app, itemModifier ->
                     CacheCleanerAppRow(
                         app = app,
                         isSelected = app.packageName in session.selectedPackages,
                         enabled = !session.batchState.isRunning,
                         onToggleSelect = { actions.onTogglePackage(app.packageName) },
                         onOpenInfo = { actions.onOpenSingleAppInfo(app) },
+                        modifier = itemModifier,
                     )
                 }
             }
-        }
-
-        // Bottom Action Bar
-        Surface(
-            tonalElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 920.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.cache_cleaner_bottom_selected, selectedApps.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.cache_cleaner_bottom_cache_size,
-                            LocaleFormatters.formatFileSizeDisplay(context, selectedCacheTotalBytes),
-                        ),
-                        style = MassVoidTextStyles.CapacityCaption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                val ctaLabelRes = when (session.selectedMode) {
-                    CacheCleanerMode.UNIVERSAL_GUIDED -> R.string.cache_cleaner_cta_universal
-                    CacheCleanerMode.ACCESSIBILITY_BATCH -> {
-                        if (session.snapshot.protectionState.isAccessibilityEnabled) {
-                            R.string.cache_cleaner_cta_batch
-                        } else {
-                            R.string.cache_cleaner_cta_enable_a11y
-                        }
-                    }
-                    CacheCleanerMode.SHIZUKU_BATCH -> R.string.cache_cleaner_cta_shizuku
-                }
-
-                Button(
-                    onClick = actions.onStartPrimaryAction,
-                    enabled = !session.batchState.isRunning && selectedApps.isNotEmpty(),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("cache_primary_execute_button"),
-                ) {
-                    Text(text = stringResource(ctaLabelRes))
-                }
-            }
-        }
     }
 }
 
@@ -506,6 +453,7 @@ private fun CacheCleanerAppRow(
     enabled: Boolean,
     onToggleSelect: () -> Unit,
     onOpenInfo: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val appIcon by produceState<ImageBitmap?>(initialValue = null, key1 = app.packageName) {
@@ -519,7 +467,7 @@ private fun CacheCleanerAppRow(
 
     Card(
         onClick = { if (enabled) onToggleSelect() },
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("cache_app_row_${app.packageName}"),
         colors = CardDefaults.cardColors(
@@ -577,14 +525,14 @@ private fun CacheCleanerAppRow(
                     text = app.appLabel,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (app.externalCacheBytes > 0L) {

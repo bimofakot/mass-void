@@ -11,19 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Close
@@ -113,46 +108,14 @@ fun AppControlScreen(
         AppControlAnalyzer.filterAndSort(session)
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Header Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 920.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButton(
-                onClick = onNavigateBack,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("appcontrol_back_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.explore_results_back_desc),
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.appcontrol_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(R.string.appcontrol_subtitle_count, filteredApps.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+    ExploreToolAdaptiveScaffold(
+        title = stringResource(R.string.appcontrol_title),
+        subtitle = stringResource(R.string.appcontrol_subtitle_count, filteredApps.size),
+        backButtonTag = "appcontrol_back_button",
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        listModifier = Modifier.testTag("appcontrol_list"),
+        headerActions = {
             Box {
                 IconButton(
                     onClick = { showSortMenu = true },
@@ -211,17 +174,8 @@ fun AppControlScreen(
                     contentDescription = stringResource(R.string.appcontrol_refresh_desc),
                 )
             }
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .widthIn(max = 920.dp)
-                .testTag("appcontrol_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        },
+    ) { itemColumns ->
             if (!session.snapshot.hasUsageAccess) {
                 item(key = "appcontrol_usage_access_card") {
                     UsageAccessJitBanner(onGrantClick = onRequestUsageAccess)
@@ -300,23 +254,30 @@ fun AppControlScreen(
                     }
 
                     if (session.activeTab == AppControlFilterTab.UNUSED_APPS) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.appcontrol_unused_threshold_label),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            for (days in AppControlUiSession.ALLOWED_UNUSED_THRESHOLDS) {
-                                FilterChip(
-                                    selected = session.unusedThresholdDays == days,
-                                    onClick = { onUnusedThresholdChange(days) },
-                                    label = { Text(stringResource(R.string.explore_threshold_days, days)) },
-                                    modifier = Modifier.testTag("appcontrol_unused_${days}d"),
-                                )
+                            FlexBox(
+                                modifier = Modifier.fillMaxWidth(),
+                                config = {
+                                    wrap(FlexWrap.Wrap)
+                                    gap(8.dp)
+                                },
+                            ) {
+                                for (days in AppControlUiSession.ALLOWED_UNUSED_THRESHOLDS) {
+                                    FilterChip(
+                                        selected = session.unusedThresholdDays == days,
+                                        onClick = { onUnusedThresholdChange(days) },
+                                        label = { Text(stringResource(R.string.explore_threshold_days, days)) },
+                                        modifier = Modifier.testTag("appcontrol_unused_${days}d"),
+                                    )
+                                }
                             }
                         }
                     }
@@ -330,6 +291,9 @@ fun AppControlScreen(
                             text = stringResource(R.string.appcontrol_include_system_apps),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp),
                         )
                         Switch(
                             checked = session.includeSystemApps,
@@ -385,7 +349,7 @@ fun AppControlScreen(
                             if (session.activeTab == AppControlFilterTab.UNUSED_APPS && !session.snapshot.hasUsageAccess) {
                                 Button(
                                     onClick = onRequestUsageAccess,
-                                    modifier = Modifier.height(48.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                 ) {
                                     Text(text = stringResource(R.string.appcontrol_usage_access_cta))
                                 }
@@ -394,10 +358,11 @@ fun AppControlScreen(
                     }
                 }
             } else {
-                items(
-                    items = filteredApps,
-                    key = { it.packageName },
-                ) { app ->
+                adaptiveTwoColumnItems(
+                    itemsList = filteredApps,
+                    columns = itemColumns,
+                    itemKey = { it.packageName },
+                ) { app, itemModifier ->
                     InstalledAppControlCard(
                         app = app,
                         hasUsageAccess = session.snapshot.hasUsageAccess,
@@ -406,10 +371,10 @@ fun AppControlScreen(
                         onShareApk = { onShareApk(app) },
                         onOpenAppInfo = { onOpenAppInfo(app) },
                         onUninstallApp = { onUninstallApp(app) },
+                        modifier = itemModifier,
                     )
                 }
             }
-        }
     }
 }
 
@@ -456,7 +421,7 @@ private fun UsageAccessJitBanner(
             Button(
                 onClick = onGrantClick,
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("appcontrol_grant_usage_access_button"),
             ) {
                 Text(text = stringResource(R.string.appcontrol_usage_access_cta))
@@ -474,6 +439,7 @@ private fun InstalledAppControlCard(
     onShareApk: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onUninstallApp: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val appIconBitmap by produceState<ImageBitmap?>(initialValue = null, app.packageName) {
@@ -490,7 +456,7 @@ private fun InstalledAppControlCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("appcontrol_card_${app.packageName}"),
     ) {
@@ -537,14 +503,14 @@ private fun InstalledAppControlCard(
                         text = app.appLabel,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${app.packageName} • v${app.versionName}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -610,7 +576,7 @@ private fun InstalledAppControlCard(
                     enabled = !isExtracting,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("appcontrol_extract_${app.packageName}"),
                 ) {
                     if (isExtracting) {
@@ -630,7 +596,7 @@ private fun InstalledAppControlCard(
                         text = stringResource(
                             if (app.isSplitApk) R.string.appcontrol_action_extract_bundle else R.string.appcontrol_action_extract,
                         ),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

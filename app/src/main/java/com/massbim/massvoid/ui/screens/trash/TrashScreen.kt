@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
@@ -107,19 +108,24 @@ fun TrashScreen(
         onPauseOrDispose { }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .widthIn(max = 820.dp)
-                .testTag("trash_list"),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 720.dp
+        val horizontalPadding = if (isWideLayout) 24.dp else 20.dp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .widthIn(max = contentMaxWidth)
+                    .testTag("trash_list"),
+                contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
             item(key = "trash_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -293,10 +299,7 @@ fun TrashScreen(
                     }
                 }
 
-                items(
-                    items = trashedItems,
-                    key = { it.id },
-                ) { entity ->
+                val renderTrashCard: @Composable (VoidTrashEntity, Modifier) -> Unit = { entity, cardModifier ->
                     TrashItemCard(
                         entity = entity,
                         isSelected = entity.id in activeSelectedIds,
@@ -319,7 +322,36 @@ fun TrashScreen(
                                 isEmptyAll = false,
                             )
                         },
+                        modifier = cardModifier,
                     )
+                }
+
+                if (isWideLayout) {
+                    val rows = trashedItems.chunked(2)
+                    items(
+                        items = rows,
+                        key = { row -> row.joinToString("_") { it.id.toString() } },
+                    ) { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            for (entity in rowItems) {
+                                renderTrashCard(entity, Modifier.weight(1f))
+                            }
+                            if (rowItems.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
+                    items(
+                        items = trashedItems,
+                        key = { it.id },
+                    ) { entity ->
+                        renderTrashCard(entity, Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
@@ -340,8 +372,8 @@ fun TrashScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 820.dp)
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                            .widthIn(max = contentMaxWidth)
+                            .padding(horizontal = horizontalPadding, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -393,6 +425,7 @@ fun TrashScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -520,6 +553,7 @@ private fun TrashItemCard(
     onToggleSelect: () -> Unit,
     onRestore: () -> Unit,
     onRequestPermanentDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val fileName = remember(entity.originalPath) {
@@ -542,7 +576,7 @@ private fun TrashItemCard(
             width = if (isSelected) 1.5.dp else 1.dp,
             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("trash_item_${entity.uuidName}"),
     ) {
@@ -605,19 +639,22 @@ private fun TrashItemCard(
                         text = fileName,
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = WhitelistMatcher.formatConcisePath(entity.originalPath),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlexBox(
+                        modifier = Modifier.fillMaxWidth(),
+                        config = {
+                            wrap(FlexWrap.Wrap)
+                            gap(8.dp)
+                        },
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,

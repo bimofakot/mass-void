@@ -4,11 +4,11 @@
     <!-- Navigasi Utama -->
     <string name="nav_home">Beranda</string>
     <string name="nav_explore">Jelajah &amp; Alat</string>
-    <string name="nav_trash">Trash</string>
+    <string name="nav_trash">Sampah</string>
     <string name="nav_settings">Pengaturan</string>
 
     <!-- Onboarding & Persetujuan Awal -->
-    <string name="consent_badge">Open-Source • Tanpa Iklan</string>
+    <string name="consent_badge">Sumber Terbuka • Tanpa Iklan</string>
     <string name="consent_title">Bersihkan ruang dengan tenang &amp; transparan</string>
     <string name="consent_subtitle">Ringan, tanpa pelacak, dan semua file tetap di perangkatmu.</string>
     <string name="consent_promise_offline_title">100% Lokal &amp; Pribadi</string>
@@ -16,14 +16,14 @@
     <string name="consent_promise_honest_title">Ukuran Apa Adanya</string>
     <string name="consent_promise_honest_desc">Angka kapasitas dihitung jujur sesuai data perangkat.</string>
     <string name="consent_promise_safe_title">Aman untuk Pemula</string>
-    <string name="consent_promise_safe_desc">File penting terlindungi dan bisa dipulihkan dari Trash.</string>
+    <string name="consent_promise_safe_desc">File penting terlindungi dan bisa dipulihkan dari Sampah.</string>
     <string name="consent_cta_agree">Setuju &amp; Mulai</string>
     <string name="consent_footer_note">Lisensi GPL-3.0 • Massbim Dev</string>
 
     <!-- Izin Penyimpanan JIT -->
     <string name="perm_badge">Langkah Opsional</string>
     <string name="perm_title">Izinkan akses file</string>
-    <string name="perm_subtitle_api30">Dibutuhkan agar Mass Void bisa memindai file sampah, duplikat, dan memulihkan Trash di perangkatmu.</string>
+    <string name="perm_subtitle_api30">Dibutuhkan agar Mass Void bisa memindai file sampah, duplikat, dan memulihkan Sampah di perangkatmu.</string>
     <string name="perm_subtitle_legacy">Dibutuhkan agar Mass Void bisa memeriksa ukuran file dan membersihkan sampah lokal.</string>
     <string name="perm_point_1">Hanya diakses saat kamu memulai pemindaian.</string>
     <string name="perm_point_2">Bisa diaktifkan nanti kapan saja dari Beranda.</string>
@@ -67,11 +67,11 @@
     <string name="explore_upcoming_header">Modul Lanjutan</string>
 
     <!-- Trash -->
-    <string name="trash_title">Trash</string>
-    <string name="trash_subtitle">Brankas pemulihan lokal (.massvoid_trash)</string>
-    <string name="trash_empty_title">Trash masih kosong</string>
-    <string name="trash_empty_desc">Berkas yang kamu pindahkan ke Trash akan disimpan aman selama %1$d hari sebelum Auto-Purge otomatis membersihkannya.</string>
-    <string name="trash_upcoming_header">Rencana Fitur Trash</string>
+    <string name="trash_title">Sampah</string>
+    <string name="trash_subtitle">Ruang pemulihan lokal (.massvoid_trash)</string>
+    <string name="trash_empty_title">Sampah masih kosong</string>
+    <string name="trash_empty_desc">Berkas yang kamu pindahkan ke Sampah akan disimpan aman selama %1$d hari sebelum Hapus Otomatis membersihkannya.</string>
+    <string name="trash_upcoming_header">Rencana Fitur Sampah</string>
 
     <!-- Bottom Sheet Preview Modul -->
     <string name="module_sheet_target">Target Rilis: %1$s</string>
@@ -80,19 +80,19 @@
 
     <!-- Pengaturan -->
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_subtitle">Tampilan, perlindungan Whitelist, &amp; info proyek</string>
-    <string name="settings_section_whitelist">Perlindungan Folder (Whitelist)</string>
-    <string name="settings_whitelist_title">Daftar Whitelist</string>
+    <string name="settings_subtitle">Tampilan, perlindungan folder, &amp; info proyek</string>
+    <string name="settings_section_whitelist">Perlindungan Folder (Daftar Pengecualian)</string>
+    <string name="settings_whitelist_title">Daftar Pengecualian</string>
     <string name="settings_whitelist_desc_empty">Belum ada folder yang dikecualikan dari pemindaian</string>
     <string name="settings_whitelist_desc_count">%1$d folder dilindungi dari pembersihan</string>
-    <string name="settings_whitelist_open_desc">Buka halaman pengelolaan Daftar Whitelist</string>
+    <string name="settings_whitelist_open_desc">Buka halaman pengelolaan Daftar Pengecualian</string>
     <string name="settings_section_appearance">Tampilan &amp; Tema</string>
     <string name="settings_theme_mode_label">Mode Tema</string>
     <string name="settings_theme_system">Ikuti Sistem</string>
     <string name="settings_theme_light">Terang</string>
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_dynamic_color_title">Dynamic Color (Material You)</string>
-    <string name="settings_dynamic_color_desc">Ikuti palet wallpaper perangkat (Android 12+). Default nonaktif agar identitas Tactile Clean Utility terjaga.</string>
+    <string name="settings_dynamic_color_desc">Ikuti warna wallpaper perangkat (Android 12+). Bawaan nonaktif agar tampilan khas Mass Void terjaga.</string>
     <string name="settings_section_about">Tentang Mass Void</string>
     <string name="settings_version_badge">Versi %1$s (Build %2$d)</string>
     <string name="settings_dev_info">Dikembangkan oleh Massbim Dev • Lisensi GPL-3.0</string>
@@ -101,22 +101,22 @@
     <string name="settings_github_action">Buka Repositori GitHub</string>
 
     <!-- Daftar Whitelist -->
-    <string name="whitelist_title">Daftar Whitelist</string>
-    <string name="whitelist_subtitle">Folder di sini dikecualikan dari Scan &amp; pembersihan</string>
+    <string name="whitelist_title">Daftar Pengecualian</string>
+    <string name="whitelist_subtitle">Folder di sini dikecualikan dari pemindaian &amp; pembersihan</string>
     <string name="whitelist_back_desc">Kembali ke Pengaturan</string>
     <string name="whitelist_add_folder">Tambah Folder</string>
-    <string name="whitelist_empty_title">Belum ada folder di Whitelist</string>
+    <string name="whitelist_empty_title">Belum ada folder yang dikecualikan</string>
     <string name="whitelist_empty_desc">Lindungi folder foto penting, dokumen kerja, atau unduhan pribadi hanya dengan memilih foldernya—tanpa perlu mengetik path manual.</string>
     <string name="whitelist_badge_saf">SAF Terhubung</string>
     <string name="whitelist_badge_local">Path Lokal</string>
-    <string name="whitelist_remove_desc">Hapus %1$s dari Whitelist</string>
-    <string name="whitelist_remove_dialog_title">Hapus dari Whitelist?</string>
-    <string name="whitelist_remove_dialog_body">Folder \"%1$s\" tidak lagi dikecualikan secara otomatis saat fitur Scan berjalan nanti. File di perangkatmu tidak akan dihapus.</string>
+    <string name="whitelist_remove_desc">Hapus %1$s dari Daftar Pengecualian</string>
+    <string name="whitelist_remove_dialog_title">Hapus dari Daftar Pengecualian?</string>
+    <string name="whitelist_remove_dialog_body">Folder \"%1$s\" tidak lagi dikecualikan secara otomatis saat pemindaian berjalan. File di perangkatmu tidak akan dihapus.</string>
     <string name="whitelist_remove_confirm">Hapus</string>
     <string name="whitelist_remove_cancel">Batal</string>
-    <string name="whitelist_added_snackbar">Folder \"%1$s\" ditambahkan ke Whitelist</string>
-    <string name="whitelist_duplicate_snackbar">Folder \"%1$s\" sudah ada di Whitelist</string>
-    <string name="whitelist_removed_snackbar">Folder \"%1$s\" dihapus dari Whitelist</string>
+    <string name="whitelist_added_snackbar">Folder \"%1$s\" ditambahkan ke Daftar Pengecualian</string>
+    <string name="whitelist_duplicate_snackbar">Folder \"%1$s\" sudah ada di Daftar Pengecualian</string>
+    <string name="whitelist_removed_snackbar">Folder \"%1$s\" dihapus dari Daftar Pengecualian</string>
     <string name="whitelist_saf_unresolvable">Folder yang dipilih tidak dapat dipetakan ke jalur penyimpanan lokal</string>
 
     <!-- Pemilih Folder Internal (Fallback Custom ROM Debloat) -->
@@ -135,11 +135,11 @@
     <!-- Audit Ruang, Treemap, Volume, OEM Battery, & Foreground Service (v0.3.0) -->
     <string name="home_audit_cta">Audit Ruang Penyimpanan</string>
     <string name="home_audit_rescan_cta">Audit Ulang Ruang</string>
-    <string name="home_audit_stop_cta">Hentikan Scan</string>
+    <string name="home_audit_stop_cta">Hentikan Pemindaian</string>
     <string name="home_audit_scanning_title">Memindai ruang penyimpanan…</string>
     <string name="home_audit_files_checked">%1$d file diperiksa</string>
     <string name="home_audit_speed_fps">%1$.1f file/detik</string>
-    <string name="home_audit_eta_calculating">Menghitung ETA…</string>
+    <string name="home_audit_eta_calculating">Menghitung perkiraan waktu…</string>
     <string name="home_audit_eta_seconds">Sisa waktu ~%1$d dtk</string>
     <string name="home_audit_eta_minutes">Sisa waktu ~%1$d mnt %2$d dtk</string>
     <string name="home_audit_current_folder">Folder aktif: %1$s</string>
@@ -154,10 +154,10 @@
     <string name="home_volume_used_of">%1$s terpakai dari %2$s</string>
     <string name="home_oem_battery_dismiss">Tutup</string>
     <string name="home_oem_battery_action">Buka Setelan Baterai</string>
-    <string name="home_treemap_title">Peta Ruang Interaktif (Treemap)</string>
-    <string name="home_treemap_subtitle">Proporsi ukuran blok disk nyata. Ketuk blok kategori untuk melihat folder teratas.</string>
+    <string name="home_treemap_title">Peta Ruang Interaktif</string>
+    <string name="home_treemap_subtitle">Proporsi ukuran ruang disk nyata. Ketuk blok kategori untuk melihat folder teratas.</string>
     <string name="home_treemap_empty">Belum ada file terukur pada volume ini atau akses penyimpanan masih terbatas.</string>
-    <string name="home_treemap_summary_line">%1$d file • %2$s (blok disk)</string>
+    <string name="home_treemap_summary_line">%1$d file • %2$s (ruang disk)</string>
     <string name="home_treemap_sheet_folders_header">Folder Teratas di Kategori Ini</string>
     <string name="home_treemap_sheet_empty_folders">File berada langsung di akar kategori ini.</string>
     <string name="home_treemap_sheet_close">Tutup</string>
@@ -169,11 +169,11 @@
 
     <!-- Jelajah & Alat, Pemindai Sampah Aman, Messenger Cleaner, Duplikat, APK, Screenshot, & CorpseFinder -->
     <string name="explore_active_tools_header">Alat Pemindai Aktif (v%1$s)</string>
-    <string name="explore_scan_all_cta">Scan Sampah &amp; Messenger Cepat</string>
+    <string name="explore_scan_all_cta">Pindai Sampah &amp; Messenger Cepat</string>
     <string name="explore_tool_safe_junk_title">Sampah Aman &amp; Temp</string>
-    <string name="explore_tool_safe_junk_desc">.thumbnails, file temp (&gt;10 mnt), 0 Byte, folder kosong, &amp; residu .trashed-*</string>
-    <string name="explore_tool_messenger_title">Messenger Cleaner</string>
-    <string name="explore_tool_messenger_desc">WA Pribadi, WA Business, &amp; Telegram (Voice Notes, Stickers, Status, &amp; Sent/)</string>
+    <string name="explore_tool_safe_junk_desc">.thumbnails, file sementara (&gt;10 mnt), 0 Byte, folder kosong, &amp; residu .trashed-*</string>
+    <string name="explore_tool_messenger_title">Pembersih Messenger</string>
+    <string name="explore_tool_messenger_desc">WA Pribadi, WA Business, &amp; Telegram (Pesan Suara, Stiker, Status, &amp; Sent/)</string>
     <string name="explore_tool_large_old_title">File Besar &amp; Lama</string>
     <string name="explore_tool_large_old_desc">Deteksi berkas berukuran besar (&gt;= 50 MB) atau lama tidak disentuh (&gt;= 180 hari)</string>
     <string name="explore_tool_nomedia_title">Auditor .nomedia</string>
@@ -182,24 +182,24 @@
     <string name="explore_tool_duplicate_desc">Hashing progresif 3-tahap (48 KB → SHA-256) dengan kunci salinan asli DCIM/Camera</string>
     <string name="explore_tool_similar_title">Foto Mirip &amp; Buram</string>
     <string name="explore_tool_similar_desc">Deteksi foto burst mirip (dHash64) &amp; foto kurang fokus hemat memori</string>
-    <string name="explore_tool_apk_title">Smart APK Manager</string>
-    <string name="explore_tool_apk_desc">Audit berkas .apk terpasang vs belum terpasang beserta versi &amp; status OEM</string>
-    <string name="explore_tool_screenshot_title">Screenshot Manager</string>
+    <string name="explore_tool_apk_title">Kelola APK</string>
+    <string name="explore_tool_apk_desc">Periksa berkas .apk terpasang vs belum terpasang beserta versi &amp; status OEM</string>
+    <string name="explore_tool_screenshot_title">Kelola Tangkapan Layar</string>
     <string name="explore_tool_screenshot_desc">Kelola tangkapan layar lintas merk HP dengan pratinjau grid &amp; filter umur</string>
-    <string name="explore_tool_corpse_title">CorpseFinder</string>
+    <string name="explore_tool_corpse_title">Sisa Folder Aplikasi</string>
     <string name="explore_tool_corpse_desc">Temukan sisa folder aplikasi terhapus di penyimpanan publik &amp; opsi Shizuku</string>
     <string name="explore_tool_swiper_title">Swipe Declutter</string>
-    <string name="explore_tool_swiper_desc">Tinjau foto cepat dengan gestur geser kanan (simpan) atau kiri (Trash) &amp; Undo instan</string>
+    <string name="explore_tool_swiper_desc">Tinjau foto cepat dengan gestur geser kanan (simpan) atau kiri (Sampah) &amp; urungkan instan</string>
     <string name="explore_tool_squeezer_title">Media Squeezer</string>
-    <string name="explore_tool_squeezer_desc">Kompres foto hemat ruang dengan penjagaan EXIF, Motion Photo, &amp; Ultra HDR Gainmap</string>
-    <string name="explore_tool_appcontrol_title">AppControl &amp; APK Extractor</string>
+    <string name="explore_tool_squeezer_desc">Kompres foto hemat ruang dengan menjaga EXIF, Motion Photo, &amp; Ultra HDR</string>
+    <string name="explore_tool_appcontrol_title">Kelola Aplikasi &amp; Ekstrak APK</string>
     <string name="explore_tool_appcontrol_desc">Ekstrak Single/Split APK (.apks) ke Download &amp; deteksi aplikasi jarang dipakai</string>
-    <string name="explore_tool_cache_cleaner_title">App Cache Cleaner</string>
+    <string name="explore_tool_cache_cleaner_title">Pembersih Cache Aplikasi</string>
     <string name="explore_tool_cache_cleaner_desc">Audit cache asli (StorageStatsManager) + Mode Universal &amp; Batch Aksesibilitas / Shizuku</string>
     <string name="explore_tool_active_badge">Aktif</string>
     <string name="explore_results_back_desc">Kembali ke daftar alat</string>
     <string name="explore_scanning_title">Memindai %1$s…</string>
-    <string name="explore_scanning_desc">Menghormati Whitelist, masa tenggang 10 menit, dan blok disk nyata.</string>
+    <string name="explore_scanning_desc">Menghormati Daftar Pengecualian, masa tenggang 10 menit, dan ruang disk nyata.</string>
     <string name="explore_zone_safe_title">Zona Aman (Terpilih Otomatis)</string>
     <string name="explore_zone_safe_desc">Residu aman yang tercentang otomatis. Tetap bisa kamu cek atau batalkan kapan saja.</string>
     <string name="explore_zone_review_title">Zona Tinjau Dulu (Perlu Cek Manual)</string>
@@ -231,14 +231,14 @@
     <string name="explore_select_clear">Kosongkan</string>
     <string name="explore_item_menu_desc">Menu opsi untuk %1$s</string>
     <string name="explore_menu_preview">Pratinjau Detail</string>
-    <string name="explore_menu_whitelist_folder">Lindungi Folder ke Whitelist</string>
+    <string name="explore_menu_whitelist_folder">Lindungi ke Daftar Pengecualian</string>
     <string name="explore_menu_select_folder">Pilih Semua di Folder Ini</string>
     <string name="explore_empty_results_title">Tidak ada temuan di kategori ini</string>
-    <string name="explore_empty_results_desc">Penyimpananmu bersih dari kategori ini, atau folder terkait sedang dilindungi Whitelist.</string>
+    <string name="explore_empty_results_desc">Penyimpananmu bersih dari kategori ini, atau folder terkait ada di Daftar Pengecualian.</string>
     <string name="explore_empty_filter_title">Tidak ada hasil yang cocok</string>
     <string name="explore_empty_filter_desc">Ubah kata kunci pencarian atau setel ulang filter untuk melihat item lainnya.</string>
     <string name="explore_reset_filter">Setel Ulang Filter</string>
-    <string name="explore_error_retry">Coba Scan Lagi</string>
+    <string name="explore_error_retry">Coba Pindai Lagi</string>
     <string name="explore_large_threshold_label">Ambang Ukuran:</string>
     <string name="explore_old_threshold_label">Ambang Umur:</string>
     <string name="explore_threshold_mb">%1$d MB</string>
@@ -246,16 +246,16 @@
     <string name="explore_bottom_selected_count">%1$d item siap bersih</string>
     <string name="explore_bottom_cta">Bersihkan (%1$s)</string>
     <string name="explore_audit_dialog_title">Ringkasan Audit Siap Bersih</string>
-    <string name="explore_audit_dialog_body">Kamu memilih %1$d item (%2$s blok disk fisik): %3$d dari Zona Aman dan %4$d dari Zona Tinjau Dulu.</string>
+    <string name="explore_audit_dialog_body">Kamu memilih %1$d item (%2$s ruang disk fisik): %3$d dari Zona Aman dan %4$d dari Zona Tinjau Dulu.</string>
     <string name="explore_audit_dialog_close">Mengerti</string>
-    <string name="explore_whitelist_protected_snackbar">Folder \"%1$s\" dilindungi ke Whitelist dan dikeluarkan dari hasil</string>
+    <string name="explore_whitelist_protected_snackbar">Folder \"%1$s\" masuk Daftar Pengecualian dan dikeluarkan dari hasil</string>
     <string name="explore_folder_selected_snackbar">%1$d item dalam folder \"%2$s\" dipilih</string>
-    <string name="explore_preview_title">Pratinjau In-App Aman</string>
+    <string name="explore_preview_title">Pratinjau Aman</string>
     <string name="explore_preview_disk_size">Ukuran Blok Fisik</string>
     <string name="explore_preview_logical_size">Ukuran Logis</string>
     <string name="explore_preview_modified">Terakhir Diubah</string>
     <string name="explore_preview_path">Lokasi Lengkap</string>
-    <string name="explore_preview_audio_play">Putar Voice Note</string>
+    <string name="explore_preview_audio_play">Putar Pesan Suara</string>
     <string name="explore_preview_audio_pause">Jeda Audio</string>
     <string name="explore_preview_audio_error">Audio tidak dapat diputar di perangkat ini.</string>
     <string name="explore_preview_image_error">Pratinjau gambar tidak tersedia.</string>
@@ -271,7 +271,7 @@
     <string name="settings_check_update_available">Tersedia versi baru: %1$s</string>
     <string name="settings_check_update_offline">Gagal memeriksa: %1$s</string>
     <string name="update_dialog_available_title">Pembaruan Tersedia</string>
-    <string name="update_dialog_changelog_label">Catatan Rilis (Changelog)</string>
+    <string name="update_dialog_changelog_label">Catatan Rilis</string>
     <string name="update_dialog_changelog_fallback">Peningkatan stabilitas dan keamanan Mass Void.</string>
     <string name="update_dialog_download_install">Unduh &amp; Pasang</string>
     <string name="update_dialog_later">Nanti Saja</string>
@@ -294,29 +294,29 @@
     <string name="cleanup_confirm_paths_header">Ringkasan Lokasi Asli</string>
     <string name="cleanup_confirm_more_paths">+ %1$d berkas lainnya</string>
     <string name="cleanup_confirm_mode_header">Metode Pembersihan</string>
-    <string name="cleanup_mode_trash_title">Pindahkan ke Trash (Default)</string>
-    <string name="cleanup_mode_trash_desc">Disimpan aman di brankas lokal / MediaStore dan bisa dipulihkan sebelum Auto-Purge (%1$d hari).</string>
+    <string name="cleanup_mode_trash_title">Pindahkan ke Sampah (Bawaan)</string>
+    <string name="cleanup_mode_trash_desc">Disimpan aman di ruang lokal / MediaStore dan bisa dipulihkan sebelum Hapus Otomatis (%1$d hari).</string>
     <string name="cleanup_mode_permanent_title">Hapus Permanen</string>
-    <string name="cleanup_mode_permanent_desc">Langsung menghapus berkas dari penyimpanan tanpa masuk Trash.</string>
-    <string name="cleanup_mode_permanent_warning">Perhatian: Berkas yang dihapus permanen tidak dapat dipulihkan lagi lewat tab Trash.</string>
-    <string name="cleanup_confirm_action_trash">Pindahkan ke Trash</string>
+    <string name="cleanup_mode_permanent_desc">Langsung menghapus berkas dari penyimpanan tanpa masuk Sampah.</string>
+    <string name="cleanup_mode_permanent_warning">Perhatian: Berkas yang dihapus permanen tidak dapat dipulihkan lagi lewat tab Sampah.</string>
+    <string name="cleanup_confirm_action_trash">Pindahkan ke Sampah</string>
     <string name="cleanup_confirm_action_permanent">Hapus Permanen</string>
     <string name="cleanup_confirm_cancel">Batal</string>
-    <string name="cleanup_snackbar_trashed">%1$d item (%2$s) dipindahkan ke Trash</string>
+    <string name="cleanup_snackbar_trashed">%1$d item (%2$s) dipindahkan ke Sampah</string>
     <string name="cleanup_snackbar_permanent">%1$d item (%2$s) dihapus permanen</string>
     <string name="cleanup_snackbar_partial">%1$d item (%2$s) berhasil diproses (%3$d dilewati/batal)</string>
     <string name="cleanup_snackbar_cancelled">Tidak ada item yang disetujui atau dipindahkan</string>
     <string name="cleanup_snackbar_all_stale">Semua item terpilih sudah berubah. Silakan pindai ulang.</string>
 
-    <string name="trash_notif_channel_name">Ringkasan Pembersihan &amp; Trash</string>
-    <string name="trash_notif_channel_desc">Notifikasi ringkas saat berkas dipindahkan ke Trash atau dibersihkan.</string>
+    <string name="trash_notif_channel_name">Ringkasan Pembersihan &amp; Sampah</string>
+    <string name="trash_notif_channel_desc">Notifikasi ringkas saat berkas dipindahkan ke Sampah atau dibersihkan.</string>
     <string name="trash_notif_title">Pembersihan Mass Void selesai</string>
-    <string name="trash_notif_body_trashed">%1$d item (%2$s) dipindahkan aman ke Trash.</string>
+    <string name="trash_notif_body_trashed">%1$d item (%2$s) dipindahkan aman ke Sampah.</string>
     <string name="trash_notif_body_permanent">%1$d item (%2$s) dihapus permanen.</string>
 
-    <string name="trash_retention_pill">Auto-Purge terjadwal: tiap %1$d hari</string>
+    <string name="trash_retention_pill">Hapus Otomatis terjadwal: tiap %1$d hari</string>
     <string name="trash_summary_count_size">%1$d item • %2$s</string>
-    <string name="trash_empty_all_cta">Kosongkan Trash</string>
+    <string name="trash_empty_all_cta">Kosongkan Sampah</string>
     <string name="trash_select_all">Pilih Semua</string>
     <string name="trash_clear_selection">Batal Pilih</string>
     <string name="trash_restore_action">Pulihkan</string>
@@ -324,26 +324,26 @@
     <string name="trash_delete_forever_action">Hapus Permanen</string>
     <string name="trash_delete_selected">Hapus (%1$d)</string>
     <string name="trash_tier_mediastore">MediaStore</string>
-    <string name="trash_tier_private">Brankas Lokal</string>
+    <string name="trash_tier_private">Ruang Lokal</string>
     <string name="trash_days_remaining">Sisa %1$d hari</string>
     <string name="trash_expiring_today">Segera dihapus otomatis</string>
-    <string name="trash_recovery_title">Ditemukan Cadangan Trash Sebelumnya</string>
-    <string name="trash_recovery_desc">Ditemukan %1$d berkas (%2$s) di .trash_manifest.json yang belum tercatat di daftar Trash aplikasi.</string>
-    <string name="trash_recovery_cta">Pulihkan Daftar Trash</string>
-    <string name="trash_recovery_success">%1$d catatan Trash dipulihkan dari manifest</string>
+    <string name="trash_recovery_title">Ditemukan Cadangan Sampah Sebelumnya</string>
+    <string name="trash_recovery_desc">Ditemukan %1$d berkas (%2$s) di .trash_manifest.json yang belum tercatat di daftar Sampah aplikasi.</string>
+    <string name="trash_recovery_cta">Pulihkan Daftar Sampah</string>
+    <string name="trash_recovery_success">%1$d catatan Sampah dipulihkan dari cadangan</string>
     <string name="trash_restore_success">%1$d item (%2$s) dipulihkan ke lokasi asalnya</string>
     <string name="trash_restore_partial">%1$d item (%2$s) dipulihkan (%3$d gagal atau batal)</string>
-    <string name="trash_purge_success">%1$d item (%2$s) dihapus permanen dari Trash</string>
+    <string name="trash_purge_success">%1$d item (%2$s) dihapus permanen dari Sampah</string>
     <string name="trash_purge_partial">%1$d item (%2$s) dihapus permanen (%3$d gagal atau batal)</string>
-    <string name="trash_confirm_purge_title">Hapus Permanen dari Trash?</string>
+    <string name="trash_confirm_purge_title">Hapus Permanen dari Sampah?</string>
     <string name="trash_confirm_purge_body">%1$d item (%2$s) akan dihapus permanen dan tidak dapat dipulihkan lagi.</string>
-    <string name="trash_confirm_purge_all_body">Seluruh %1$d item di Trash (%2$s) akan dihapus permanen dan tidak bisa dikembalikan.</string>
+    <string name="trash_confirm_purge_all_body">Seluruh %1$d item di Sampah (%2$s) akan dihapus permanen dan tidak bisa dikembalikan.</string>
 
-    <string name="settings_section_trash_retention">Retensi Auto-Purge Trash</string>
-    <string name="settings_trash_retention_desc">Item di dalam Trash akan dihapus permanen otomatis oleh WorkManager setelah melewati batas hari aman berikut.</string>
+    <string name="settings_section_trash_retention">Masa Simpan Sampah</string>
+    <string name="settings_trash_retention_desc">Item di dalam Sampah akan dihapus permanen otomatis oleh sistem setelah melewati batas hari aman berikut.</string>
     <string name="settings_trash_retention_days">%1$d hari</string>
-    <string name="settings_trash_retention_days_default">%1$d hari (Default)</string>
-    <string name="settings_trash_retention_updated">Retensi Auto-Purge Trash diubah ke %1$d hari</string>
+    <string name="settings_trash_retention_days_default">%1$d hari (Bawaan)</string>
+    <string name="settings_trash_retention_updated">Masa simpan Sampah diubah ke %1$d hari</string>
 
     <!-- Alat Utilitas v0.7.0: Umum -->
     <string name="v07_volume_unavailable">Volume penyimpanan belum siap atau tidak terbaca.</string>
@@ -359,24 +359,24 @@
     <string name="swiper_rescan_desc">Pindai ulang daftar media</string>
     <string name="swiper_filter_all">Semua Media</string>
     <string name="swiper_filter_camera">Kamera</string>
-    <string name="swiper_filter_screenshots">Screenshot</string>
+    <string name="swiper_filter_screenshots">Tangkapan Layar</string>
     <string name="swiper_filter_messenger">Messenger</string>
-    <string name="swiper_queue_pill">Antrean Trash: %1$d (%2$s)</string>
+    <string name="swiper_queue_pill">Antrean Sampah: %1$d (%2$s)</string>
     <string name="swiper_protect_folder_short">Lindungi</string>
     <string name="swiper_process_trash_cta">Bersihkan %1$d Item (%2$s)</string>
     <string name="swiper_stamp_keep">SIMPAN</string>
-    <string name="swiper_stamp_trash">TRASH</string>
-    <string name="swiper_action_undo">Undo</string>
-    <string name="swiper_action_trash">Tandai ke Trash</string>
+    <string name="swiper_stamp_trash">SAMPAH</string>
+    <string name="swiper_action_undo">Urungkan</string>
+    <string name="swiper_action_trash">Tandai ke Sampah</string>
     <string name="swiper_action_skip">Lewati</string>
     <string name="swiper_action_keep">Simpan</string>
     <string name="swiper_action_reset">Ulangi Sesi</string>
     <string name="swiper_inspector_title">Detail Media Aktif</string>
     <string name="swiper_session_summary_title">Ringkasan Sesi</string>
     <string name="swiper_summary_kept">Disimpan: %1$d item</string>
-    <string name="swiper_gesture_hint">Geser kanan untuk simpan, geser kiri untuk tandai Trash, atau pakai Undo kapan saja.</string>
+    <string name="swiper_gesture_hint">Geser kanan untuk simpan, geser kiri untuk tandai Sampah, atau urungkan kapan saja.</string>
     <string name="swiper_completed_title">Semua Media Sudah Ditinjau!</string>
-    <string name="swiper_completed_desc">Kamu menyimpan %1$d media dan menandai %2$d media (%3$s) ke antrean Trash.</string>
+    <string name="swiper_completed_desc">Kamu menyimpan %1$d media dan menandai %2$d media (%3$s) ke antrean Sampah.</string>
     <string name="swiper_empty_title">Tidak ada media di filter ini</string>
     <string name="swiper_empty_desc">Coba ganti filter sumber media atau pindai ulang setelah menambahkan foto baru.</string>
 
@@ -391,18 +391,18 @@
     <string name="squeezer_preset_max">Hemat Maksimal (70%)</string>
     <string name="squeezer_protect_hdr_motion_title">Lindungi Motion Photo &amp; Ultra HDR</string>
     <string name="squeezer_protect_hdr_motion_desc">Kunci Motion Photo agar klip videonya tidak hilang. Ultra HDR Gainmap tetap dipertahankan di Android 14+.</string>
-    <string name="squeezer_backup_trash_title">Cadangkan Asli ke Safe Trash</string>
-    <string name="squeezer_backup_trash_desc">Salin foto asli ke brankas Trash sebelum ditimpa agar bisa di-Restore kapan saja.</string>
+    <string name="squeezer_backup_trash_title">Cadangkan Asli ke Sampah</string>
+    <string name="squeezer_backup_trash_desc">Salin foto asli ke ruang Sampah sebelum ditimpa agar bisa dipulihkan kapan saja.</string>
     <string name="squeezer_filter_ready">Siap Kompres</string>
     <string name="squeezer_filter_protected">Terkunci Aman</string>
     <string name="squeezer_select_all_ready">Pilih Siap Kompres</string>
     <string name="squeezer_empty_title">Tidak ada foto yang cocok</string>
-    <string name="squeezer_empty_desc">Belum ada foto beresolusi tinggi yang ditemukan atau semua folder dilindungi Whitelist.</string>
+    <string name="squeezer_empty_desc">Belum ada foto beresolusi tinggi yang ditemukan atau semua folder ada di Daftar Pengecualian.</string>
     <string name="squeezer_bottom_selected">%1$d foto dipilih</string>
     <string name="squeezer_bottom_original_size">Ukuran asli: %1$s</string>
     <string name="squeezer_execute_cta">Kompres Sekarang</string>
     <string name="squeezer_summary_title">Kompresi Selesai: %1$d Foto Dihemat %2$s</string>
-    <string name="squeezer_summary_detail">Dilewati optimal: %1$d • Terkunci aman: %2$d • Backup ke Trash: %3$d</string>
+    <string name="squeezer_summary_detail">Dilewati optimal: %1$d • Terkunci aman: %2$d • Cadangan ke Sampah: %3$d</string>
     <string name="squeezer_badge_locked_desc">Terkunci untuk keamanan metadata</string>
     <string name="squeezer_badge_motion_locked">Motion Photo (Terkunci)</string>
     <string name="squeezer_badge_ultrahdr_preserved">Ultra HDR (Gainmap Terjaga)</string>
@@ -412,7 +412,7 @@
     <string name="squeezer_snackbar_no_savings">Foto terpilih sudah optimal atau tidak memberikan penghematan ruang.</string>
 
     <!-- AppControl, APK Extractor, & Unused Apps Detector (v0.7.0) -->
-    <string name="appcontrol_title">AppControl &amp; APK Extractor</string>
+    <string name="appcontrol_title">Kelola Aplikasi &amp; Ekstrak APK</string>
     <string name="appcontrol_subtitle_count">%1$d aplikasi terpasang</string>
     <string name="appcontrol_sort_largest">Ukuran Terbesar</string>
     <string name="appcontrol_sort_least_used">Paling Jarang Dipakai</string>
@@ -453,7 +453,7 @@
     <!-- Dual-Mode App Cache Cleaner (v0.8.0) -->
     <string name="cache_cleaner_a11y_service_label">Mass Void Cache Cleaner (Mode Batch)</string>
     <string name="cache_cleaner_a11y_service_desc">Membantu mengetuk tombol \"Hapus cache\" secara bertahap pada layar Info Aplikasi saat kamu memulai Mode Batch di Mass Void. Tidak pernah mengetuk \"Hapus data\" dan otomatis berhenti dalam 15 detik.</string>
-    <string name="cache_cleaner_title">App Cache Cleaner</string>
+    <string name="cache_cleaner_title">Pembersih Cache Aplikasi</string>
     <string name="cache_cleaner_subtitle_count">%1$d aplikasi • Total cache: %2$s</string>
     <string name="cache_cleaner_refresh_desc">Muat ulang ukuran cache aplikasi</string>
     <string name="cache_cleaner_sort_largest">Cache Terbesar</string>
@@ -496,7 +496,7 @@
     <string name="cache_cleaner_cta_enable_a11y">Aktifkan Aksesibilitas</string>
     <string name="cache_cleaner_cta_shizuku">Trim via Shizuku</string>
     <string name="cache_cleaner_summary_title">Sesi Cache Cleaner Selesai</string>
-    <string name="cache_cleaner_summary_desc">Diproses: %1$d aplikasi • Berhasil: %2$d • Timeout 15 dtk: %3$d • Dihemat: %4$s</string>
+    <string name="cache_cleaner_summary_desc">Diproses: %1$d aplikasi • Berhasil: %2$d • Batas waktu 15 dtk: %3$d • Dihemat: %4$s</string>
     <string name="cache_cleaner_empty_title">Tidak ada aplikasi ber-cache ditemukan</string>
     <string name="cache_cleaner_empty_desc">Cache aplikasi kosong, izin Usage Access belum aktif, atau filter terlalu sempit.</string>
     <string name="cache_cleaner_snackbar_done">%1$d aplikasi diproses, ruang cache berkurang %2$s</string>
@@ -518,12 +518,12 @@
 
     <string name="shortcut_audit_short">Audit Ruang</string>
     <string name="shortcut_audit_long">Audit Ruang Penyimpanan Cepat</string>
-    <string name="shortcut_junk_short">Scan Sampah</string>
+    <string name="shortcut_junk_short">Pindai Sampah</string>
     <string name="shortcut_junk_long">Pindai Sampah Aman &amp; Temp</string>
     <string name="shortcut_cache_short">Cache Cleaner</string>
     <string name="shortcut_cache_long">Buka App Cache Cleaner</string>
-    <string name="shortcut_trash_short">Buka Trash</string>
-    <string name="shortcut_trash_long">Kelola Brankas Pemulihan Trash</string>
+    <string name="shortcut_trash_short">Buka Sampah</string>
+    <string name="shortcut_trash_long">Kelola Ruang Pemulihan Sampah</string>
 
     <string name="reminder_notif_channel_name">Pengingat Audit Penyimpanan</string>
     <string name="reminder_notif_channel_desc">Notifikasi ringan berkala untuk mengecek sisa ruang penyimpanan perangkat.</string>
@@ -556,7 +556,7 @@
     <string name="sys_status_pill_restricted">Dibatasi Sistem</string>
 
     <string name="sys_check_storage_title">Akses Semua File (Penyimpanan)</string>
-    <string name="sys_check_storage_ok">Izin aktif. Mass Void dapat mengaudit direktori bersama, file residu, dan Safe Trash secara akurat.</string>
+    <string name="sys_check_storage_ok">Izin aktif. Mass Void dapat mengaudit direktori bersama, file residu, dan Sampah secara akurat.</string>
     <string name="sys_check_storage_missing">Belum aktif. Diperlukan untuk pemindaian sampah, duplikat, dan audit folder penyimpanan bersama.</string>
     <string name="sys_check_usage_title">Akses Penggunaan (Usage Access)</string>
     <string name="sys_check_usage_ok">Aktif. Mass Void dapat membaca ukuran cache asli via StorageStatsManager dan aplikasi jarang dipakai.</string>
@@ -567,7 +567,7 @@
     <string name="sys_check_a11y_adv_prot">Dibatasi oleh Android Advanced Protection Mode. Gunakan Mode Universal atau Shizuku di Cache Cleaner.</string>
     <string name="sys_check_a11y_inactive">Opsional &amp; nonaktif. Anda tetap bisa membersihkan cache secara manual aman lewat Mode Universal.</string>
     <string name="sys_check_notif_title">Izin Notifikasi</string>
-    <string name="sys_check_notif_ok">Diizinkan. Progres Scan latar depan, status Trash, dan pengingat audit berkala dapat tampil rapi.</string>
+    <string name="sys_check_notif_ok">Diizinkan. Progres pemindaian, status Sampah, dan pengingat audit berkala dapat tampil rapi.</string>
     <string name="sys_check_notif_inactive">Opsional &amp; nonaktif. Aktifkan untuk melihat progres Audit Ruang saat app di-minimize atau pengingat audit.</string>
     <string name="sys_check_install_title">Pemasangan APK Pembaruan Resmi</string>
     <string name="sys_check_install_ok">Diizinkan untuk membuka installer APK rilis GitHub setelah verifikasi SHA-256 &amp; sertifikat berhasil.</string>
@@ -578,7 +578,7 @@
     <string name="sys_check_shizuku_not_running">Aplikasi Shizuku terpasang, namun layanan latar belakangnya belum dijalankan.</string>
     <string name="sys_check_shizuku_not_installed">Tidak terpasang (opsional). Semua fitur utama Mass Void tetap berjalan 100% non-root.</string>
     <string name="sys_check_battery_title">Optimasi Baterai &amp; Kebijakan OEM</string>
-    <string name="sys_check_battery_powersave">Mode Penghemat Baterai sistem sedang menyala; laju scan otomatis diperlambat demi hemat daya.</string>
+    <string name="sys_check_battery_powersave">Mode Penghemat Baterai sistem sedang menyala; laju pemindaian otomatis diperlambat demi hemat daya.</string>
     <string name="sys_check_battery_unrestricted">Mass Void dikecualikan dari pembatasan baterai agresif untuk sesi audit panjang.</string>
     <string name="sys_check_battery_optimized">Berjalan dalam optimasi baterai %1$s. Ubah ke Tanpa Pembatasan jika audit ribuan file terpotong.</string>
 
@@ -594,7 +594,7 @@
     <string name="sys_action_open_settings">Buka Setelan</string>
 
     <string name="sys_status_work_title">Jadwal Tugas Latar Belakang (WorkManager)</string>
-    <string name="sys_status_work_trash_row">• Auto-Purge Trash: Berjalan berkala setiap %1$d jam.</string>
+    <string name="sys_status_work_trash_row">• Hapus Otomatis Sampah: Berjalan berkala setiap %1$d jam.</string>
     <string name="sys_status_work_reminder_active">• Pengingat Audit Ringan: Aktif tiap %1$d hari (terjadwal di antrean WorkManager).</string>
     <string name="sys_status_work_reminder_pending">• Pengingat Audit Ringan: Preferensi tiap %1$d hari.</string>
     <string name="sys_status_work_reminder_off">• Pengingat Audit Ringan: Nonaktif.</string>
@@ -612,4 +612,71 @@
     <string name="bug_report_attach_failed">Sebagian foto gagal diproses sebagai lampiran.</string>
     <string name="bug_report_email_chooser_title">Kirim laporan lewat email</string>
     <string name="bug_report_no_email_app">Tidak ada aplikasi email yang tersedia di perangkat ini.</string>
+
+    <!-- Polish v0.9.7: Ekstraksi string UI & pesan pembaruan -->
+    <string name="settings_email_clipboard_label">Email Massbim Dev</string>
+    <string name="home_treemap_folder_file_count">%1$d file</string>
+    <string name="explore_preview_directory_label">Direktori (%1$s)</string>
+    <string name="explore_preview_file_type_label">Tipe berkas: %1$s</string>
+    <string name="explore_preview_no_extension">tanpa ekstensi</string>
+    <string name="cache_cleaner_guided_cache_and_steps">Cache: %1$s • %2$s</string>
+
+    <string name="update_error_install_cancelled_or_failed">Pemasangan pembaruan dibatalkan atau gagal (status %1$d).</string>
+    <string name="update_error_download_verify_failed">Gagal mengunduh dan memverifikasi APK pembaruan.</string>
+    <string name="update_error_invalid_apk_location">Lokasi berkas APK tidak valid dan dihapus demi keamanan.</string>
+    <string name="update_error_checksum_mismatch">Verifikasi SHA-256 gagal. Berkas APK dihapus demi keamanan karena tidak cocok dengan rilis resmi.</string>
+    <string name="update_error_checksum_unavailable">Checksum SHA-256 tidak tersedia untuk memverifikasi rilis ini.</string>
+    <string name="update_error_download_failed">Gagal mengunduh berkas pembaruan.</string>
+    <string name="update_error_verified_apk_missing">Berkas APK terverifikasi tidak ditemukan. Silakan unduh ulang.</string>
+    <string name="update_error_install_session_failed">Gagal memulai sesi pemasangan APK.</string>
+    <string name="update_error_open_install_confirm_failed">Gagal membuka konfirmasi pemasangan APK.</string>
+    <string name="update_error_downgrade_not_allowed">Versi APK (%1$d) lebih rendah dari versi terpasang (%2$d).</string>
+    <string name="update_error_missing_signing_certs">Sertifikat penandatanganan APK tidak dapat dibaca. Berkas dihapus demi keamanan.</string>
+    <string name="update_error_package_mismatch">ID paket APK (%1$s) tidak cocok dengan %2$s.</string>
+    <string name="update_error_signing_mismatch">Tanda tangan digital APK tidak cocok dengan aplikasi terpasang. Berkas dihapus demi keamanan.</string>
+    <string name="update_error_unreadable_apk">Berkas APK tidak dapat dibaca oleh sistem. Silakan unduh ulang.</string>
+    <string name="update_error_invalid_apk">Verifikasi APK tidak valid.</string>
+
+    <!-- Polish v0.9.7: Tab Jelajah & Sub-layar -->
+    <string name="explore_results_subtitle_count">%1$s • %2$d temuan</string>
+    <string name="explore_zone_item_count">%1$d item</string>
+    <string name="explore_filter_count_format">%1$s (%2$d)</string>
+    <string name="explore_multiselect_longclick_label">Pilih beberapa item</string>
+    <string name="explore_multiselect_state_selected">Dipilih</string>
+    <string name="explore_multiselect_state_tap">Ketuk</string>
+    <string name="explore_screenshot_longclick_label">Pilih tangkapan layar</string>
+    <string name="explore_type_all">Semua Tipe</string>
+    <string name="explore_type_wa_personal">WA Pribadi</string>
+    <string name="explore_type_wa_business">WA Business</string>
+    <string name="explore_type_telegram">Telegram</string>
+    <string name="explore_type_voice_notes">Pesan Suara</string>
+    <string name="explore_type_stickers">Stiker</string>
+    <string name="explore_type_statuses">.Statuses</string>
+    <string name="explore_type_sent_folder">Folder Sent/</string>
+    <string name="explore_type_sent_review">Folder Sent/ (Tinjau)</string>
+    <string name="explore_type_old_backups">Cadangan Lama</string>
+    <string name="explore_type_thumbnails">.thumbnails</string>
+    <string name="explore_type_thumbnail_label">Thumbnail (.thumbnails)</string>
+    <string name="explore_type_temp_files">File Sementara</string>
+    <string name="explore_type_zero_byte">0 Byte</string>
+    <string name="explore_type_zero_byte_file">File 0 Byte</string>
+    <string name="explore_type_empty_folders">Folder Kosong</string>
+    <string name="explore_type_orphan_trashed">.trashed-*</string>
+    <string name="explore_type_orphan_trashed_label">Residu .trashed-*</string>
+    <string name="explore_type_nomedia">.nomedia</string>
+    <string name="explore_type_large_old">Besar / Lama</string>
+    <string name="explore_type_duplicate_copy">Salinan Duplikat</string>
+    <string name="explore_type_similar_photo">Foto Mirip</string>
+    <string name="explore_type_similar_photo_burst">Foto Mirip / Burst</string>
+    <string name="explore_type_blurry_photo">Foto Buram</string>
+    <string name="explore_type_apk_obsolete">APK Terpasang</string>
+    <string name="explore_type_apk_obsolete_label">APK Sudah Terpasang</string>
+    <string name="explore_type_apk_review">APK Tinjau</string>
+    <string name="explore_type_apk_review_label">APK Tinjau Dulu</string>
+    <string name="explore_type_messenger_media">Media &amp; Dokumen</string>
+    <string name="explore_type_corpse_folder">Sisa Aplikasi</string>
+    <string name="explore_type_status_label">Status (.Statuses)</string>
+    <string name="explore_cat_all">Sampah &amp; Messenger</string>
+    <string name="squeezer_badge_exif_gps">EXIF + GPS</string>
+    <string name="squeezer_badge_exif_preserved">EXIF Terjaga</string>
 </resources>

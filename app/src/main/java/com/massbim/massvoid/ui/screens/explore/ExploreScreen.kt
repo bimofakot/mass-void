@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -332,7 +334,7 @@ fun ExploreScreen(
                             Text(
                                 text = stringResource(
                                     R.string.explore_scanning_title,
-                                    toolTitleForCategory(exploreState.category),
+                                    stringResource(toolTitleResForCategory(exploreState.category)),
                                 ),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -391,17 +393,23 @@ fun ExploreScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FlexBox(
+                                modifier = Modifier.fillMaxWidth(),
+                                config = {
+                                    wrap(FlexWrap.Wrap)
+                                    gap(10.dp)
+                                },
+                            ) {
                                 OutlinedButton(
                                     onClick = onCloseResults,
-                                    modifier = Modifier.height(48.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                 ) {
                                     Text(text = stringResource(R.string.explore_results_back_desc))
                                 }
                                 Button(
                                     onClick = { onStartToolScan(exploreState.category) },
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("explore_error_retry_button"),
                                 ) {
                                     Text(text = stringResource(R.string.explore_error_retry))
@@ -419,12 +427,14 @@ fun ExploreScreen(
                 contentAlignment = Alignment.TopCenter,
             ) {
                 val isWideLayout = maxWidth >= 600.dp
+                val contentMaxWidth = if (isWideLayout) 1040.dp else 680.dp
+                val horizontalPadding = if (isWideLayout) 24.dp else 20.dp
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .widthIn(max = 920.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                        .widthIn(max = contentMaxWidth),
+                    contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     item(key = "explore_header") {
@@ -482,7 +492,7 @@ fun ExploreScreen(
                                     }
                                     Button(
                                         onClick = { permissionLauncher.launch() },
-                                        modifier = Modifier.height(48.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                     ) {
                                         Text(text = stringResource(R.string.home_perm_banner_action))
                                     }
@@ -544,7 +554,7 @@ fun ExploreScreen(
                             onClick = { onStartToolScan(ExploreToolCategory.ALL) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("explore_scan_all_button"),
                         ) {
                             Icon(
@@ -705,9 +715,13 @@ fun UpcomingModuleCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                FlexBox(
+                    modifier = Modifier.fillMaxWidth(),
+                    config = {
+                        wrap(FlexWrap.Wrap)
+                        columnGap(8.dp)
+                        rowGap(4.dp)
+                    },
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,

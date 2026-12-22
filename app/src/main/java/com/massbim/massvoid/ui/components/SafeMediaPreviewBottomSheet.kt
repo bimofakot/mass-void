@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlexAlignItems
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -126,9 +129,13 @@ fun SafeMediaPreviewBottomSheet(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                FlexBox(
+                    modifier = Modifier.fillMaxWidth(),
+                    config = {
+                        wrap(FlexWrap.Wrap)
+                        alignItems(FlexAlignItems.Center)
+                        gap(8.dp)
+                    },
                 ) {
                     ZoneBadgeChip(zone = item.zone)
                     item.messengerApp?.let { app ->
@@ -294,9 +301,14 @@ fun SafeMediaPreviewBottomSheet(
                             )
                             Text(
                                 text = if (item.isDirectory) {
-                                    "Direktori (${item.canonicalPath})"
+                                    stringResource(R.string.explore_preview_directory_label, item.canonicalPath)
                                 } else {
-                                    "Tipe berkas: ${item.extensionLower.ifEmpty { "tanpa ekstensi" }}"
+                                    stringResource(
+                                        R.string.explore_preview_file_type_label,
+                                        item.extensionLower.ifEmpty {
+                                            stringResource(R.string.explore_preview_no_extension)
+                                        },
+                                    )
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -357,12 +369,12 @@ fun SafeMediaPreviewBottomSheet(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("preview_protect_folder_button"),
                 ) {
                     Text(
                         text = stringResource(R.string.explore_preview_protect_folder),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -374,7 +386,7 @@ fun SafeMediaPreviewBottomSheet(
                     enabled = !item.isProtectedOriginal,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("preview_toggle_select_button"),
                 ) {
                     Text(
@@ -389,7 +401,7 @@ fun SafeMediaPreviewBottomSheet(
                                 },
                             )
                         },
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

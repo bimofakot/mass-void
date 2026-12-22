@@ -30,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.BrokenImage
@@ -121,7 +120,6 @@ fun SwipeDeclutterScreen(
     BackHandler { onNavigateBack() }
 
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     var showSortMenu by remember { mutableStateOf(false) }
 
     val markedCount = session.markedForTrashItems.size
@@ -139,38 +137,14 @@ fun SwipeDeclutterScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
+            ExploreToolHeaderRow(
+                title = stringResource(R.string.swiper_title),
+                subtitle = "${session.volumeLabel} • ${session.reviewedInFilteredCount}/${session.totalFilteredCount} ${stringResource(R.string.swiper_reviewed_suffix)}",
+                backButtonTag = "swiper_back_button",
+                onNavigateBack = onNavigateBack,
+                subtitleStyle = MassVoidTextStyles.CapacityCaption,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("swiper_back_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.explore_results_back_desc),
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.swiper_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${session.volumeLabel} • ${session.reviewedInFilteredCount}/${session.totalFilteredCount} ${stringResource(R.string.swiper_reviewed_suffix)}",
-                        style = MassVoidTextStyles.CapacityCaption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
                 Box {
                     IconButton(
                         onClick = { showSortMenu = true },
@@ -327,36 +301,18 @@ fun SwipeDeclutterScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(
+                            SwipeDeckStageBox(
+                                activeItem = activeItem,
+                                nextItem = session.nextItem,
+                                onDecision = onDecision,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                SwipeCardDeckStack(
-                                    currentItem = activeItem,
-                                    nextItem = session.nextItem,
-                                    onSwipeDecision = { decision ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onDecision(decision)
-                                    },
-                                )
-                            }
-                            SwipeActionControlRow(
+                            )
+                            SwipeActionControlRowWithHaptic(
                                 canUndo = session.canUndo,
-                                onUndo = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onUndo()
-                                },
-                                onTrash = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDecision(SwipeDecision.TRASH)
-                                },
-                                onSkip = { onDecision(SwipeDecision.SKIP) },
-                                onKeep = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDecision(SwipeDecision.KEEP)
-                                },
+                                onUndo = onUndo,
+                                onDecision = onDecision,
                             )
                         }
 
@@ -385,31 +341,36 @@ fun SwipeDeclutterScreen(
                         // Queue banner + quick whitelist
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Surface(
-                                color = if (markedCount > 0) {
-                                    MaterialTheme.colorScheme.errorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                shape = MaterialTheme.shapes.small,
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart,
                             ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.swiper_queue_pill,
-                                        markedCount,
-                                        markedSizeDisplay,
-                                    ),
-                                    style = MassVoidTextStyles.CapacityCaption,
+                                Surface(
                                     color = if (markedCount > 0) {
-                                        MaterialTheme.colorScheme.onErrorContainer
+                                        MaterialTheme.colorScheme.errorContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
                                     },
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
+                                    shape = MaterialTheme.shapes.small,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.swiper_queue_pill,
+                                            markedCount,
+                                            markedSizeDisplay,
+                                        ),
+                                        style = MassVoidTextStyles.CapacityCaption,
+                                        color = if (markedCount > 0) {
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
 
                             OutlinedButton(
@@ -426,42 +387,25 @@ fun SwipeDeclutterScreen(
                                 Spacer(modifier = Modifier.size(6.dp))
                                 Text(
                                     text = stringResource(R.string.swiper_protect_folder_short),
-                                    maxLines = 1,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
 
-                        Box(
+                        SwipeDeckStageBox(
+                            activeItem = activeItem,
+                            nextItem = session.nextItem,
+                            onDecision = onDecision,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SwipeCardDeckStack(
-                                currentItem = activeItem,
-                                nextItem = session.nextItem,
-                                onSwipeDecision = { decision ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDecision(decision)
-                                },
-                            )
-                        }
+                        )
 
-                        SwipeActionControlRow(
+                        SwipeActionControlRowWithHaptic(
                             canUndo = session.canUndo,
-                            onUndo = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onUndo()
-                            },
-                            onTrash = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onDecision(SwipeDecision.TRASH)
-                            },
-                            onSkip = { onDecision(SwipeDecision.SKIP) },
-                            onKeep = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onDecision(SwipeDecision.KEEP)
-                            },
+                            onUndo = onUndo,
+                            onDecision = onDecision,
                         )
 
                         if (markedCount > 0) {
@@ -469,7 +413,7 @@ fun SwipeDeclutterScreen(
                                 onClick = onProcessTrashQueue,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("swiper_process_trash_button"),
                             ) {
                                 Icon(
@@ -692,7 +636,7 @@ private fun SwipeCardDeckStack(
                                 text = currentItem.name,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Row(
@@ -711,7 +655,7 @@ private fun SwipeCardDeckStack(
                                     },
                                     style = MassVoidTextStyles.CapacityCaption,
                                     color = Color.White.copy(alpha = 0.9f),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -719,7 +663,7 @@ private fun SwipeCardDeckStack(
                                 text = WhitelistMatcher.formatConcisePath(currentItem.parentFolderPath),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.75f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -785,6 +729,54 @@ private fun SwipePhotoCardContent(
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+@Composable
+private fun SwipeDeckStageBox(
+    activeItem: SwipeDeckItem,
+    nextItem: SwipeDeckItem?,
+    onDecision: (SwipeDecision) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        SwipeCardDeckStack(
+            currentItem = activeItem,
+            nextItem = nextItem,
+            onSwipeDecision = { decision ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onDecision(decision)
+            },
+        )
+    }
+}
+
+@Composable
+private fun SwipeActionControlRowWithHaptic(
+    canUndo: Boolean,
+    onUndo: () -> Unit,
+    onDecision: (SwipeDecision) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    SwipeActionControlRow(
+        canUndo = canUndo,
+        onUndo = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onUndo()
+        },
+        onTrash = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onDecision(SwipeDecision.TRASH)
+        },
+        onSkip = { onDecision(SwipeDecision.SKIP) },
+        onKeep = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onDecision(SwipeDecision.KEEP)
+        },
+    )
 }
 
 @Composable
@@ -913,7 +905,7 @@ private fun SwiperSideInspectorPanel(
                     onClick = onProtectFolder,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("swiper_side_protect_folder"),
                 ) {
                     Icon(
@@ -964,7 +956,7 @@ private fun SwiperSideInspectorPanel(
                         onClick = onProcessTrashQueue,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_side_process_trash"),
                     ) {
                         Text(
@@ -1038,7 +1030,7 @@ private fun SwiperCompletedView(
                         onClick = onProcessTrashQueue,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_completed_process_trash"),
                     ) {
                         Icon(
@@ -1066,7 +1058,7 @@ private fun SwiperCompletedView(
                         enabled = canUndo,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_completed_undo"),
                     ) {
                         Text(text = stringResource(R.string.swiper_action_undo))
@@ -1075,7 +1067,7 @@ private fun SwiperCompletedView(
                         onClick = onResetSession,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_completed_reset"),
                     ) {
                         Text(text = stringResource(R.string.swiper_action_reset))
@@ -1131,14 +1123,14 @@ private fun SwiperEmptyDeckView(
                 if (hasAnyItemsInOtherFilter) {
                     Button(
                         onClick = onResetFilter,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.explore_reset_filter))
                     }
                 } else {
                     OutlinedButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.explore_results_back_desc))
                     }

@@ -82,7 +82,8 @@ fun AppUpdateDialogHost(
         onInstallConfirmIntentLaunched()
         if (launchResult.isFailure) {
             onLaunchInstallFailed(
-                launchResult.exceptionOrNull()?.localizedMessage ?: "Gagal membuka konfirmasi pemasangan APK.",
+                launchResult.exceptionOrNull()?.localizedMessage
+                    ?: context.getString(R.string.update_error_open_install_confirm_failed),
             )
         }
     }

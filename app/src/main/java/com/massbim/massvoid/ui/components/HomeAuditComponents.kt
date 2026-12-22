@@ -405,7 +405,7 @@ fun LiveScanProgressCard(
                     text = stringResource(R.string.home_audit_current_folder, progress.currentFolder),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

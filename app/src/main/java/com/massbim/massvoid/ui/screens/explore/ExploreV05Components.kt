@@ -5,17 +5,26 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Shield
@@ -41,12 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -155,7 +167,7 @@ fun CorpseShizukuStatusCard(
                 OutlinedButton(
                     onClick = onConnectShizuku,
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("corpse_connect_shizuku_button"),
                 ) {
                     Icon(
@@ -238,7 +250,7 @@ fun ScreenshotGridCard(
             .combinedClickable(
                 onClick = onTapBody,
                 onLongClick = onLongPress,
-                onLongClickLabel = "Pilih tangkapan layar",
+                onLongClickLabel = stringResource(R.string.explore_screenshot_longclick_label),
             )
             .testTag("screenshot_grid_card_${item.id.hashCode()}"),
     ) {
@@ -318,19 +330,19 @@ fun ScreenshotGridCard(
                     text = item.name,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.groupBadgeLabel ?: "Screenshot",
+                        text = item.groupBadgeLabel ?: stringResource(R.string.swiper_filter_screenshots),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -344,3 +356,174 @@ fun ScreenshotGridCard(
         }
     }
 }
+
+@Composable
+internal fun ExploreToolHeaderRow(
+    title: String,
+    subtitle: String,
+    backButtonTag: String,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    backEnabled: Boolean = true,
+    subtitleStyle: TextStyle = MaterialTheme.typography.bodySmall,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        IconButton(
+            onClick = onNavigateBack,
+            enabled = backEnabled,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag(backButtonTag),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.explore_results_back_desc),
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = subtitleStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = subtitleMaxLines,
+                overflow = if (subtitleMaxLines < Int.MAX_VALUE) {
+                    TextOverflow.Ellipsis
+                } else {
+                    TextOverflow.Clip
+                },
+            )
+        }
+
+        actions()
+    }
+}
+
+@Composable
+internal fun ExploreToolAdaptiveScaffold(
+    title: String,
+    subtitle: String,
+    backButtonTag: String,
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    backEnabled: Boolean = true,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
+    listModifier: Modifier = Modifier,
+    headerActions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable (contentMaxWidth: Dp, horizontalPadding: Dp) -> Unit = { _, _ -> },
+    listContent: LazyListScope.(itemColumns: Int) -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+    ) {
+        val isWideLayout = maxWidth >= 600.dp
+        val itemColumns = if (maxWidth >= 840.dp) 2 else 1
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 720.dp
+        val horizontalPadding = if (isWideLayout) 24.dp else 16.dp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ExploreToolHeaderRow(
+                title = title,
+                subtitle = subtitle,
+                backButtonTag = backButtonTag,
+                onNavigateBack = onNavigateBack,
+                backEnabled = backEnabled,
+                subtitleMaxLines = subtitleMaxLines,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = contentMaxWidth)
+                    .padding(horizontal = horizontalPadding, vertical = 10.dp),
+                actions = headerActions,
+            )
+
+            LazyColumn(
+                modifier = listModifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .widthIn(max = contentMaxWidth),
+                contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                listContent(itemColumns)
+            }
+
+            bottomBar(contentMaxWidth, horizontalPadding)
+        }
+    }
+}
+
+@Composable
+internal fun ExploreToolBottomActionBar(
+    contentMaxWidth: Dp,
+    horizontalPadding: Dp,
+    containerColor: Color = Color.Unspecified,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(12.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    Surface(
+        tonalElevation = 3.dp,
+        color = if (containerColor == Color.Unspecified) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            containerColor
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = contentMaxWidth)
+                    .padding(horizontal = horizontalPadding, vertical = 12.dp),
+                horizontalArrangement = horizontalArrangement,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
+    }
+}
+
+internal fun <T> LazyListScope.adaptiveTwoColumnItems(
+    itemsList: List<T>,
+    columns: Int,
+    itemKey: (T) -> Any,
+    itemContent: @Composable (item: T, modifier: Modifier) -> Unit,
+) {
+    val rows = itemsList.chunked(columns)
+    items(
+        items = rows,
+        key = { row -> row.joinToString("_") { itemKey(it).toString() } },
+    ) { rowItems ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            for (item in rowItems) {
+                itemContent(item, Modifier.weight(1f))
+            }
+            repeat(columns - rowItems.size) {
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+

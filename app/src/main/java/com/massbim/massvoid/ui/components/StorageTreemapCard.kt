@@ -226,13 +226,15 @@ fun StorageTreemapCard(
                                                 ),
                                                 style = MassVoidTextStyles.CapacityCaption,
                                                 color = palette.onContainer,
-                                                maxLines = 1,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
                                                 text = LocaleFormatters.formatPercentageDisplay(rect.fraction),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = palette.onContainer,
-                                                maxLines = 1,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
@@ -277,7 +279,7 @@ fun StorageTreemapCard(
                                             categoryItem.totalDiskBytes,
                                         )
                                     } (${LocaleFormatters.formatPercentageDisplay(fraction)})",
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
@@ -391,14 +393,14 @@ fun TreemapCategoryDetailSheet(
                                         text = folder.displayName,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = WhitelistMatcher.formatConcisePath(folder.canonicalPath),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
@@ -412,7 +414,10 @@ fun TreemapCategoryDetailSheet(
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "${folder.fileCount} file",
+                                        text = stringResource(
+                                            R.string.home_treemap_folder_file_count,
+                                            folder.fileCount,
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -429,7 +434,7 @@ fun TreemapCategoryDetailSheet(
                 onClick = onDismiss,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("treemap_sheet_close_button"),
             ) {
                 Text(text = stringResource(R.string.home_treemap_sheet_close))

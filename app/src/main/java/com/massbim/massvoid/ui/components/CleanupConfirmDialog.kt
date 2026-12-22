@@ -127,7 +127,7 @@ fun CleanupConfirmDialog(
                                     fontSize = MaterialTheme.typography.bodySmall.fontSize,
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
