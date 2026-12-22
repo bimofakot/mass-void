@@ -17,6 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.massbim.core.ui.theme.LocalMassbimSemanticColors
+import com.massbim.core.ui.theme.LocalReduceMotion as CoreLocalReduceMotion
+import com.massbim.core.ui.theme.MassbimDarkSemanticColors
+import com.massbim.core.ui.theme.MassbimLightSemanticColors
 
 enum class ThemeMode(val storageKey: String) {
     SYSTEM("system"),
@@ -76,7 +80,17 @@ fun MassVoidTheme(
     // Standard motion keeps utility controls crisp and responsive without bouncy overshoot.
     val motionScheme = MotionScheme.standard()
 
-    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+    val semanticColors = if (darkTheme) {
+        MassbimDarkSemanticColors
+    } else {
+        MassbimLightSemanticColors
+    }
+
+    CompositionLocalProvider(
+        LocalReduceMotion provides reduceMotion,
+        CoreLocalReduceMotion provides reduceMotion,
+        LocalMassbimSemanticColors provides semanticColors,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = MassVoidTypography,
