@@ -62,7 +62,9 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 
 massbim-core-common = { group = "com.github.bimofakot.android-core", name = "core-common", version.ref = "massbimCore" }
+massbim-core-network = { group = "com.github.bimofakot.android-core", name = "core-network", version.ref = "massbimCore" }
 massbim-core-update = { group = "com.github.bimofakot.android-core", name = "core-update", version.ref = "massbimCore" }
+massbim-core-ui = { group = "com.github.bimofakot.android-core", name = "core-ui", version.ref = "massbimCore" }
 
 # Modul fitur aktif untuk rilis berjalan
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

@@ -18,8 +18,8 @@ android {
     applicationId = "com.massbim.massvoid"
     minSdk = 26
     targetSdk = 37
-    versionCode = 904
-    versionName = "0.9.4"
+    versionCode = 905
+    versionName = "0.9.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -84,7 +84,9 @@ room3 {
 
 dependencies {
   implementation(libs.massbim.core.common)
+  implementation(libs.massbim.core.network)
   implementation(libs.massbim.core.update)
+  implementation(libs.massbim.core.ui)
   
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.core.ktx)
