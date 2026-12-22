@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val preferences by viewModel.preferencesState.collectAsStateWithLifecycle()
             val updateUiState by viewModel.updateUiState.collectAsStateWithLifecycle()
+            val pendingInstallConfirmIntent by viewModel.pendingInstallConfirmIntent.collectAsStateWithLifecycle()
 
             LaunchedEffect(preferences.isLoaded) {
                 if (preferences.isLoaded && viewModel.isDeviceSdkSupported) {
@@ -164,12 +165,14 @@ class MainActivity : ComponentActivity() {
 
                 AppUpdateDialogHost(
                     updateState = updateUiState,
+                    pendingInstallConfirmIntent = pendingInstallConfirmIntent,
                     onStartDownload = viewModel::startUpdateDownload,
                     onPostponeInSession = viewModel::postponeUpdateForSession,
                     onCancelDownload = viewModel::cancelUpdateDownload,
                     onDismiss = viewModel::dismissUpdateDialog,
                     onInstallPermissionReturned = viewModel::onInstallPermissionSettingsReturned,
-                    onInstallerLaunched = viewModel::onUpdateInstallerLaunched,
+                    onLaunchInstall = viewModel::startUpdateInstall,
+                    onInstallConfirmIntentLaunched = viewModel::onInstallConfirmIntentLaunched,
                     onLaunchInstallFailed = viewModel::onUpdateInstallLaunchFailed,
                 )
             }
