@@ -64,7 +64,7 @@ import com.massbim.massvoid.domain.status.SystemStatusSnapshot
 import com.massbim.massvoid.domain.update.AppUpdateCoordinator
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
 import com.massbim.massvoid.domain.update.UpdateUiState
-import com.massbim.massvoid.data.remote.ReleaseUpdateInfo
+import com.massbim.core.network.update.ReleaseUpdateInfo
 import com.massbim.massvoid.service.ScanForegroundService
 import com.massbim.massvoid.shortcuts.MassVoidShortcutAction
 import com.massbim.massvoid.shortcuts.MassVoidShortcutRouter
@@ -192,6 +192,8 @@ class MainViewModel(
 
     val updateUiState: StateFlow<UpdateUiState> = appUpdateCoordinator.updateUiState
     val manualUpdateCheckStatus: StateFlow<ManualUpdateCheckStatus> = appUpdateCoordinator.manualCheckStatus
+    val pendingInstallConfirmIntent: StateFlow<android.content.Intent?> =
+        appUpdateCoordinator.pendingInstallConfirmIntent
 
     private val systemStatusInspector = SystemStatusInspector(appContext)
     private val _systemStatusSnapshot = MutableStateFlow<SystemStatusSnapshot?>(null)
@@ -286,6 +288,7 @@ class MainViewModel(
     }
 
     init {
+        appUpdateCoordinator.observeInstallResults(viewModelScope)
         ShizukuBridge.addPermissionResultListener(shizukuPermissionListener)
         if (isDeviceSdkSupported) {
             refreshStorageStats()
@@ -1246,8 +1249,16 @@ class MainViewModel(
         appUpdateCoordinator.recheckInstallPermissionAfterSettings()
     }
 
-    fun onUpdateInstallerLaunched() {
-        appUpdateCoordinator.onInstallerLaunched()
+    fun startUpdateInstall(release: ReleaseUpdateInfo, apkFile: java.io.File) {
+        appUpdateCoordinator.startInstallSession(
+            scope = viewModelScope,
+            release = release,
+            apkFile = apkFile,
+        )
+    }
+
+    fun onInstallConfirmIntentLaunched() {
+        appUpdateCoordinator.consumePendingInstallConfirmIntent()
     }
 
     fun onUpdateInstallLaunchFailed(message: String) {

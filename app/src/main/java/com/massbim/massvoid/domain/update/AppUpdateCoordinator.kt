@@ -1,12 +1,20 @@
 package com.massbim.massvoid.domain.update
 
 import android.content.Context
+import android.content.Intent
+import com.massbim.core.network.update.GitHubUpdateConfig
+import com.massbim.core.network.update.ReleaseUpdateInfo
+import com.massbim.core.update.ApkInstaller
+import com.massbim.core.update.ApkVerificationResult
+import com.massbim.core.update.InstallSessionStartResult
+import com.massbim.core.update.SafeApkDownloader
+import com.massbim.core.update.SafeDownloadResult
+import com.massbim.core.update.UpdateCheckResult
+import com.massbim.core.update.UpdateChecker
+import com.massbim.core.update.UpdateInstallResult
 import com.massbim.massvoid.BuildConfig
 import com.massbim.massvoid.core.util.FileSafeguards
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
-import com.massbim.massvoid.data.remote.GitHubReleaseCheckResult
-import com.massbim.massvoid.data.remote.GitHubUpdateClient
-import com.massbim.massvoid.data.remote.ReleaseUpdateInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -58,26 +66,89 @@ sealed interface ManualUpdateCheckStatus {
     data class Error(val message: String) : ManualUpdateCheckStatus
 }
 
+/**
+ * Koordinator pembaruan aplikasi berbasis API publik `com.massbim.core.update.*` (`android-core:v0.5.1`).
+ *
+ * - Jalur utama: GitHub REST API + ETag melalui [UpdateChecker.check].
+ * - Jalur fallback otomatis: `version.json` kanonik 8 field (ADR-05) via `enableVersionJsonFallback = true`.
+ * - Unduhan, checksum SHA-256, dan verifikasi sertifikat/versi dijalankan oleh [SafeApkDownloader].
+ * - Instalasi memakai sesi `PackageInstaller` via [ApkInstaller] tanpa `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+ */
 class AppUpdateCoordinator(
     private val appContext: Context,
     private val preferencesRepository: MassVoidPreferencesRepository,
     private val sessionState: UpdateSessionState = UpdateSessionState(),
 ) {
+    private val updateConfig = GitHubUpdateConfig(
+        owner = "bimofakot",
+        repo = "mass-void",
+        apkNamePrefix = "MassVoid-v",
+        userAgentAppName = "MassVoid-Android",
+        currentVersionName = BuildConfig.VERSION_NAME,
+    )
+
     private val _updateUiState = MutableStateFlow<UpdateUiState>(UpdateUiState.Hidden)
     val updateUiState: StateFlow<UpdateUiState> = _updateUiState.asStateFlow()
 
     private val _manualCheckStatus = MutableStateFlow<ManualUpdateCheckStatus>(ManualUpdateCheckStatus.Idle)
     val manualCheckStatus: StateFlow<ManualUpdateCheckStatus> = _manualCheckStatus.asStateFlow()
 
+    private val _pendingInstallConfirmIntent = MutableStateFlow<Intent?>(null)
+    val pendingInstallConfirmIntent: StateFlow<Intent?> = _pendingInstallConfirmIntent.asStateFlow()
+
     @Volatile
     private var downloadJob: Job? = null
 
     @Volatile
+    private var installResultsJob: Job? = null
+
+    @Volatile
     private var coldStartCheckAttempted = false
+
+    @Volatile
+    private var activeInstallRelease: ReleaseUpdateInfo? = null
+
+    private fun resolveUpdatesDir(): File = File(appContext.cacheDir, UPDATES_SUBDIR)
+
+    /**
+     * Harus dipanggil sebelum/saat sesi instalasi dijalankan karena [ApkInstaller.installResults]
+     * menggunakan `SharedFlow(replay = 0)`.
+     */
+    fun observeInstallResults(scope: CoroutineScope) {
+        if (installResultsJob?.isActive == true) return
+        installResultsJob = scope.launch {
+            ApkInstaller.installResults.collect { result ->
+                when (result) {
+                    is UpdateInstallResult.PendingUserAction -> {
+                        _pendingInstallConfirmIntent.value = result.confirmIntent
+                    }
+                    is UpdateInstallResult.Success -> {
+                        _pendingInstallConfirmIntent.value = null
+                        activeInstallRelease = null
+                        _updateUiState.value = UpdateUiState.Hidden
+                    }
+                    is UpdateInstallResult.Failure -> {
+                        _pendingInstallConfirmIntent.value = null
+                        val release = activeInstallRelease
+                        activeInstallRelease = null
+                        _updateUiState.value = UpdateUiState.Error(
+                            message = result.message?.takeIf { it.isNotBlank() }
+                                ?: "Pemasangan pembaruan dibatalkan atau gagal (status ${result.status}).",
+                            release = release,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun consumePendingInstallConfirmIntent() {
+        _pendingInstallConfirmIntent.value = null
+    }
 
     suspend fun cleanupStaleUpdatesOnStartup() {
         withContext(Dispatchers.IO) {
-            val _ = ApkUpdateVerifier.cleanupStaleUpdates(appContext.cacheDir)
+            SafeApkDownloader.cleanupDirectory(directory = resolveUpdatesDir(), keepFileName = null)
         }
     }
 
@@ -85,58 +156,72 @@ class AppUpdateCoordinator(
         if (coldStartCheckAttempted) return
         coldStartCheckAttempted = true
 
-        // Jalankan pengecekan senyap di background agar tidak mengganggu pengguna offline
-        val outcome = fetchLatestReleaseWithEtag()
-        val release = when (outcome) {
-            is GitHubReleaseCheckResult.Fetched -> outcome.release
-            is GitHubReleaseCheckResult.NotModified -> outcome.release
-            is GitHubReleaseCheckResult.IncompleteRelease,
-            is GitHubReleaseCheckResult.NetworkError -> return
-        }
+        val cached = preferencesRepository.readCachedReleaseMetadata()
+        val result = UpdateChecker.check(
+            config = updateConfig,
+            cachedEtag = cached.etag,
+            cachedReleaseJson = cached.releaseJson,
+            enableVersionJsonFallback = true,
+        )
 
-        if (SemVerComparator.isNewerVersion(release.versionTag, BuildConfig.VERSION_NAME) &&
-            sessionState.shouldShowAutoPrompt(release.versionTag) &&
-            _updateUiState.value is UpdateUiState.Hidden
-        ) {
-            _updateUiState.value = UpdateUiState.Available(release)
+        when (result) {
+            is UpdateCheckResult.UpdateAvailable -> {
+                persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
+                if (sessionState.shouldShowAutoPrompt(result.release.versionTag) &&
+                    _updateUiState.value is UpdateUiState.Hidden
+                ) {
+                    _updateUiState.value = UpdateUiState.Available(result.release)
+                }
+            }
+            is UpdateCheckResult.UpToDate -> {
+                persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
+            }
+            is UpdateCheckResult.NotModified,
+            is UpdateCheckResult.IncompleteRelease,
+            is UpdateCheckResult.Failed -> Unit
         }
     }
 
     suspend fun checkManually(): ManualUpdateCheckStatus {
         _manualCheckStatus.value = ManualUpdateCheckStatus.Checking
-        val outcome = fetchLatestReleaseWithEtag()
-        val finalStatus = when (outcome) {
-            is GitHubReleaseCheckResult.Fetched -> evaluateManualRelease(outcome.release)
-            is GitHubReleaseCheckResult.NotModified -> evaluateManualRelease(outcome.release)
-            is GitHubReleaseCheckResult.IncompleteRelease -> ManualUpdateCheckStatus.Error(outcome.message)
-            is GitHubReleaseCheckResult.NetworkError -> ManualUpdateCheckStatus.Error(outcome.message)
+        val cached = preferencesRepository.readCachedReleaseMetadata()
+        val result = UpdateChecker.check(
+            config = updateConfig,
+            cachedEtag = cached.etag,
+            cachedReleaseJson = cached.releaseJson,
+            enableVersionJsonFallback = true,
+        )
+
+        val finalStatus = when (result) {
+            is UpdateCheckResult.UpdateAvailable -> {
+                persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
+                _updateUiState.value = UpdateUiState.Available(result.release)
+                ManualUpdateCheckStatus.UpdateAvailable(result.release.versionTag)
+            }
+            is UpdateCheckResult.UpToDate -> {
+                persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
+                ManualUpdateCheckStatus.UpToDate
+            }
+            is UpdateCheckResult.NotModified -> ManualUpdateCheckStatus.UpToDate
+            is UpdateCheckResult.IncompleteRelease -> ManualUpdateCheckStatus.Error(result.reason)
+            is UpdateCheckResult.Failed -> ManualUpdateCheckStatus.Error(result.message)
         }
+
         _manualCheckStatus.value = finalStatus
         return finalStatus
     }
 
-    private fun evaluateManualRelease(release: ReleaseUpdateInfo): ManualUpdateCheckStatus {
-        return if (SemVerComparator.isNewerVersion(release.versionTag, BuildConfig.VERSION_NAME)) {
-            _updateUiState.value = UpdateUiState.Available(release)
-            ManualUpdateCheckStatus.UpdateAvailable(release.versionTag)
-        } else {
-            ManualUpdateCheckStatus.UpToDate
-        }
-    }
-
-    private suspend fun fetchLatestReleaseWithEtag(): GitHubReleaseCheckResult {
-        val cached = preferencesRepository.readCachedReleaseMetadata()
-        val result = GitHubUpdateClient.checkLatestRelease(
-            cachedEtag = cached.etag,
-            cachedReleaseJson = cached.releaseJson,
-        )
-        if (result is GitHubReleaseCheckResult.Fetched) {
+    private suspend fun persistCacheIfPrimary(
+        fromFallback: Boolean,
+        etag: String?,
+        rawReleaseJson: String?,
+    ) {
+        if (!fromFallback && !rawReleaseJson.isNullOrBlank()) {
             preferencesRepository.saveCachedReleaseMetadata(
-                etag = result.etag,
-                releaseJson = result.rawJson,
+                etag = etag,
+                releaseJson = rawReleaseJson,
             )
         }
-        return result
     }
 
     fun postponeInSession() {
@@ -149,6 +234,8 @@ class AppUpdateCoordinator(
         if (versionTag != null) {
             sessionState.postponeForCurrentSession(versionTag)
         }
+        _pendingInstallConfirmIntent.value = null
+        activeInstallRelease = null
         _updateUiState.value = UpdateUiState.Hidden
     }
 
@@ -157,6 +244,8 @@ class AppUpdateCoordinator(
         if (current is UpdateUiState.Available) {
             sessionState.postponeForCurrentSession(current.release.versionTag)
         }
+        _pendingInstallConfirmIntent.value = null
+        activeInstallRelease = null
         _updateUiState.value = UpdateUiState.Hidden
     }
 
@@ -167,81 +256,125 @@ class AppUpdateCoordinator(
         downloadJob?.cancel()
         downloadJob = scope.launch {
             _updateUiState.value = UpdateUiState.Downloading(release = release, progressPercent = 0)
+            val updatesDir = resolveUpdatesDir()
 
-            val updatesDir = ApkUpdateVerifier.resolveUpdatesCacheDir(appContext.cacheDir)
-            val destinationApk = File(updatesDir, release.apkName)
-
-            val downloadResult = GitHubUpdateClient.downloadApkWithProgress(
-                urlString = release.apkDownloadUrl,
-                destinationFile = destinationApk,
-                expectedTotalBytes = release.apkSizeBytes,
-                onProgressPercent = { percent ->
-                    _updateUiState.value = UpdateUiState.Downloading(
-                        release = release,
-                        progressPercent = percent,
-                    )
-                },
-            )
-
-            val downloadedFile = downloadResult.getOrElse { throwable ->
-                if (throwable is CancellationException) throw throwable
-                _updateUiState.value = UpdateUiState.Error(
-                    message = throwable.localizedMessage ?: "Gagal mengunduh berkas pembaruan.",
-                    release = release,
-                )
-                return@launch
-            }
-
-            _updateUiState.value = UpdateUiState.Verifying(release = release)
-
-            val sumsResult = GitHubUpdateClient.downloadText(release.sha256SumsUrl)
-            val sumsText = sumsResult.getOrElse { throwable ->
-                if (throwable is CancellationException) throw throwable
-                val _ = FileSafeguards.safeDelete(downloadedFile)
-                _updateUiState.value = UpdateUiState.Error(
-                    message = throwable.localizedMessage ?: "Gagal mengunduh berkas SHA256SUMS.txt untuk verifikasi.",
-                    release = release,
-                )
-                return@launch
-            }
-
-            val shaOutcome = withContext(Dispatchers.IO) {
-                ApkUpdateVerifier.verifySha256AndCleanupOnMismatch(
-                    apkFile = downloadedFile,
-                    sha256SumsContent = sumsText,
-                    expectedAssetName = release.apkName,
-                )
-            }
-            if (shaOutcome is UpdateVerificationOutcome.Rejected) {
-                _updateUiState.value = UpdateUiState.Error(
-                    message = shaOutcome.reason,
-                    release = release,
-                )
-                return@launch
-            }
-
-            val certOutcome = withContext(Dispatchers.IO) {
-                ApkUpdateVerifier.verifySigningCertificate(
+            val result = try {
+                SafeApkDownloader.downloadAndVerify(
                     context = appContext,
-                    apkFile = downloadedFile,
+                    config = updateConfig,
+                    release = release,
+                    destinationDir = updatesDir,
+                    allowSameVersion = false,
+                    onProgressPercent = { percent ->
+                        val clamped = percent.coerceIn(0, 100)
+                        if (clamped >= 100) {
+                            _updateUiState.value = UpdateUiState.Verifying(release = release)
+                        } else {
+                            _updateUiState.value = UpdateUiState.Downloading(
+                                release = release,
+                                progressPercent = clamped,
+                            )
+                        }
+                    },
                 )
-            }
-            if (certOutcome is UpdateVerificationOutcome.Rejected) {
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (throwable: Throwable) {
                 _updateUiState.value = UpdateUiState.Error(
-                    message = certOutcome.reason,
+                    message = throwable.localizedMessage ?: "Gagal mengunduh dan memverifikasi APK pembaruan.",
                     release = release,
                 )
                 return@launch
             }
 
-            val canInstall = runCatching {
-                appContext.packageManager.canRequestPackageInstalls()
-            }.getOrDefault(false)
+            when (result) {
+                is SafeDownloadResult.Success -> {
+                    val apkFile = result.apkFile
+                    if (!isStrictlyInsideDir(updatesDir, apkFile)) {
+                        val _ = FileSafeguards.safeDelete(apkFile)
+                        _updateUiState.value = UpdateUiState.Error(
+                            message = "Lokasi berkas APK tidak valid dan dihapus demi keamanan.",
+                            release = release,
+                        )
+                        return@launch
+                    }
 
-            _updateUiState.value = if (canInstall) {
-                UpdateUiState.ReadyToInstall(release = release, verifiedApkFile = downloadedFile)
-            } else {
-                UpdateUiState.PermissionRequired(release = release, verifiedApkFile = downloadedFile)
+                    val canInstall = runCatching {
+                        ApkInstaller.canRequestPackageInstalls(appContext)
+                    }.getOrDefault(false)
+
+                    _updateUiState.value = if (canInstall) {
+                        UpdateUiState.ReadyToInstall(release = release, verifiedApkFile = apkFile)
+                    } else {
+                        UpdateUiState.PermissionRequired(release = release, verifiedApkFile = apkFile)
+                    }
+                }
+
+                is SafeDownloadResult.ChecksumMismatch -> {
+                    _updateUiState.value = UpdateUiState.Error(
+                        message = "Verifikasi SHA-256 gagal. Berkas APK dihapus demi keamanan karena tidak cocok dengan rilis resmi.",
+                        release = release,
+                    )
+                }
+
+                is SafeDownloadResult.ChecksumUnavailable -> {
+                    _updateUiState.value = UpdateUiState.Error(
+                        message = result.message.ifBlank {
+                            "Checksum SHA-256 tidak tersedia untuk memverifikasi rilis ini."
+                        },
+                        release = release,
+                    )
+                }
+
+                is SafeDownloadResult.ApkVerificationFailed -> {
+                    _updateUiState.value = UpdateUiState.Error(
+                        message = formatVerificationFailure(result.result),
+                        release = release,
+                    )
+                }
+
+                is SafeDownloadResult.DownloadFailed -> {
+                    _updateUiState.value = UpdateUiState.Error(
+                        message = result.message.ifBlank { "Gagal mengunduh berkas pembaruan." },
+                        release = release,
+                    )
+                }
+            }
+        }
+    }
+
+    fun startInstallSession(
+        scope: CoroutineScope,
+        release: ReleaseUpdateInfo,
+        apkFile: File,
+    ) {
+        // Jamin collector SharedFlow(replay = 0) sudah aktif sebelum sesi dimulai.
+        observeInstallResults(scope)
+
+        val updatesDir = resolveUpdatesDir()
+        if (!apkFile.exists() || !isStrictlyInsideDir(updatesDir, apkFile)) {
+            _updateUiState.value = UpdateUiState.Error(
+                message = "Berkas APK terverifikasi tidak ditemukan. Silakan unduh ulang.",
+                release = release,
+            )
+            return
+        }
+
+        activeInstallRelease = release
+        when (val startResult = ApkInstaller.installApk(appContext, apkFile)) {
+            is InstallSessionStartResult.Started -> Unit
+            is InstallSessionStartResult.PermissionRequired -> {
+                _updateUiState.value = UpdateUiState.PermissionRequired(
+                    release = release,
+                    verifiedApkFile = apkFile,
+                )
+            }
+            is InstallSessionStartResult.Failed -> {
+                activeInstallRelease = null
+                _updateUiState.value = UpdateUiState.Error(
+                    message = startResult.message.ifBlank { "Gagal memulai sesi pemasangan APK." },
+                    release = release,
+                )
             }
         }
     }
@@ -249,13 +382,15 @@ class AppUpdateCoordinator(
     fun cancelDownload() {
         downloadJob?.cancel()
         downloadJob = null
+        _pendingInstallConfirmIntent.value = null
+        activeInstallRelease = null
         _updateUiState.value = UpdateUiState.Hidden
     }
 
     fun recheckInstallPermissionAfterSettings() {
         val current = _updateUiState.value as? UpdateUiState.PermissionRequired ?: return
         val canInstall = runCatching {
-            appContext.packageManager.canRequestPackageInstalls()
+            ApkInstaller.canRequestPackageInstalls(appContext)
         }.getOrDefault(false)
         if (canInstall) {
             _updateUiState.value = UpdateUiState.ReadyToInstall(
@@ -265,7 +400,37 @@ class AppUpdateCoordinator(
         }
     }
 
-    fun onInstallerLaunched() {
-        _updateUiState.value = UpdateUiState.Hidden
+    private fun isStrictlyInsideDir(baseDir: File, candidate: File): Boolean {
+        return runCatching {
+            val baseCanonical = baseDir.canonicalFile.path
+            val targetCanonical = candidate.canonicalFile.path
+            val prefix = if (baseCanonical.endsWith(File.separator)) {
+                baseCanonical
+            } else {
+                baseCanonical + File.separator
+            }
+            targetCanonical.startsWith(prefix)
+        }.getOrDefault(false)
+    }
+
+    private fun formatVerificationFailure(result: ApkVerificationResult): String {
+        return when (result) {
+            is ApkVerificationResult.DowngradeNotAllowed ->
+                "Versi APK (${result.candidateVersionCode}) lebih rendah dari versi terpasang (${result.installedVersionCode})."
+            is ApkVerificationResult.MissingSigningCertificates ->
+                "Sertifikat penandatanganan APK tidak dapat dibaca. Berkas dihapus demi keamanan."
+            is ApkVerificationResult.PackageNameMismatch ->
+                "ID paket APK (${result.actual}) tidak cocok dengan ${result.expected}."
+            is ApkVerificationResult.SigningCertificateMismatch ->
+                "Tanda tangan digital (signing key) APK tidak cocok dengan aplikasi terpasang. Berkas dihapus demi keamanan."
+            is ApkVerificationResult.UnreadableApk ->
+                "Berkas APK tidak dapat dibaca oleh sistem. Silakan unduh ulang."
+            is ApkVerificationResult.Valid ->
+                "Verifikasi APK tidak valid."
+        }
+    }
+
+    companion object {
+        private const val UPDATES_SUBDIR = "updates"
     }
 }

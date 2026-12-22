@@ -1,5 +1,7 @@
 package com.massbim.massvoid.domain.update
 
+import com.massbim.core.network.update.SemVerComparator
+
 /**
  * Status sesi berjalan untuk penundaan ("Nanti Saja") dialog pembaruan.
  * Sengaja disimpan hanya di memori proses (bukan DataStore permanen) agar jika

@@ -18,7 +18,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import rikka.shizuku.Shizuku
 
 enum class BatchServiceSignal {
     CLEAR_CACHE_CLICKED,
@@ -33,45 +32,26 @@ class AndroidShizukuCacheTrimRunner : ShizukuCacheTrimRunner {
     override suspend fun trimAppCaches(packages: List<String>): Boolean = withContext(Dispatchers.IO) {
         if (!ShizukuBridge.isPermissionGranted()) return@withContext false
 
-        // Hapus isi folder cache eksternal yang diizinkan UID shell secara aman
-        // TANPA pernah menjalankan `pm clear` agar data pengguna tetap utuh.
-        val safePkgRegex = Regex("^[A-Za-z0-9_.]+$")
-        val sanitized = packages.filter { it.matches(safePkgRegex) }
+        // Hapus isi folder cache eksternal hanya untuk paket yang dipilih pengguna
+        // TANPA pernah menjalankan `pm clear` maupun `pm trim-caches` global agar efeknya jujur & terukur.
+        val sanitized = packages.filter { ShizukuBridge.isValidPackageName(it) }
         if (sanitized.isEmpty()) return@withContext false
 
-        var anyRan = false
+        var allChunksSucceeded = true
         sanitized.chunked(25).forEach { chunk ->
             val pathsArg = chunk.joinToString(" ") { pkg ->
-                "\"/storage/emulated/0/Android/data/$pkg/cache\""
+                ShizukuBridge.singleQuoteShellArg("/storage/emulated/0/Android/data/$pkg/cache")
             }
-            val cmd = "for d in $pathsArg; do [ -d \"\$d\" ] && find \"\$d\" -mindepth 1 -delete 2>/dev/null; done; pm trim-caches 999999999999 2>/dev/null || true"
-            val ok = runShizukuShellCommand(cmd)
-            if (ok) anyRan = true
-        }
-        anyRan
-    }
-
-    private fun runShizukuShellCommand(command: String): Boolean {
-        val process = runCatching {
-            val method = Shizuku::class.java.getDeclaredMethod(
-                "newProcess",
-                Array<String>::class.java,
-                Array<String>::class.java,
-                String::class.java,
+            val cmd = "for d in $pathsArg; do [ -d \"\$d\" ] && find \"\$d\" -mindepth 1 -delete 2>/dev/null || true; done"
+            val result = ShizukuBridge.executeShellCommand(
+                command = cmd,
+                collectOutput = false,
             )
-            method.isAccessible = true
-            method.invoke(
-                null,
-                arrayOf("sh", "-c", command),
-                null,
-                null,
-            ) as? Process
-        }.getOrNull() ?: return false
-
-        return runCatching {
-            process.waitFor()
-            true
-        }.getOrDefault(false)
+            if (result == null || !result.isSuccess) {
+                allChunksSucceeded = false
+            }
+        }
+        allChunksSucceeded
     }
 }
 

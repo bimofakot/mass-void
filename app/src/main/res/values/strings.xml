@@ -62,9 +62,9 @@
     <!-- Jelajah & Alat -->
     <string name="explore_title">Jelajah &amp; Alat</string>
     <string name="explore_subtitle">Peta modul audit &amp; pembersihan</string>
-    <string name="explore_empty_title">Belum ada alat pembersih aktif di v0.3.0</string>
-    <string name="explore_empty_desc">Versi v0.3.0 menghadirkan mesin penjelajah lintas-OEM dan Peta Ruang Treemap di tab Beranda. Modul pemindai sampah dan duplikat akan aktif mulai v0.4.0.</string>
-    <string name="explore_upcoming_header">Modul Mendatang (v1.0.0)</string>
+    <string name="explore_empty_title">Belum ada alat yang dipilih</string>
+    <string name="explore_empty_desc">Pilih salah satu modul pemindai di atas untuk mengaudit sampah aman, duplikat, APK, cache, atau sisa folder aplikasi.</string>
+    <string name="explore_upcoming_header">Modul Lanjutan</string>
 
     <!-- Trash -->
     <string name="trash_title">Trash</string>
