@@ -557,24 +557,26 @@ fun ExploreScreen(
                         }
                     }
 
-                    item(key = "explore_upcoming_label") {
-                        Text(
-                            text = stringResource(R.string.explore_upcoming_header),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
+                    if (RoadmapCatalog.exploreModules.isNotEmpty()) {
+                        item(key = "explore_upcoming_label") {
+                            Text(
+                                text = stringResource(R.string.explore_upcoming_header),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
 
-                    items(
-                        items = RoadmapCatalog.exploreModules,
-                        key = { it.id },
-                    ) { module ->
-                        UpcomingModuleCard(
-                            module = module,
-                            onClick = { selectedUpcomingModule = module },
-                            modifier = Modifier.testTag("explore_module_${module.id}"),
-                        )
+                        items(
+                            items = RoadmapCatalog.exploreModules,
+                            key = { it.id },
+                        ) { module ->
+                            UpcomingModuleCard(
+                                module = module,
+                                onClick = { selectedUpcomingModule = module },
+                                modifier = Modifier.testTag("explore_module_${module.id}"),
+                            )
+                        }
                     }
                 }
             }

@@ -1,7 +1,5 @@
 package com.massbim.massvoid.ui.model
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class ModuleArea {
@@ -20,17 +18,7 @@ data class UpcomingModuleSpec(
 )
 
 object RoadmapCatalog {
-    val exploreModules: List<UpcomingModuleSpec> = listOf(
-        UpcomingModuleSpec(
-            id = "offline_bug_draft",
-            title = "Auto-Update & Laporan Bug Terstruktur",
-            summary = "Cek rilis GitHub terverifikasi SHA-256 dan kirim laporan bug dengan diagnostik lokal transparan.",
-            details = "Menggunakan BugDraftEntity untuk menyusun info teknis bebas pelacak sebelum dikirim atas persetujuan pengguna.",
-            targetVersion = "v1.0.0",
-            area = ModuleArea.EXPLORE,
-            icon = Icons.Outlined.BugReport,
-        ),
-    )
+    val exploreModules: List<UpcomingModuleSpec> = emptyList()
 
     val trashModules: List<UpcomingModuleSpec> = emptyList()
 }
