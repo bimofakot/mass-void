@@ -13,6 +13,7 @@ import com.massbim.core.update.UpdateCheckResult
 import com.massbim.core.update.UpdateChecker
 import com.massbim.core.update.UpdateInstallResult
 import com.massbim.massvoid.BuildConfig
+import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.FileSafeguards
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import kotlinx.coroutines.CancellationException
@@ -133,7 +134,10 @@ class AppUpdateCoordinator(
                         activeInstallRelease = null
                         _updateUiState.value = UpdateUiState.Error(
                             message = result.message?.takeIf { it.isNotBlank() }
-                                ?: "Pemasangan pembaruan dibatalkan atau gagal (status ${result.status}).",
+                                ?: appContext.getString(
+                                    R.string.update_error_install_cancelled_or_failed,
+                                    result.status,
+                                ),
                             release = release,
                         )
                     }
@@ -281,7 +285,8 @@ class AppUpdateCoordinator(
                 throw cancel
             } catch (throwable: Throwable) {
                 _updateUiState.value = UpdateUiState.Error(
-                    message = throwable.localizedMessage ?: "Gagal mengunduh dan memverifikasi APK pembaruan.",
+                    message = throwable.localizedMessage
+                        ?: appContext.getString(R.string.update_error_download_verify_failed),
                     release = release,
                 )
                 return@launch
@@ -293,7 +298,7 @@ class AppUpdateCoordinator(
                     if (!isStrictlyInsideDir(updatesDir, apkFile)) {
                         val _ = FileSafeguards.safeDelete(apkFile)
                         _updateUiState.value = UpdateUiState.Error(
-                            message = "Lokasi berkas APK tidak valid dan dihapus demi keamanan.",
+                            message = appContext.getString(R.string.update_error_invalid_apk_location),
                             release = release,
                         )
                         return@launch
@@ -312,7 +317,7 @@ class AppUpdateCoordinator(
 
                 is SafeDownloadResult.ChecksumMismatch -> {
                     _updateUiState.value = UpdateUiState.Error(
-                        message = "Verifikasi SHA-256 gagal. Berkas APK dihapus demi keamanan karena tidak cocok dengan rilis resmi.",
+                        message = appContext.getString(R.string.update_error_checksum_mismatch),
                         release = release,
                     )
                 }
@@ -320,7 +325,7 @@ class AppUpdateCoordinator(
                 is SafeDownloadResult.ChecksumUnavailable -> {
                     _updateUiState.value = UpdateUiState.Error(
                         message = result.message.ifBlank {
-                            "Checksum SHA-256 tidak tersedia untuk memverifikasi rilis ini."
+                            appContext.getString(R.string.update_error_checksum_unavailable)
                         },
                         release = release,
                     )
@@ -335,7 +340,9 @@ class AppUpdateCoordinator(
 
                 is SafeDownloadResult.DownloadFailed -> {
                     _updateUiState.value = UpdateUiState.Error(
-                        message = result.message.ifBlank { "Gagal mengunduh berkas pembaruan." },
+                        message = result.message.ifBlank {
+                            appContext.getString(R.string.update_error_download_failed)
+                        },
                         release = release,
                     )
                 }
@@ -354,7 +361,7 @@ class AppUpdateCoordinator(
         val updatesDir = resolveUpdatesDir()
         if (!apkFile.exists() || !isStrictlyInsideDir(updatesDir, apkFile)) {
             _updateUiState.value = UpdateUiState.Error(
-                message = "Berkas APK terverifikasi tidak ditemukan. Silakan unduh ulang.",
+                message = appContext.getString(R.string.update_error_verified_apk_missing),
                 release = release,
             )
             return
@@ -372,7 +379,9 @@ class AppUpdateCoordinator(
             is InstallSessionStartResult.Failed -> {
                 activeInstallRelease = null
                 _updateUiState.value = UpdateUiState.Error(
-                    message = startResult.message.ifBlank { "Gagal memulai sesi pemasangan APK." },
+                    message = startResult.message.ifBlank {
+                        appContext.getString(R.string.update_error_install_session_failed)
+                    },
                     release = release,
                 )
             }
@@ -416,17 +425,25 @@ class AppUpdateCoordinator(
     private fun formatVerificationFailure(result: ApkVerificationResult): String {
         return when (result) {
             is ApkVerificationResult.DowngradeNotAllowed ->
-                "Versi APK (${result.candidateVersionCode}) lebih rendah dari versi terpasang (${result.installedVersionCode})."
+                appContext.getString(
+                    R.string.update_error_downgrade_not_allowed,
+                    result.candidateVersionCode,
+                    result.installedVersionCode,
+                )
             is ApkVerificationResult.MissingSigningCertificates ->
-                "Sertifikat penandatanganan APK tidak dapat dibaca. Berkas dihapus demi keamanan."
+                appContext.getString(R.string.update_error_missing_signing_certs)
             is ApkVerificationResult.PackageNameMismatch ->
-                "ID paket APK (${result.actual}) tidak cocok dengan ${result.expected}."
+                appContext.getString(
+                    R.string.update_error_package_mismatch,
+                    result.actual,
+                    result.expected,
+                )
             is ApkVerificationResult.SigningCertificateMismatch ->
-                "Tanda tangan digital (signing key) APK tidak cocok dengan aplikasi terpasang. Berkas dihapus demi keamanan."
+                appContext.getString(R.string.update_error_signing_mismatch)
             is ApkVerificationResult.UnreadableApk ->
-                "Berkas APK tidak dapat dibaca oleh sistem. Silakan unduh ulang."
+                appContext.getString(R.string.update_error_unreadable_apk)
             is ApkVerificationResult.Valid ->
-                "Verifikasi APK tidak valid."
+                appContext.getString(R.string.update_error_invalid_apk)
         }
     }
 
