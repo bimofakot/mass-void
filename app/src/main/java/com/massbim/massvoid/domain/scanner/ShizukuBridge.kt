@@ -91,17 +91,88 @@ object ShizukuBridge {
         }.getOrNull()
     }
 
-    /**
-     * Mencoba mendaftar direktori terbatas (Android/data atau Android/obb) secara aman
-     * bila Shizuku aktif & diizinkan, menggunakan akses file langsung terlebih dahulu
-     * dan fallback proses Shizuku jika sistem memblokir Scoped Storage Android 11+.
-     */
-    fun listRestrictedSubdirectoriesViaShizuku(parentDir: File): List<Pair<String, Long>>? {
-        if (!isPermissionGranted()) return null
-        val path = parentDir.absolutePath
-        if (path.isBlank()) return null
+    private const val DEFAULT_COMMAND_TIMEOUT_SECONDS: Long = 15L
+    private val SAFE_PACKAGE_REGEX = Regex("^[A-Za-z0-9_.]+$")
 
-        // Gunakan refleksi aman ke Shizuku.newProcess jika tersedia pada daemon Shizuku
+    data class ShizukuCommandResult(
+        val exitCode: Int,
+        val outputLines: List<String>,
+        val timedOut: Boolean,
+    ) {
+        val isSuccess: Boolean
+            get() = !timedOut && exitCode == 0
+    }
+
+    internal fun sanitizeAbsolutePath(rawPath: String): String? {
+        if (rawPath.isBlank()) return null
+        if (!rawPath.startsWith("/")) return null
+        if (rawPath.any { it == '\u0000' || it == '\n' || it == '\r' }) return null
+        return rawPath
+    }
+
+    internal fun singleQuoteShellArg(value: String): String {
+        return "'" + value.replace("'", "'\"'\"'") + "'"
+    }
+
+    internal fun isValidPackageName(packageName: String): Boolean {
+        return packageName.matches(SAFE_PACKAGE_REGEX)
+    }
+
+    internal fun awaitProcessResult(
+        process: Process,
+        timeoutSeconds: Long = DEFAULT_COMMAND_TIMEOUT_SECONDS,
+        collectOutput: Boolean = true,
+    ): ShizukuCommandResult {
+        val outputLines = ArrayList<String>()
+        val readerThread = if (collectOutput) {
+            Thread {
+                runCatching {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        for (line in lines) {
+                            outputLines.add(line)
+                        }
+                    }
+                }
+            }.apply {
+                isDaemon = true
+                start()
+            }
+        } else {
+            null
+        }
+
+        val finished = runCatching {
+            process.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
+        }.getOrDefault(false)
+
+        if (!finished) {
+            runCatching { process.destroy() }
+            runCatching {
+                if (process.isAlive) process.destroyForcibly()
+            }
+            readerThread?.interrupt()
+            return ShizukuCommandResult(
+                exitCode = -1,
+                outputLines = emptyList(),
+                timedOut = true,
+            )
+        }
+
+        runCatching { readerThread?.join(1_000L) }
+        val exitCode = runCatching { process.exitValue() }.getOrDefault(-1)
+        return ShizukuCommandResult(
+            exitCode = exitCode,
+            outputLines = outputLines,
+            timedOut = false,
+        )
+    }
+
+    fun executeShellCommand(
+        command: String,
+        timeoutSeconds: Long = DEFAULT_COMMAND_TIMEOUT_SECONDS,
+        collectOutput: Boolean = true,
+    ): ShizukuCommandResult? {
+        if (!isPermissionGranted() || command.isBlank()) return null
         val process = runCatching {
             val method = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
@@ -112,30 +183,45 @@ object ShizukuBridge {
             method.isAccessible = true
             method.invoke(
                 null,
-                arrayOf("sh", "-c", "for d in \"$path\"/*/; do [ -d \"\$d\" ] && du -sk \"\$d\" 2>/dev/null; done"),
+                arrayOf("sh", "-c", command),
                 null,
                 null,
             ) as? Process
         }.getOrNull() ?: return null
 
-        return runCatching {
-            val results = ArrayList<Pair<String, Long>>()
-            process.inputStream.bufferedReader().useLines { lines ->
-                for (line in lines) {
-                    val trimmed = line.trim()
-                    if (trimmed.isEmpty()) continue
-                    val parts = trimmed.split(Regex("\\s+"), limit = 2)
-                    if (parts.size == 2) {
-                        val kb = parts[0].toLongOrNull() ?: 0L
-                        val dirPath = parts[1].trimEnd('/')
-                        if (dirPath.isNotEmpty()) {
-                            results.add(dirPath to (kb * 1024L))
-                        }
-                    }
+        return awaitProcessResult(
+            process = process,
+            timeoutSeconds = timeoutSeconds,
+            collectOutput = collectOutput,
+        )
+    }
+
+    /**
+     * Mencoba mendaftar direktori terbatas (Android/data atau Android/obb) secara aman
+     * bila Shizuku aktif & diizinkan, menggunakan argumen shell ter-quote ketat dan timeout.
+     */
+    fun listRestrictedSubdirectoriesViaShizuku(parentDir: File): List<Pair<String, Long>>? {
+        if (!isPermissionGranted()) return null
+        val safePath = sanitizeAbsolutePath(parentDir.absolutePath) ?: return null
+        val quotedPath = singleQuoteShellArg(safePath)
+
+        val command = "for d in $quotedPath/*/; do [ -d \"\$d\" ] && du -sk -- \"\$d\" 2>/dev/null; done; true"
+        val result = executeShellCommand(command = command, collectOutput = true) ?: return null
+        if (!result.isSuccess) return null
+
+        val entries = ArrayList<Pair<String, Long>>()
+        for (line in result.outputLines) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            val parts = trimmed.split(Regex("\\s+"), limit = 2)
+            if (parts.size == 2) {
+                val kb = parts[0].toLongOrNull() ?: 0L
+                val dirPath = parts[1].trimEnd('/')
+                if (dirPath.isNotEmpty()) {
+                    entries.add(dirPath to (kb * 1024L))
                 }
             }
-            process.waitFor()
-            results
-        }.getOrNull()
+        }
+        return entries
     }
 }
