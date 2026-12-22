@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -108,16 +109,24 @@ fun CacheCleanerScreen(
         selectedApps.sumOf { it.cacheBytes }
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val isWideLayout = maxWidth >= 600.dp
+        val itemColumns = if (maxWidth >= 840.dp) 2 else 1
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 720.dp
+        val horizontalPadding = if (isWideLayout) 24.dp else 16.dp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Header Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 920.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .widthIn(max = contentMaxWidth)
+                .padding(horizontal = horizontalPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -138,7 +147,7 @@ fun CacheCleanerScreen(
                     text = stringResource(R.string.cache_cleaner_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -152,7 +161,7 @@ fun CacheCleanerScreen(
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -207,8 +216,8 @@ fun CacheCleanerScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .widthIn(max = 920.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                .widthIn(max = contentMaxWidth),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (!session.snapshot.hasUsageAccess) {
@@ -275,7 +284,7 @@ fun CacheCleanerScreen(
                         onClick = { actions.onSelectMode(CacheCleanerMode.UNIVERSAL_GUIDED) },
                         label = { Text(stringResource(R.string.cache_cleaner_mode_universal)) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cache_mode_universal"),
                     )
                     FilterChip(
@@ -283,7 +292,7 @@ fun CacheCleanerScreen(
                         onClick = { actions.onSelectMode(CacheCleanerMode.ACCESSIBILITY_BATCH) },
                         label = { Text(stringResource(R.string.cache_cleaner_mode_batch)) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cache_mode_batch"),
                     )
                     FilterChip(
@@ -291,7 +300,7 @@ fun CacheCleanerScreen(
                         onClick = { actions.onSelectMode(CacheCleanerMode.SHIZUKU_BATCH) },
                         label = { Text(stringResource(R.string.cache_cleaner_mode_shizuku)) },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("cache_mode_shizuku"),
                     )
                 }
@@ -334,13 +343,12 @@ fun CacheCleanerScreen(
                             .testTag("cache_cleaner_search_input"),
                     )
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FlexBox(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             config = {
                                 wrap(FlexWrap.Wrap)
                                 columnGap(8.dp)
@@ -351,7 +359,7 @@ fun CacheCleanerScreen(
                                 selected = session.onlyClearableCache,
                                 onClick = { actions.onToggleOnlyClearable(!session.onlyClearableCache) },
                                 label = { Text(stringResource(R.string.cache_cleaner_only_clearable_chip)) },
-                                modifier = Modifier.height(48.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
                             )
                             OutlinedButton(
                                 onClick = {
@@ -362,7 +370,7 @@ fun CacheCleanerScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("cache_select_all_button"),
                             ) {
                                 Text(
@@ -376,13 +384,17 @@ fun CacheCleanerScreen(
                         }
 
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
                                 text = stringResource(R.string.appcontrol_include_system_apps),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
                             )
                             Switch(
                                 checked = session.includeSystemApps,
@@ -429,17 +441,29 @@ fun CacheCleanerScreen(
                     }
                 }
             } else {
+                val appRows = filteredApps.chunked(itemColumns)
                 items(
-                    items = filteredApps,
-                    key = { it.packageName },
-                ) { app ->
-                    CacheCleanerAppRow(
-                        app = app,
-                        isSelected = app.packageName in session.selectedPackages,
-                        enabled = !session.batchState.isRunning,
-                        onToggleSelect = { actions.onTogglePackage(app.packageName) },
-                        onOpenInfo = { actions.onOpenSingleAppInfo(app) },
-                    )
+                    items = appRows,
+                    key = { row -> row.joinToString("_") { it.packageName } },
+                ) { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        for (app in rowItems) {
+                            CacheCleanerAppRow(
+                                app = app,
+                                isSelected = app.packageName in session.selectedPackages,
+                                enabled = !session.batchState.isRunning,
+                                onToggleSelect = { actions.onTogglePackage(app.packageName) },
+                                onOpenInfo = { actions.onOpenSingleAppInfo(app) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(itemColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -449,11 +473,15 @@ fun CacheCleanerScreen(
             tonalElevation = 3.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 920.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .widthIn(max = contentMaxWidth)
+                    .padding(horizontal = horizontalPadding, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -489,12 +517,14 @@ fun CacheCleanerScreen(
                     onClick = actions.onStartPrimaryAction,
                     enabled = !session.batchState.isRunning && selectedApps.isNotEmpty(),
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("cache_primary_execute_button"),
                 ) {
                     Text(text = stringResource(ctaLabelRes))
                 }
             }
+            }
+        }
         }
     }
 }
@@ -506,6 +536,7 @@ private fun CacheCleanerAppRow(
     enabled: Boolean,
     onToggleSelect: () -> Unit,
     onOpenInfo: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val appIcon by produceState<ImageBitmap?>(initialValue = null, key1 = app.packageName) {
@@ -519,7 +550,7 @@ private fun CacheCleanerAppRow(
 
     Card(
         onClick = { if (enabled) onToggleSelect() },
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("cache_app_row_${app.packageName}"),
         colors = CardDefaults.cardColors(
@@ -577,14 +608,14 @@ private fun CacheCleanerAppRow(
                     text = app.appLabel,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (app.externalCacheBytes > 0L) {

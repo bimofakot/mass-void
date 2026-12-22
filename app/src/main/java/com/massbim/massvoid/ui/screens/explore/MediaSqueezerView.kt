@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
@@ -13,7 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -94,16 +95,24 @@ fun MediaSqueezerScreen(
     val selectedCandidates = session.activeSelectedCandidates
     val selectedBytesDisplay = LocaleFormatters.formatFileSizeDisplay(context, session.selectedTotalDiskBytes)
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val isWideLayout = maxWidth >= 600.dp
+        val itemColumns = if (maxWidth >= 840.dp) 2 else 1
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 720.dp
+        val horizontalPadding = if (isWideLayout) 24.dp else 16.dp
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 920.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .widthIn(max = contentMaxWidth)
+                .padding(horizontal = horizontalPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -125,7 +134,7 @@ fun MediaSqueezerScreen(
                     text = stringResource(R.string.squeezer_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -153,9 +162,9 @@ fun MediaSqueezerScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .widthIn(max = 920.dp)
+                .widthIn(max = contentMaxWidth)
                 .testTag("squeezer_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (session.isCompressing && session.progress != null) {
@@ -188,7 +197,7 @@ fun MediaSqueezerScreen(
                                 text = session.progress.activeFileName,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             val fraction = if (session.progress.totalCount > 0) {
@@ -327,13 +336,12 @@ fun MediaSqueezerScreen(
 
             // Filter & quick select bar
             item(key = "squeezer_filter_row") {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     FlexBox(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         config = {
                             wrap(FlexWrap.Wrap)
                             gap(8.dp)
@@ -356,11 +364,17 @@ fun MediaSqueezerScreen(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlexBox(
+                        modifier = Modifier.fillMaxWidth(),
+                        config = {
+                            wrap(FlexWrap.Wrap)
+                            gap(4.dp)
+                        },
+                    ) {
                         TextButton(
                             onClick = onSelectAllReady,
                             enabled = !session.isCompressing,
-                            modifier = Modifier.height(48.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(text = stringResource(R.string.squeezer_select_all_ready))
                         }
@@ -368,7 +382,7 @@ fun MediaSqueezerScreen(
                             TextButton(
                                 onClick = onClearSelection,
                                 enabled = !session.isCompressing,
-                                modifier = Modifier.height(48.dp),
+                                modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text(text = stringResource(R.string.explore_select_clear))
                             }
@@ -413,19 +427,31 @@ fun MediaSqueezerScreen(
                     }
                 }
             } else {
+                val candidateRows = filtered.chunked(itemColumns)
                 items(
-                    items = filtered,
-                    key = { it.id },
-                ) { candidate ->
-                    val selectable = session.isCandidateSelectable(candidate)
-                    val checked = selectable && candidate.id in session.selectedIds
-                    MediaSqueezeCandidateCard(
-                        candidate = candidate,
-                        isSelectable = selectable,
-                        isChecked = checked,
-                        enabled = !session.isCompressing,
-                        onToggle = { onToggleCandidate(candidate.id) },
-                    )
+                    items = candidateRows,
+                    key = { row -> row.joinToString("_") { it.id } },
+                ) { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        for (candidate in rowItems) {
+                            val selectable = session.isCandidateSelectable(candidate)
+                            val checked = selectable && candidate.id in session.selectedIds
+                            MediaSqueezeCandidateCard(
+                                candidate = candidate,
+                                isSelectable = selectable,
+                                isChecked = checked,
+                                enabled = !session.isCompressing,
+                                onToggle = { onToggleCandidate(candidate.id) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(itemColumns - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -437,49 +463,55 @@ fun MediaSqueezerScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 920.dp)
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.squeezer_bottom_selected,
-                                selectedCandidates.size,
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.squeezer_bottom_original_size, selectedBytesDisplay),
-                            style = MassVoidTextStyles.CapacityCaption,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Button(
-                        onClick = onExecuteCompress,
-                        enabled = selectedCandidates.isNotEmpty() && !session.isCompressing,
+                    Row(
                         modifier = Modifier
-                            .height(48.dp)
-                            .testTag("squeezer_execute_button"),
+                            .fillMaxWidth()
+                            .widthIn(max = contentMaxWidth)
+                            .padding(horizontal = horizontalPadding, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Compress,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(text = stringResource(R.string.squeezer_execute_cta))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.squeezer_bottom_selected,
+                                    selectedCandidates.size,
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.squeezer_bottom_original_size, selectedBytesDisplay),
+                                style = MassVoidTextStyles.CapacityCaption,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Button(
+                            onClick = onExecuteCompress,
+                            enabled = selectedCandidates.isNotEmpty() && !session.isCompressing,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("squeezer_execute_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Compress,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.squeezer_execute_cta))
+                        }
                     }
                 }
             }
+        }
         }
     }
 }
@@ -544,6 +576,7 @@ private fun MediaSqueezeCandidateCard(
     isChecked: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
 
@@ -558,7 +591,7 @@ private fun MediaSqueezeCandidateCard(
             width = if (isChecked) 1.5.dp else 1.dp,
             color = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .clickable(enabled = enabled && isSelectable, onClick = onToggle)
@@ -610,7 +643,7 @@ private fun MediaSqueezeCandidateCard(
                     text = candidate.name,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -622,7 +655,7 @@ private fun MediaSqueezeCandidateCard(
                     text = WhitelistMatcher.formatConcisePath(candidate.parentFolderPath),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
 
@@ -635,7 +668,13 @@ private fun MediaSqueezeCandidateCard(
                 ) {
                     if (candidate.exifSummary.hasExif) {
                         MetadataPill(
-                            text = if (candidate.exifSummary.hasGps) "EXIF + GPS" else "EXIF Terjaga",
+                            text = stringResource(
+                                if (candidate.exifSummary.hasGps) {
+                                    R.string.squeezer_badge_exif_gps
+                                } else {
+                                    R.string.squeezer_badge_exif_preserved
+                                },
+                            ),
                             isHighlighted = false,
                         )
                     }

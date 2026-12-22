@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -155,7 +155,7 @@ fun CorpseShizukuStatusCard(
                 OutlinedButton(
                     onClick = onConnectShizuku,
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("corpse_connect_shizuku_button"),
                 ) {
                     Icon(
@@ -238,7 +238,7 @@ fun ScreenshotGridCard(
             .combinedClickable(
                 onClick = onTapBody,
                 onLongClick = onLongPress,
-                onLongClickLabel = "Pilih tangkapan layar",
+                onLongClickLabel = stringResource(R.string.explore_screenshot_longclick_label),
             )
             .testTag("screenshot_grid_card_${item.id.hashCode()}"),
     ) {
@@ -318,19 +318,19 @@ fun ScreenshotGridCard(
                     text = item.name,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.groupBadgeLabel ?: "Screenshot",
+                        text = item.groupBadgeLabel ?: stringResource(R.string.swiper_filter_screenshots),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )

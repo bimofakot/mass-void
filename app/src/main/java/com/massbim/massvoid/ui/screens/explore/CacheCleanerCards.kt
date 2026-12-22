@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
@@ -89,7 +90,7 @@ internal fun CacheUsageAccessBannerCard(
                 onClick = onGrantClick,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("cache_grant_usage_button"),
             ) {
                 Text(text = stringResource(R.string.cache_cleaner_usage_cta))
@@ -225,12 +226,13 @@ internal fun CacheProtectionAndOemCards(
                                     onClick = onOpenSelfAppDetails,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("cache_open_self_info_button"),
                                 ) {
                                     Text(
                                         text = stringResource(R.string.cache_cleaner_restricted_cta_app_info),
-                                        maxLines = 1,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -238,12 +240,13 @@ internal fun CacheProtectionAndOemCards(
                                 onClick = onOpenAccessibilitySettings,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("cache_open_a11y_button"),
                             ) {
                                 Text(
                                     text = stringResource(R.string.cache_cleaner_restricted_cta_a11y),
-                                    maxLines = 1,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -302,7 +305,7 @@ internal fun CacheProtectionAndOemCards(
                         OutlinedButton(
                             onClick = onConnectShizuku,
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("cache_connect_shizuku_button"),
                         ) {
                             Text(text = stringResource(R.string.cache_cleaner_shizuku_connect))
@@ -411,12 +414,15 @@ internal fun GuidedUniversalSessionCard(
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Text(
-                text = "Cache: ${LocaleFormatters.formatFileSizeDisplay(context, active.currentCacheBytes)} • " +
+                text = stringResource(
+                    R.string.cache_cleaner_guided_cache_and_steps,
+                    LocaleFormatters.formatFileSizeDisplay(context, active.currentCacheBytes),
                     stringResource(
                         R.string.cache_cleaner_oem_guide_steps,
                         oemGuide.step1StorageLabel,
                         oemGuide.step2ClearCacheLabel,
                     ),
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -438,7 +444,7 @@ internal fun GuidedUniversalSessionCard(
                     onClick = onOpenCurrentAppInfo,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("cache_guided_open_info_button"),
                 ) {
                     Icon(
@@ -449,13 +455,14 @@ internal fun GuidedUniversalSessionCard(
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
                         text = stringResource(R.string.cache_cleaner_guided_open_app),
-                        maxLines = 1,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 OutlinedButton(
                     onClick = { if (isLast) onFinish() else onNextApp() },
                     modifier = Modifier
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("cache_guided_next_button"),
                 ) {
                     Text(
@@ -464,7 +471,8 @@ internal fun GuidedUniversalSessionCard(
                         } else {
                             stringResource(R.string.cache_cleaner_guided_next)
                         },
-                        maxLines = 1,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -506,6 +514,9 @@ internal fun BatchRunningBannerCard(
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                 )
                 if (batchState.mode == CacheCleanerMode.ACCESSIBILITY_BATCH) {
                     Surface(
@@ -546,7 +557,7 @@ internal fun BatchRunningBannerCard(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("cache_batch_stop_button"),
             ) {
                 Icon(

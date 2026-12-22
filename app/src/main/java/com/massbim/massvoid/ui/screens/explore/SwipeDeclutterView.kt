@@ -161,7 +161,7 @@ fun SwipeDeclutterScreen(
                         text = stringResource(R.string.swiper_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -385,31 +385,36 @@ fun SwipeDeclutterScreen(
                         // Queue banner + quick whitelist
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Surface(
-                                color = if (markedCount > 0) {
-                                    MaterialTheme.colorScheme.errorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                shape = MaterialTheme.shapes.small,
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart,
                             ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.swiper_queue_pill,
-                                        markedCount,
-                                        markedSizeDisplay,
-                                    ),
-                                    style = MassVoidTextStyles.CapacityCaption,
+                                Surface(
                                     color = if (markedCount > 0) {
-                                        MaterialTheme.colorScheme.onErrorContainer
+                                        MaterialTheme.colorScheme.errorContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
                                     },
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
+                                    shape = MaterialTheme.shapes.small,
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.swiper_queue_pill,
+                                            markedCount,
+                                            markedSizeDisplay,
+                                        ),
+                                        style = MassVoidTextStyles.CapacityCaption,
+                                        color = if (markedCount > 0) {
+                                            MaterialTheme.colorScheme.onErrorContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
 
                             OutlinedButton(
@@ -426,7 +431,8 @@ fun SwipeDeclutterScreen(
                                 Spacer(modifier = Modifier.size(6.dp))
                                 Text(
                                     text = stringResource(R.string.swiper_protect_folder_short),
-                                    maxLines = 1,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -469,7 +475,7 @@ fun SwipeDeclutterScreen(
                                 onClick = onProcessTrashQueue,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("swiper_process_trash_button"),
                             ) {
                                 Icon(
@@ -692,7 +698,7 @@ private fun SwipeCardDeckStack(
                                 text = currentItem.name,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Row(
@@ -711,7 +717,7 @@ private fun SwipeCardDeckStack(
                                     },
                                     style = MassVoidTextStyles.CapacityCaption,
                                     color = Color.White.copy(alpha = 0.9f),
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -719,7 +725,7 @@ private fun SwipeCardDeckStack(
                                 text = WhitelistMatcher.formatConcisePath(currentItem.parentFolderPath),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.75f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -913,7 +919,7 @@ private fun SwiperSideInspectorPanel(
                     onClick = onProtectFolder,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("swiper_side_protect_folder"),
                 ) {
                     Icon(
@@ -964,7 +970,7 @@ private fun SwiperSideInspectorPanel(
                         onClick = onProcessTrashQueue,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_side_process_trash"),
                     ) {
                         Text(
@@ -1038,7 +1044,7 @@ private fun SwiperCompletedView(
                         onClick = onProcessTrashQueue,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_completed_process_trash"),
                     ) {
                         Icon(
@@ -1066,7 +1072,7 @@ private fun SwiperCompletedView(
                         enabled = canUndo,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_completed_undo"),
                     ) {
                         Text(text = stringResource(R.string.swiper_action_undo))
@@ -1075,7 +1081,7 @@ private fun SwiperCompletedView(
                         onClick = onResetSession,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("swiper_completed_reset"),
                     ) {
                         Text(text = stringResource(R.string.swiper_action_reset))
@@ -1131,14 +1137,14 @@ private fun SwiperEmptyDeckView(
                 if (hasAnyItemsInOtherFilter) {
                     Button(
                         onClick = onResetFilter,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.explore_reset_filter))
                     }
                 } else {
                     OutlinedButton(
                         onClick = onNavigateBack,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.explore_results_back_desc))
                     }
