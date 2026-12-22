@@ -358,7 +358,7 @@ fun AppUpdateDialogHost(
                                 val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                     data = Uri.parse("package:${context.packageName}")
                                 }
-                                runCatching { unknownSourcesLauncher.launch(fallback) }.getOrNull()
+                                val _ = runCatching { unknownSourcesLauncher.launch(fallback) }
                             }
                         },
                         modifier = Modifier

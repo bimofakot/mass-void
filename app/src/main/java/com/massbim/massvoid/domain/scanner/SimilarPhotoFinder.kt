@@ -75,16 +75,16 @@ class SimilarPhotoFinder(
             val lastModified = file.lastModified()
 
             val cached = fileHashCacheDao.getByPath(canonicalPath)
-            val hasValidCachedDHash = cached != null &&
-                cached.fileSize == measured.logicalBytes &&
-                cached.lastModifiedMs == lastModified &&
-                cached.dHash64 != null
-
+            val cachedDHash = cached?.dHash64
             val dHash: Long
             val sharpness: Double
 
-            if (hasValidCachedDHash) {
-                dHash = cached.dHash64!!
+            if (cached != null &&
+                cached.fileSize == measured.logicalBytes &&
+                cached.lastModifiedMs == lastModified &&
+                cachedDHash != null
+            ) {
+                dHash = cachedDHash
                 sharpness = DHashCalculator.computeSharpnessVarianceOnly(file) ?: blurVarianceThreshold
             } else {
                 val analysis = DHashCalculator.analyzeImage(file) ?: continue

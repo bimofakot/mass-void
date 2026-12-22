@@ -123,9 +123,9 @@ class ScanForegroundService : Service() {
 
     private fun postProgressNotification(progress: ScanProgressState) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        runCatching {
+        val _ = runCatching {
             manager.notify(NOTIFICATION_ID, buildProgressNotification(progress))
-        }.getOrNull()
+        }
     }
 
     private fun buildProgressNotification(progress: ScanProgressState): Notification {
@@ -194,9 +194,9 @@ class ScanForegroundService : Service() {
             val intent = Intent(context, ScanForegroundService::class.java).apply {
                 action = ACTION_STOP_SCAN
             }
-            runCatching {
+            val _ = runCatching {
                 context.startService(intent)
-            }.getOrNull()
+            }
         }
     }
 }

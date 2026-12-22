@@ -1098,7 +1098,7 @@ class HybridTrashEngine(
                 .build()
 
             manager.notify(CLEANUP_NOTIFICATION_ID, notification)
-        }.getOrNull()
+        }
     }
 
     companion object {

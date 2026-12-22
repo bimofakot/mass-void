@@ -72,14 +72,14 @@ class AndroidThermalMonitor(context: Context) {
     fun start() {
         val pm = powerManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            runCatching {
+            val _ = runCatching {
                 latestThermalLevel.set(ThermalThrottleMonitor.mapPlatformThermalStatus(pm.currentThermalStatus))
                 val listener = PowerManager.OnThermalStatusChangedListener { status ->
                     latestThermalLevel.set(ThermalThrottleMonitor.mapPlatformThermalStatus(status))
                 }
                 pm.addThermalStatusListener(listener)
                 thermalListener = listener
-            }.getOrNull()
+            }
         }
     }
 
@@ -89,9 +89,9 @@ class AndroidThermalMonitor(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             listener is PowerManager.OnThermalStatusChangedListener
         ) {
-            runCatching {
+            val _ = runCatching {
                 pm.removeThermalStatusListener(listener)
-            }.getOrNull()
+            }
         }
         thermalListener = null
     }

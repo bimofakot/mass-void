@@ -54,7 +54,7 @@ class AndroidApkPackageInspector(
             }
         }.getOrNull() ?: return null
 
-        val packageName = pkgInfo.packageName?.trim().orEmpty()
+        val packageName = pkgInfo.packageName.trim()
         if (packageName.isEmpty()) return null
 
         val versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo)
@@ -93,7 +93,7 @@ class AndroidApkPackageInspector(
 
         val map = HashMap<String, InstalledPackageVersion>(installedList.size)
         for (info in installedList) {
-            val pkg = info.packageName ?: continue
+            val pkg = info.packageName
             val vCode = PackageInfoCompat.getLongVersionCode(info)
             val vName = info.versionName?.trim().orEmpty().ifEmpty { vCode.toString() }
             map[pkg] = InstalledPackageVersion(

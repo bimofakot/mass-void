@@ -72,15 +72,15 @@ object ShizukuBridge {
     }
 
     fun addPermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        runCatching {
+        val _ = runCatching {
             Shizuku.addRequestPermissionResultListener(listener)
-        }.getOrNull()
+        }
     }
 
     fun removePermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        runCatching {
+        val _ = runCatching {
             Shizuku.removeRequestPermissionResultListener(listener)
-        }.getOrNull()
+        }
     }
 
     fun createLaunchShizukuIntent(context: Context): Intent? {
@@ -126,7 +126,7 @@ object ShizukuBridge {
         val outputLines = ArrayList<String>()
         val readerThread = if (collectOutput) {
             Thread {
-                runCatching {
+                val _ = runCatching {
                     process.inputStream.bufferedReader().useLines { lines ->
                         for (line in lines) {
                             outputLines.add(line)
@@ -146,8 +146,8 @@ object ShizukuBridge {
         }.getOrDefault(false)
 
         if (!finished) {
-            runCatching { process.destroy() }
-            runCatching {
+            val _ = runCatching { process.destroy() }
+            val _ = runCatching {
                 if (process.isAlive) process.destroyForcibly()
             }
             readerThread?.interrupt()
@@ -158,7 +158,7 @@ object ShizukuBridge {
             )
         }
 
-        runCatching { readerThread?.join(1_000L) }
+        val _ = runCatching { readerThread?.join(1_000L) }
         val exitCode = runCatching { process.exitValue() }.getOrDefault(-1)
         return ShizukuCommandResult(
             exitCode = exitCode,
