@@ -2,7 +2,6 @@ package com.massbim.massvoid.data.repository
 
 import com.massbim.massvoid.data.local.dao.WhitelistDao
 import com.massbim.massvoid.data.local.entity.WhitelistEntity
-import com.massbim.massvoid.domain.WhitelistBackupEntry
 import com.massbim.massvoid.domain.WhitelistMatcher
 import kotlinx.coroutines.flow.Flow
 
@@ -56,48 +55,6 @@ class WhitelistRepository(
         )
         val insertedId = whitelistDao.upsert(entity)
         return AddWhitelistOutcome.Added(entity.copy(id = insertedId))
-    }
-
-    suspend fun upsertFromBackup(
-        entries: List<WhitelistBackupEntry>,
-        fallbackTimestampMs: Long = System.currentTimeMillis(),
-    ): Int {
-        var appliedCount = 0
-        for (entry in entries) {
-            val normalizedPath = WhitelistMatcher.normalizePath(entry.canonicalPath)
-            if (normalizedPath.isEmpty()) continue
-
-            val safeName = entry.displayName.trim().ifEmpty {
-                WhitelistMatcher.extractFolderDisplayName(normalizedPath)
-            }
-
-            val existing = whitelistDao.getByPath(normalizedPath)
-            if (existing == null) {
-                val insertedId = whitelistDao.upsert(
-                    WhitelistEntity(
-                        canonicalPath = normalizedPath,
-                        displayName = safeName,
-                        treeUriString = entry.treeUriString,
-                        addedAtEpochMs = if (entry.addedAtEpochMs > 0L) entry.addedAtEpochMs else fallbackTimestampMs,
-                        isUserProtected = entry.isUserProtected,
-                    ),
-                )
-                if (insertedId > 0L) {
-                    appliedCount++
-                }
-            } else {
-                val updatedEntry = existing.copy(
-                    displayName = safeName,
-                    treeUriString = entry.treeUriString ?: existing.treeUriString,
-                    isUserProtected = entry.isUserProtected,
-                )
-                val updatedRows = whitelistDao.update(updatedEntry)
-                if (updatedRows > 0) {
-                    appliedCount++
-                }
-            }
-        }
-        return appliedCount
     }
 
     suspend fun removeFolder(id: Long): Boolean {

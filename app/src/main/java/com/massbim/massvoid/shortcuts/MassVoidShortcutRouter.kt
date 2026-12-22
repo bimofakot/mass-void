@@ -3,13 +3,11 @@ package com.massbim.massvoid.shortcuts
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.massbim.massvoid.MainActivity
 import com.massbim.massvoid.R
-import com.massbim.massvoid.core.util.AppIconManager
 
 enum class MassVoidShortcutAction(
     val shortcutId: String,
@@ -72,38 +70,18 @@ object MassVoidShortcutRouter {
     }
 
     /**
-     * Intent untuk Android Launcher Shortcut (menggunakan alias peluncur aktif yang exported=true)
-     * agar kompatibel penuh dengan ganti ikon peluncur Mass Void.
+     * Intent untuk Android Launcher Shortcut yang langsung menargetkan [MainActivity].
      */
     fun buildLauncherShortcutIntent(
         context: Context,
         destination: MassVoidShortcutAction,
     ): Intent {
-        val activeAlias = resolveActiveLauncherAliasComponent(context)
         return Intent(destination.intentAction).apply {
-            component = activeAlias
+            component = ComponentName(context, MainActivity::class.java)
             putExtra(MassVoidShortcutAction.EXTRA_SHORTCUT_DESTINATION, destination.shortcutId)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-    }
-
-    fun resolveActiveLauncherAliasComponent(context: Context): ComponentName {
-        val activeStyle = runCatching {
-            AppIconManager.detectCurrentStyle(context)
-        }.getOrDefault(com.massbim.massvoid.core.util.LauncherIconStyle.DEFAULT)
-        val candidate = ComponentName(context.packageName, activeStyle.aliasClassName)
-        val state = runCatching {
-            context.packageManager.getComponentEnabledSetting(candidate)
-        }.getOrDefault(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
-        return if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-            ComponentName(
-                context.packageName,
-                com.massbim.massvoid.core.util.LauncherIconStyle.DEFAULT.aliasClassName,
-            )
-        } else {
-            candidate
         }
     }
 
