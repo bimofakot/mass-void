@@ -592,4 +592,17 @@
     <string name="sys_status_work_reminder_pending">• Pengingat Audit Ringan: Preferensi tiap %1$d hari.</string>
     <string name="sys_status_work_reminder_off">• Pengingat Audit Ringan: Nonaktif.</string>
     <string name="sys_status_work_privacy_note">100% lokal • Bebas pelacak &amp; tanpa bangun layar paksa.</string>
+
+    <!-- Kirim Laporan Bug Online (v0.9.5) -->
+    <string name="settings_bug_report_title">Kirim Laporan Bug</string>
+    <string name="settings_bug_report_desc">Kirim langsung online ke report.massbim.my.id (tersedia cadangan email)</string>
+    <string name="settings_bug_report_open_desc">Buka formulir Kirim Laporan Bug</string>
+    <string name="bug_report_sheet_title">Kirim Laporan Bug</string>
+    <string name="bug_report_sheet_subtitle">Dikirim langsung online • Tanpa draf offline</string>
+    <string name="bug_report_sent_success">Laporan bug berhasil dikirim. Terima kasih atas masukanmu!</string>
+    <string name="bug_report_send_failed">Gagal mengirim laporan ke server. Kamu dapat memakai opsi cadangan email.</string>
+    <string name="bug_report_max_attachments">Maksimal %1$d lampiran foto.</string>
+    <string name="bug_report_attach_failed">Sebagian foto gagal diproses sebagai lampiran.</string>
+    <string name="bug_report_email_chooser_title">Kirim laporan lewat email</string>
+    <string name="bug_report_no_email_app">Tidak ada aplikasi email yang tersedia di perangkat ini.</string>
 </resources>
