@@ -2,6 +2,20 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.5] - 2026-12-22
+
+### Added
+- **Kirim Laporan Bug Online (tanpa draf offline):**
+  - Mengaktifkan fitur **Kirim Laporan Bug** langsung dari tab Pengaturan (`BugReportSheet`, `BugReportViewModel`) memakai `BugReportForm` & `BugReportFormState` dari `:core-ui:v0.5.1` dan `BugReportRepository` (`BugReportConfig(appName = "MassVoid")`, endpoint default `https://report.massbim.my.id`) dari `:core-network:v0.5.1`.
+  - Mendukung lampiran foto hingga 3 gambar lewat *Android Photo Picker* tanpa izin penyimpanan tambahan, *toggle* opsional teks `CrashRecoveryManager` (`includeCrashLog`) tanpa menyentuh database Room, serta *fallback* email melalui `BugReportEmailIntentFactory.buildFallbackEmailIntent(...)`.
+  - Menambahkan `cache-path` `bug_report_uploads/` di `file_paths.xml` untuk dukungan lampiran `FileProvider` pada *fallback* email.
+
+### Changed
+- **Dependensi `android-core v0.5.1`:** Menambahkan `core-ui:v0.5.1` dan `core-network:v0.5.1` secara eksplisit di `gradle/libs.versions.toml` dan `app/build.gradle.kts`.
+- **Tampilan Update Lebih Ringkas (`AppUpdateDialog.kt`):** Mengganti `AlertDialog` penuh pada status `Available` dengan `UpdateAvailableSheet` (`ModalBottomSheet` Material 3 stateless dari `:core-ui`) sambil mempertahankan seluruh alur status lain (`Downloading`, `Verifying` dengan tombol Batal setelah 10 detik, `PermissionRequired`, `ReadyToInstall`, dan `Error`).
+- **Sinkronisasi Tema `:core-ui` (`Theme.kt`):** Menyediakan `LocalMassbimSemanticColors` dan `LocalReduceMotion` dari `:core-ui` di dalam `MassVoidTheme`.
+- **Pembersihan Katalog Usang (`RoadmapCatalog.kt`, `ExploreScreen.kt`):** Menghapus entri `offline_bug_draft` ("Auto-Update & Laporan Bug Terstruktur — Direncanakan • Belum Aktif") dan menyembunyikan header modul lanjutan saat kosong.
+
 ## [0.9.4] - 2026-12-22
 
 ### Changed

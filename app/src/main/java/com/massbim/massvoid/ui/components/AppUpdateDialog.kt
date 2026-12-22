@@ -9,28 +9,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,7 +37,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.massbim.core.network.update.ReleaseUpdateInfo
+import com.massbim.core.ui.update.UpdateAvailableSheet
+import com.massbim.core.ui.update.UpdatePromptState
 import com.massbim.core.update.ApkInstaller
+import com.massbim.massvoid.BuildConfig
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.domain.update.UpdateUiState
@@ -99,125 +92,29 @@ fun AppUpdateDialogHost(
 
         is UpdateUiState.Available -> {
             val release = updateState.release
-            val sizeText = LocaleFormatters.formatFileSizeDisplay(context, release.apkSizeBytes)
+            val sizeText = if (release.apkSizeBytes > 0L) {
+                LocaleFormatters.formatFileSizeDisplay(context, release.apkSizeBytes)
+            } else {
+                ""
+            }
+            val changelogText = release.changelog.ifBlank {
+                stringResource(R.string.update_dialog_changelog_fallback)
+            }
 
-            AlertDialog(
-                onDismissRequest = onPostponeInSession,
-                title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.SystemUpdate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = stringResource(R.string.update_dialog_available_title),
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                        }
-                        IconButton(
-                            onClick = onPostponeInSession,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("update_dialog_close_icon"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.update_dialog_later),
-                            )
-                        }
-                    }
-                },
-                text = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = MaterialTheme.shapes.extraSmall,
-                            ) {
-                                Text(
-                                    text = release.versionTag,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                            if (release.apkSizeBytes > 0L) {
-                                Text(
-                                    text = sizeText,
-                                    style = MassVoidTextStyles.CapacityCaption,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = stringResource(R.string.update_dialog_changelog_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 220.dp),
-                        ) {
-                            Text(
-                                text = release.changelog.ifBlank {
-                                    stringResource(R.string.update_dialog_changelog_fallback)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(12.dp),
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = { onStartDownload(release) },
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("update_dialog_download_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(text = stringResource(R.string.update_dialog_download_install))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = onPostponeInSession,
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("update_dialog_later_button"),
-                    ) {
-                        Text(text = stringResource(R.string.update_dialog_later))
-                    }
-                },
+            UpdateAvailableSheet(
+                state = UpdatePromptState.Available(
+                    versionTag = release.versionTag,
+                    changelog = changelogText,
+                    formattedSize = sizeText,
+                ),
+                appName = stringResource(R.string.app_name),
+                currentVersionName = BuildConfig.VERSION_NAME,
+                onDismiss = onPostponeInSession,
+                onDownloadClick = { onStartDownload(release) },
+                onCancelDownloadClick = onCancelDownload,
+                onOpenPermissionSettingsClick = {},
+                onInstallClick = {},
+                onRetryClick = { onStartDownload(release) },
             )
         }
 
