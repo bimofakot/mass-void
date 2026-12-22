@@ -2,6 +2,17 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.7] - 2026-12-22
+
+### Changed
+- **Bahasa Indonesia Natural & Ekstraksi String (`strings.xml`, `AppUpdateCoordinator.kt`, `AppUpdateDialog.kt`, `SettingsScreen.kt`, `CacheCleanerCards.kt`, `SafeMediaPreviewBottomSheet.kt`, `StorageTreemapCard.kt`, `ExploreResultsView.kt`, `ExploreV05Components.kt`, `MediaSqueezerView.kt`):**
+  - Memindahkan sisa teks UI hardcoded (pesan error pembaruan APK, label clipboard email, pratinjau berkas/folder, jumlah file treemap, prefix panduan cache, filter/label temuan Jelajah, serta lencana EXIF) ke `strings.xml` tanpa mengubah nama resource key lama.
+  - Merapikan istilah campuran Inggris–Indonesia agar lebih ramah pengguna awam (mis. "Trash" → "Sampah", "Restore" → "Pulihkan", "Whitelist" → "Daftar Pengecualian", "Scan" → "Pindai", "Auto-Purge" → "Hapus Otomatis", "Default" → "Bawaan", "Undo" → "Urungkan", "Screenshot" → "Tangkapan Layar").
+- **Keamanan Font Scaling Besar:**
+  - Melonggarkan batas `maxLines = 1` menjadi `maxLines = 2` + `TextOverflow.Ellipsis` dan mengubah tinggi tetap `height(48.dp)` pada tombol teks/chip menjadi `heightIn(min = 48.dp)` di `SwipeDeclutterView`, `TrashScreen`, `StorageTreemapCard`, `SafeMediaPreviewBottomSheet`, `MassVoidNavigation`, dan seluruh sub-layar tab Jelajah (`ExploreScreen`, `ExploreResultsView`, `ExploreV05Components`, `AppControlView`, `CacheCleanerView`, `CacheCleanerCards`, `MediaSqueezerView`).
+- **Layout Adaptif Layar Lebar (`sw >= 600dp` — API 37):**
+  - Menyeragamkan batas lebar maksimum `1040.dp` dan tata letak 2 kolom yang ringkas (tanpa duplikasi blok kode) di `HomeScreen`, `SettingsScreen`, `TrashScreen`, `ExploreScreen`, `ExploreResultsView`, `AppControlView`, `CacheCleanerView`, dan `MediaSqueezerView`.
+
 ## [0.9.6] - 2026-12-22
 
 ### Changed
