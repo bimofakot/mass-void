@@ -5,23 +5,16 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.HdrOn
@@ -95,55 +88,15 @@ fun MediaSqueezerScreen(
     val selectedCandidates = session.activeSelectedCandidates
     val selectedBytesDisplay = LocaleFormatters.formatFileSizeDisplay(context, session.selectedTotalDiskBytes)
 
-    BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
-    ) {
-        val isWideLayout = maxWidth >= 600.dp
-        val itemColumns = if (maxWidth >= 840.dp) 2 else 1
-        val contentMaxWidth = if (isWideLayout) 1040.dp else 720.dp
-        val horizontalPadding = if (isWideLayout) 24.dp else 16.dp
-
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-        // Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = contentMaxWidth)
-                .padding(horizontal = horizontalPadding, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButton(
-                onClick = onNavigateBack,
-                enabled = !session.isCompressing,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("squeezer_back_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.explore_results_back_desc),
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.squeezer_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${session.volumeLabel} • ${session.candidates.size} ${stringResource(R.string.squeezer_candidates_suffix)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+    ExploreToolAdaptiveScaffold(
+        title = stringResource(R.string.squeezer_title),
+        subtitle = "${session.volumeLabel} • ${session.candidates.size} ${stringResource(R.string.squeezer_candidates_suffix)}",
+        backButtonTag = "squeezer_back_button",
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        backEnabled = !session.isCompressing,
+        listModifier = Modifier.testTag("squeezer_list"),
+        headerActions = {
             IconButton(
                 onClick = onRescan,
                 enabled = !session.isCompressing,
@@ -156,17 +109,52 @@ fun MediaSqueezerScreen(
                     contentDescription = stringResource(R.string.squeezer_rescan_desc),
                 )
             }
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .widthIn(max = contentMaxWidth)
-                .testTag("squeezer_list"),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        },
+        bottomBar = { contentMaxWidth, horizontalPadding ->
+            if (selectedCandidates.isNotEmpty() || session.isCompressing) {
+                ExploreToolBottomActionBar(
+                    contentMaxWidth = contentMaxWidth,
+                    horizontalPadding = horizontalPadding,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.squeezer_bottom_selected,
+                                selectedCandidates.size,
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.squeezer_bottom_original_size, selectedBytesDisplay),
+                            style = MassVoidTextStyles.CapacityCaption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = onExecuteCompress,
+                        enabled = selectedCandidates.isNotEmpty() && !session.isCompressing,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("squeezer_execute_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Compress,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(text = stringResource(R.string.squeezer_execute_cta))
+                    }
+                }
+            }
+        },
+    ) { itemColumns ->
             if (session.isCompressing && session.progress != null) {
                 item(key = "squeezer_progress_card") {
                     Card(
@@ -427,92 +415,23 @@ fun MediaSqueezerScreen(
                     }
                 }
             } else {
-                val candidateRows = filtered.chunked(itemColumns)
-                items(
-                    items = candidateRows,
-                    key = { row -> row.joinToString("_") { it.id } },
-                ) { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        for (candidate in rowItems) {
-                            val selectable = session.isCandidateSelectable(candidate)
-                            val checked = selectable && candidate.id in session.selectedIds
-                            MediaSqueezeCandidateCard(
-                                candidate = candidate,
-                                isSelectable = selectable,
-                                isChecked = checked,
-                                enabled = !session.isCompressing,
-                                onToggle = { onToggleCandidate(candidate.id) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(itemColumns - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
+                adaptiveTwoColumnItems(
+                    itemsList = filtered,
+                    columns = itemColumns,
+                    itemKey = { it.id },
+                ) { candidate, itemModifier ->
+                    val selectable = session.isCandidateSelectable(candidate)
+                    val checked = selectable && candidate.id in session.selectedIds
+                    MediaSqueezeCandidateCard(
+                        candidate = candidate,
+                        isSelectable = selectable,
+                        isChecked = checked,
+                        enabled = !session.isCompressing,
+                        onToggle = { onToggleCandidate(candidate.id) },
+                        modifier = itemModifier,
+                    )
                 }
             }
-        }
-
-        // Bottom CTA Bar
-        if (selectedCandidates.isNotEmpty() || session.isCompressing) {
-            Surface(
-                tonalElevation = 3.dp,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = contentMaxWidth)
-                            .padding(horizontal = horizontalPadding, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    R.string.squeezer_bottom_selected,
-                                    selectedCandidates.size,
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(R.string.squeezer_bottom_original_size, selectedBytesDisplay),
-                                style = MassVoidTextStyles.CapacityCaption,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Button(
-                            onClick = onExecuteCompress,
-                            enabled = selectedCandidates.isNotEmpty() && !session.isCompressing,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("squeezer_execute_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Compress,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text(text = stringResource(R.string.squeezer_execute_cta))
-                        }
-                    }
-                }
-            }
-        }
-        }
     }
 }
 

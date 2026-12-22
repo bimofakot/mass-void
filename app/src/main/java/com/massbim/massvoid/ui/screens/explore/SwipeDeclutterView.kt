@@ -30,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.BrokenImage
@@ -121,7 +120,6 @@ fun SwipeDeclutterScreen(
     BackHandler { onNavigateBack() }
 
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     var showSortMenu by remember { mutableStateOf(false) }
 
     val markedCount = session.markedForTrashItems.size
@@ -139,38 +137,14 @@ fun SwipeDeclutterScreen(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
+            ExploreToolHeaderRow(
+                title = stringResource(R.string.swiper_title),
+                subtitle = "${session.volumeLabel} • ${session.reviewedInFilteredCount}/${session.totalFilteredCount} ${stringResource(R.string.swiper_reviewed_suffix)}",
+                backButtonTag = "swiper_back_button",
+                onNavigateBack = onNavigateBack,
+                subtitleStyle = MassVoidTextStyles.CapacityCaption,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("swiper_back_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.explore_results_back_desc),
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.swiper_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${session.volumeLabel} • ${session.reviewedInFilteredCount}/${session.totalFilteredCount} ${stringResource(R.string.swiper_reviewed_suffix)}",
-                        style = MassVoidTextStyles.CapacityCaption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
                 Box {
                     IconButton(
                         onClick = { showSortMenu = true },
@@ -327,36 +301,18 @@ fun SwipeDeclutterScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(
+                            SwipeDeckStageBox(
+                                activeItem = activeItem,
+                                nextItem = session.nextItem,
+                                onDecision = onDecision,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                SwipeCardDeckStack(
-                                    currentItem = activeItem,
-                                    nextItem = session.nextItem,
-                                    onSwipeDecision = { decision ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onDecision(decision)
-                                    },
-                                )
-                            }
-                            SwipeActionControlRow(
+                            )
+                            SwipeActionControlRowWithHaptic(
                                 canUndo = session.canUndo,
-                                onUndo = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onUndo()
-                                },
-                                onTrash = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDecision(SwipeDecision.TRASH)
-                                },
-                                onSkip = { onDecision(SwipeDecision.SKIP) },
-                                onKeep = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDecision(SwipeDecision.KEEP)
-                                },
+                                onUndo = onUndo,
+                                onDecision = onDecision,
                             )
                         }
 
@@ -437,37 +393,19 @@ fun SwipeDeclutterScreen(
                             }
                         }
 
-                        Box(
+                        SwipeDeckStageBox(
+                            activeItem = activeItem,
+                            nextItem = session.nextItem,
+                            onDecision = onDecision,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SwipeCardDeckStack(
-                                currentItem = activeItem,
-                                nextItem = session.nextItem,
-                                onSwipeDecision = { decision ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onDecision(decision)
-                                },
-                            )
-                        }
+                        )
 
-                        SwipeActionControlRow(
+                        SwipeActionControlRowWithHaptic(
                             canUndo = session.canUndo,
-                            onUndo = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onUndo()
-                            },
-                            onTrash = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onDecision(SwipeDecision.TRASH)
-                            },
-                            onSkip = { onDecision(SwipeDecision.SKIP) },
-                            onKeep = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onDecision(SwipeDecision.KEEP)
-                            },
+                            onUndo = onUndo,
+                            onDecision = onDecision,
                         )
 
                         if (markedCount > 0) {
@@ -791,6 +729,54 @@ private fun SwipePhotoCardContent(
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+@Composable
+private fun SwipeDeckStageBox(
+    activeItem: SwipeDeckItem,
+    nextItem: SwipeDeckItem?,
+    onDecision: (SwipeDecision) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        SwipeCardDeckStack(
+            currentItem = activeItem,
+            nextItem = nextItem,
+            onSwipeDecision = { decision ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onDecision(decision)
+            },
+        )
+    }
+}
+
+@Composable
+private fun SwipeActionControlRowWithHaptic(
+    canUndo: Boolean,
+    onUndo: () -> Unit,
+    onDecision: (SwipeDecision) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    SwipeActionControlRow(
+        canUndo = canUndo,
+        onUndo = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onUndo()
+        },
+        onTrash = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onDecision(SwipeDecision.TRASH)
+        },
+        onSkip = { onDecision(SwipeDecision.SKIP) },
+        onKeep = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onDecision(SwipeDecision.KEEP)
+        },
+    )
 }
 
 @Composable

@@ -8,11 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,11 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Close
@@ -114,54 +108,14 @@ fun AppControlScreen(
         AppControlAnalyzer.filterAndSort(session)
     }
 
-    BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
-    ) {
-        val isWideLayout = maxWidth >= 600.dp
-        val itemColumns = if (maxWidth >= 840.dp) 2 else 1
-        val contentMaxWidth = if (isWideLayout) 1040.dp else 720.dp
-        val horizontalPadding = if (isWideLayout) 24.dp else 16.dp
-
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-        // Header Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = contentMaxWidth)
-                .padding(horizontal = horizontalPadding, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButton(
-                onClick = onNavigateBack,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("appcontrol_back_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.explore_results_back_desc),
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.appcontrol_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(R.string.appcontrol_subtitle_count, filteredApps.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+    ExploreToolAdaptiveScaffold(
+        title = stringResource(R.string.appcontrol_title),
+        subtitle = stringResource(R.string.appcontrol_subtitle_count, filteredApps.size),
+        backButtonTag = "appcontrol_back_button",
+        onNavigateBack = onNavigateBack,
+        modifier = modifier,
+        listModifier = Modifier.testTag("appcontrol_list"),
+        headerActions = {
             Box {
                 IconButton(
                     onClick = { showSortMenu = true },
@@ -220,17 +174,8 @@ fun AppControlScreen(
                     contentDescription = stringResource(R.string.appcontrol_refresh_desc),
                 )
             }
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .widthIn(max = contentMaxWidth)
-                .testTag("appcontrol_list"),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        },
+    ) { itemColumns ->
             if (!session.snapshot.hasUsageAccess) {
                 item(key = "appcontrol_usage_access_card") {
                     UsageAccessJitBanner(onGrantClick = onRequestUsageAccess)
@@ -413,35 +358,23 @@ fun AppControlScreen(
                     }
                 }
             } else {
-                val appRows = filteredApps.chunked(itemColumns)
-                items(
-                    items = appRows,
-                    key = { row -> row.joinToString("_") { it.packageName } },
-                ) { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        for (app in rowItems) {
-                            InstalledAppControlCard(
-                                app = app,
-                                hasUsageAccess = session.snapshot.hasUsageAccess,
-                                isExtracting = session.extractingPackageName == app.packageName,
-                                onExtractApk = { onExtractApk(app) },
-                                onShareApk = { onShareApk(app) },
-                                onOpenAppInfo = { onOpenAppInfo(app) },
-                                onUninstallApp = { onUninstallApp(app) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(itemColumns - rowItems.size) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
+                adaptiveTwoColumnItems(
+                    itemsList = filteredApps,
+                    columns = itemColumns,
+                    itemKey = { it.packageName },
+                ) { app, itemModifier ->
+                    InstalledAppControlCard(
+                        app = app,
+                        hasUsageAccess = session.snapshot.hasUsageAccess,
+                        isExtracting = session.extractingPackageName == app.packageName,
+                        onExtractApk = { onExtractApk(app) },
+                        onShareApk = { onShareApk(app) },
+                        onOpenAppInfo = { onOpenAppInfo(app) },
+                        onUninstallApp = { onUninstallApp(app) },
+                        modifier = itemModifier,
+                    )
                 }
             }
-        }
-        }
     }
 }
 
