@@ -135,9 +135,9 @@ Mass Void menerapkan prinsip **Just-in-Time Permission** (izin baru diminta tepa
 <summary><b>Arsitektur &amp; Cara Build dari Source Code</b></summary>
 <br />
 
-- **Toolchain:** AGP `9.5.3` • Gradle `9.9.4` • Kotlin `2.5.0` • KSP `2.3.15` • JDK `21`
+- **Toolchain:** AGP `9.5.3` • Gradle `9.9.4` • Kotlin `2.5.0` • KSP `2.3.16` • Target Kompilasi `JDK 17` *(CI memakai `JDK 21` untuk Robolectric SDK 36 & Job Summary)*
 - **UI & Navigasi:** Jetpack Compose (`2026.12.00`) • Material 3 • Navigation 3 `1.2.2` • Coil `3.7.0`
-- **Database & Utilitas:** Room 3 (`3.0.3` mode `WAL`) • DataStore `1.3.0` • WorkManager `2.12.0` • `android-core v0.1.0`
+- **Database & Utilitas:** Room 3 (`3.0.3` mode `WAL`) • DataStore `1.3.0` • WorkManager `2.12.0` • `android-core v0.5.1`
 - **Keamanan Build:** `dependenciesInfo` & `vcsInfo` dinonaktifkan agar bersih dan *reproducible* untuk F-Droid/Obtainium.
 
 ```bash
