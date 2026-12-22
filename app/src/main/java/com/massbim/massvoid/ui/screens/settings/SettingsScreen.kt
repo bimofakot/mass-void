@@ -1,7 +1,6 @@
 package com.massbim.massvoid.ui.screens.settings
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -14,7 +13,6 @@ import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,20 +28,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,13 +49,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,10 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.massbim.massvoid.BuildConfig
 import com.massbim.massvoid.R
-import com.massbim.massvoid.core.util.LauncherIconStyle
 import com.massbim.massvoid.data.preferences.UserPreferencesState
-import com.massbim.massvoid.domain.MassVoidBackupPayload
-import com.massbim.massvoid.domain.SettingsBackupManager
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
 import com.massbim.massvoid.ui.theme.ThemeMode
 
@@ -83,22 +70,15 @@ private const val SUPPORT_EMAIL = "bimo@massbim.my.id"
 fun SettingsScreen(
     preferences: UserPreferencesState,
     whitelistCount: Int,
-    pendingRestorePayload: MassVoidBackupPayload?,
     manualUpdateCheckStatus: ManualUpdateCheckStatus,
     onCheckForUpdates: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
-    onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
     onSelectTrashRetentionDays: (Int) -> Unit,
     onSelectAuditReminderDays: (Int) -> Unit,
     onAuditReminderNeedsNotificationPermission: () -> Unit,
     onOpenWhitelist: () -> Unit,
     onOpenSystemStatus: () -> Unit,
-    onExportBackupUri: (Uri) -> Unit,
-    onImportBackupUri: (Uri) -> Unit,
-    onConfirmRestoreBackup: () -> Unit,
-    onDismissRestoreBackup: () -> Unit,
-    onDocumentPickerUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -108,22 +88,6 @@ fun SettingsScreen(
     ) { granted ->
         if (!granted) {
             onAuditReminderNeedsNotificationPermission()
-        }
-    }
-
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri != null) {
-            onExportBackupUri(uri)
-        }
-    }
-
-    val importBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            onImportBackupUri(uri)
         }
     }
 
@@ -391,78 +355,6 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_backup_restore") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    shape = MaterialTheme.shapes.large,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_backup),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_backup_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        Button(
-                            onClick = {
-                                try {
-                                    exportBackupLauncher.launch(SettingsBackupManager.DEFAULT_BACKUP_FILE_NAME)
-                                } catch (_: ActivityNotFoundException) {
-                                    onDocumentPickerUnavailable()
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("settings_backup_export_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text(text = stringResource(R.string.settings_backup_export))
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                try {
-                                    importBackupLauncher.launch(arrayOf("application/json"))
-                                } catch (_: ActivityNotFoundException) {
-                                    onDocumentPickerUnavailable()
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("settings_backup_import_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.UploadFile,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(8.dp))
-                            Text(text = stringResource(R.string.settings_backup_import))
-                        }
-                    }
-                }
-            }
-
             item(key = "settings_appearance") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -543,60 +435,6 @@ fun SettingsScreen(
                                 onCheckedChange = onToggleDynamicColor,
                                 modifier = Modifier.testTag("dynamic_color_switch"),
                             )
-                        }
-                    }
-                }
-            }
-
-            item(key = "settings_launcher_icon") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    shape = MaterialTheme.shapes.large,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_section_icon),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_icon_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        FlexBox(
-                            modifier = Modifier.fillMaxWidth(),
-                            config = {
-                                wrap(FlexWrap.Wrap)
-                                gap(12.dp)
-                            },
-                        ) {
-                            for (style in LauncherIconStyle.entries) {
-                                val styleLabel = stringResource(style.labelRes)
-                                LauncherIconChoiceCard(
-                                    style = style,
-                                    label = styleLabel,
-                                    selected = preferences.launcherIconStyle == style,
-                                    onClick = {
-                                        onSelectLauncherIcon(style)
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.settings_icon_changed, styleLabel),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    },
-                                    modifier = Modifier.testTag("icon_choice_${style.key}"),
-                                )
-                            }
                         }
                     }
                 }
@@ -781,39 +619,6 @@ fun SettingsScreen(
             }
         }
     }
-
-    pendingRestorePayload?.let { payload ->
-        AlertDialog(
-            onDismissRequest = onDismissRestoreBackup,
-            title = {
-                Text(text = stringResource(R.string.settings_backup_confirm_title))
-            },
-            text = {
-                Text(
-                    text = stringResource(
-                        R.string.settings_backup_confirm_body,
-                        payload.whitelist.size,
-                    ),
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onConfirmRestoreBackup,
-                    modifier = Modifier.testTag("settings_backup_confirm_apply"),
-                ) {
-                    Text(text = stringResource(R.string.settings_backup_confirm_apply))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = onDismissRestoreBackup,
-                    modifier = Modifier.testTag("settings_backup_confirm_cancel"),
-                ) {
-                    Text(text = stringResource(R.string.settings_backup_confirm_cancel))
-                }
-            },
-        )
-    }
 }
 
 @Composable
@@ -840,73 +645,4 @@ private fun ThemeModeChip(
         },
         modifier = modifier,
     )
-}
-
-@Composable
-private fun LauncherIconChoiceCard(
-    style: LauncherIconStyle,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val gradientColors = when (style) {
-        LauncherIconStyle.DEFAULT -> listOf(Color(0xFF3B5BFD), Color(0xFF1E3299))
-        LauncherIconStyle.EMERALD -> listOf(Color(0xFF10B981), Color(0xFF064E3B))
-        LauncherIconStyle.MONO -> listOf(Color(0xFF090D16), Color(0xFF000000))
-        LauncherIconStyle.SLATE -> listOf(Color(0xFF334155), Color(0xFF0F172A))
-    }
-
-    Surface(
-        onClick = onClick,
-        modifier = modifier.semantics(mergeDescendants = true) {},
-        color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
-        shape = MaterialTheme.shapes.medium,
-        border = if (selected) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(gradientColors)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "V",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
 }

@@ -8,7 +8,6 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.core.app.ApplicationProvider
 import com.massbim.massvoid.data.local.MassVoidDatabase
-import com.massbim.massvoid.domain.WhitelistBackupEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -98,40 +97,5 @@ class WhitelistRepositoryTest {
         assertTrue(repository.removeFolder(added.entry.id))
         assertFalse(repository.removeFolder(added.entry.id))
         assertTrue(repository.observeWhitelist().first().isEmpty())
-    }
-
-    @Test
-    fun `upsertFromBackup merges entries safely without deleting existing folders`() = runTest {
-        val existingOutcome = repository.addFolder(
-            rawPath = "/storage/emulated/0/Existing",
-            displayName = "Existing",
-            addedAtEpochMs = 1_000L,
-        )
-        assertTrue(existingOutcome is AddWhitelistOutcome.Added)
-
-        val restoredCount = repository.upsertFromBackup(
-            entries = listOf(
-                WhitelistBackupEntry(
-                    canonicalPath = "/storage/emulated/0/Existing/",
-                    displayName = "Existing Updated",
-                    treeUriString = null,
-                    addedAtEpochMs = 500L,
-                    isUserProtected = true,
-                ),
-                WhitelistBackupEntry(
-                    canonicalPath = "/storage/emulated/0/Foto",
-                    displayName = "Foto",
-                    treeUriString = "content://com.android.externalstorage.documents/tree/primary%3AFoto",
-                    addedAtEpochMs = 2_000L,
-                    isUserProtected = true,
-                ),
-            ),
-        )
-
-        assertEquals(2, restoredCount)
-        val all = repository.observeWhitelist().first()
-        assertEquals(2, all.size)
-        assertTrue(all.any { it.canonicalPath == "/storage/emulated/0/Existing" && it.displayName == "Existing Updated" })
-        assertTrue(all.any { it.canonicalPath == "/storage/emulated/0/Foto" })
     }
 }

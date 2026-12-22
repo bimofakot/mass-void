@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.massbim.massvoid.core.util.LauncherIconStyle
 import com.massbim.massvoid.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -24,7 +23,6 @@ data class UserPreferencesState(
     val permissionPromptHandled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = false,
-    val launcherIconStyle: LauncherIconStyle = LauncherIconStyle.DEFAULT,
     val trashRetentionDays: Int = MassVoidPreferencesRepository.DEFAULT_TRASH_RETENTION_DAYS,
     val auditReminderIntervalDays: Int = MassVoidPreferencesRepository.DEFAULT_AUDIT_REMINDER_DAYS,
     val lastAuditEpochMs: Long = 0L,
@@ -66,7 +64,6 @@ class MassVoidPreferencesRepository(private val context: Context) {
         val PERMISSION_PROMPT_HANDLED = booleanPreferencesKey("permission_prompt_handled")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
-        val LAUNCHER_ICON_STYLE = stringPreferencesKey("launcher_icon_style")
         val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
         val AUDIT_REMINDER_DAYS = intPreferencesKey("audit_reminder_interval_days")
         val LAST_AUDIT_EPOCH_MS = androidx.datastore.preferences.core.longPreferencesKey("last_audit_epoch_ms")
@@ -81,7 +78,6 @@ class MassVoidPreferencesRepository(private val context: Context) {
             permissionPromptHandled = prefs[Keys.PERMISSION_PROMPT_HANDLED] ?: false,
             themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
             dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false,
-            launcherIconStyle = LauncherIconStyle.fromKey(prefs[Keys.LAUNCHER_ICON_STYLE]),
             trashRetentionDays = sanitizeRetentionDays(prefs[Keys.TRASH_RETENTION_DAYS]),
             auditReminderIntervalDays = sanitizeAuditReminderDays(prefs[Keys.AUDIT_REMINDER_DAYS]),
             lastAuditEpochMs = (prefs[Keys.LAST_AUDIT_EPOCH_MS] ?: 0L).coerceAtLeast(0L),
@@ -146,12 +142,6 @@ class MassVoidPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun setLauncherIconStyle(style: LauncherIconStyle) {
-        context.massVoidPreferencesDataStore.edit { prefs ->
-            prefs[Keys.LAUNCHER_ICON_STYLE] = style.key
-        }
-    }
-
     suspend fun setTrashRetentionDays(days: Int) {
         val sanitized = sanitizeRetentionDays(days)
         context.massVoidPreferencesDataStore.edit { prefs ->
@@ -169,18 +159,6 @@ class MassVoidPreferencesRepository(private val context: Context) {
     suspend fun recordLastAuditTimestamp(epochMs: Long = System.currentTimeMillis()) {
         context.massVoidPreferencesDataStore.edit { prefs ->
             prefs[Keys.LAST_AUDIT_EPOCH_MS] = epochMs.coerceAtLeast(0L)
-        }
-    }
-
-    suspend fun applyRestoredSettings(
-        themeMode: ThemeMode,
-        dynamicColorEnabled: Boolean,
-        launcherIconStyle: LauncherIconStyle,
-    ) {
-        context.massVoidPreferencesDataStore.edit { prefs ->
-            prefs[Keys.THEME_MODE] = themeMode.storageKey
-            prefs[Keys.DYNAMIC_COLOR_ENABLED] = dynamicColorEnabled
-            prefs[Keys.LAUNCHER_ICON_STYLE] = launcherIconStyle.key
         }
     }
 }

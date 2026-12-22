@@ -47,12 +47,10 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.massbim.massvoid.R
-import com.massbim.massvoid.core.util.LauncherIconStyle
 import com.massbim.massvoid.core.util.OemBatteryAdvice
 import com.massbim.massvoid.data.local.entity.VoidTrashEntity
 import com.massbim.massvoid.data.local.entity.WhitelistEntity
 import com.massbim.massvoid.data.preferences.UserPreferencesState
-import com.massbim.massvoid.domain.MassVoidBackupPayload
 import com.massbim.massvoid.domain.scanner.DetectedStorageVolume
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
 import com.massbim.massvoid.domain.scanner.FindingTypeFilter
@@ -155,7 +153,6 @@ fun MassVoidMainShell(
     auditResultState: StateFlow<SpaceAuditResult?>,
     oemBatteryAdviceState: StateFlow<OemBatteryAdvice?>,
     whitelistEntriesState: StateFlow<List<WhitelistEntity>>,
-    pendingRestorePayloadState: StateFlow<MassVoidBackupPayload?>,
     snackbarEvents: SharedFlow<UiSnackbarMessage>,
     isRefreshingState: StateFlow<Boolean>,
     onRefreshStorage: () -> Unit,
@@ -203,7 +200,6 @@ fun MassVoidMainShell(
     onCheckForUpdates: () -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
-    onSelectLauncherIcon: (LauncherIconStyle) -> Unit,
     onSelectTrashRetentionDays: (Int) -> Unit,
     onSelectAuditReminderDays: (Int) -> Unit,
     onAuditReminderNeedsNotificationPermission: () -> Unit,
@@ -215,11 +211,6 @@ fun MassVoidMainShell(
     onAddWhitelistSafUri: (Uri) -> Unit,
     onAddWhitelistInternalDir: (File) -> Unit,
     onRemoveWhitelistEntry: (WhitelistEntity) -> Unit,
-    onExportBackupUri: (Uri) -> Unit,
-    onImportBackupUri: (Uri) -> Unit,
-    onConfirmRestoreBackup: () -> Unit,
-    onDismissRestoreBackup: () -> Unit,
-    onDocumentPickerUnavailable: () -> Unit,
     onSystemSettingsUnavailable: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -465,18 +456,15 @@ fun MassVoidMainShell(
                             is SettingsKey -> NavEntry(key) {
                                 val preferences by preferencesState.collectAsStateWithLifecycle()
                                 val whitelistEntries by whitelistEntriesState.collectAsStateWithLifecycle()
-                                val pendingRestorePayload by pendingRestorePayloadState.collectAsStateWithLifecycle()
                                 val manualUpdateCheckStatus by manualUpdateCheckStatusState.collectAsStateWithLifecycle()
 
                                 SettingsScreen(
                                     preferences = preferences,
                                     whitelistCount = whitelistEntries.size,
-                                    pendingRestorePayload = pendingRestorePayload,
                                     manualUpdateCheckStatus = manualUpdateCheckStatus,
                                     onCheckForUpdates = onCheckForUpdates,
                                     onSelectThemeMode = onSelectThemeMode,
                                     onToggleDynamicColor = onToggleDynamicColor,
-                                    onSelectLauncherIcon = onSelectLauncherIcon,
                                     onSelectTrashRetentionDays = onSelectTrashRetentionDays,
                                     onSelectAuditReminderDays = onSelectAuditReminderDays,
                                     onAuditReminderNeedsNotificationPermission = onAuditReminderNeedsNotificationPermission,
@@ -491,11 +479,6 @@ fun MassVoidMainShell(
                                             backStack.add(SystemStatusKey)
                                         }
                                     },
-                                    onExportBackupUri = onExportBackupUri,
-                                    onImportBackupUri = onImportBackupUri,
-                                    onConfirmRestoreBackup = onConfirmRestoreBackup,
-                                    onDismissRestoreBackup = onDismissRestoreBackup,
-                                    onDocumentPickerUnavailable = onDocumentPickerUnavailable,
                                 )
                             }
 

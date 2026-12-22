@@ -30,12 +30,6 @@
     <string name="perm_cta_grant">Berikan Izin Sekarang</string>
     <string name="perm_cta_skip">Lewati Dulu</string>
 
-    <!-- Fallback SDK Tidak Didukung -->
-    <string name="minsdk_title">Versi Android belum memenuhi syarat minimum</string>
-    <string name="minsdk_desc">Mass Void membutuhkan Android 8.0 (API 26) atau lebih baru agar fitur audit penyimpanan modern dapat berjalan aman.</string>
-    <string name="minsdk_cta_support">Hubungi Dukungan Massbim Dev</string>
-    <string name="minsdk_copied_toast">Info perangkat &amp; email bimo@massbim.my.id disalin ke clipboard</string>
-
     <!-- Beranda -->
     <string name="home_title">Ringkasan Penyimpanan</string>
     <string name="home_subtitle">Audit kapasitas lokal real-time</string>
@@ -80,28 +74,12 @@
 
     <!-- Pengaturan -->
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_subtitle">Tampilan, perlindungan Whitelist, backup, &amp; info proyek</string>
+    <string name="settings_subtitle">Tampilan, perlindungan Whitelist, &amp; info proyek</string>
     <string name="settings_section_whitelist">Perlindungan Folder (Whitelist)</string>
     <string name="settings_whitelist_title">Daftar Whitelist</string>
     <string name="settings_whitelist_desc_empty">Belum ada folder yang dikecualikan dari pemindaian</string>
     <string name="settings_whitelist_desc_count">%1$d folder dilindungi dari pembersihan</string>
     <string name="settings_whitelist_open_desc">Buka halaman pengelolaan Daftar Whitelist</string>
-    <string name="settings_section_backup">Backup &amp; Restore Pengaturan</string>
-    <string name="settings_backup_desc">Simpan pengaturan tampilan, ikon peluncur, dan Daftar Whitelist ke berkas .json lokal agar mudah dipulihkan kapan saja.</string>
-    <string name="settings_backup_export">Ekspor Pengaturan (.json)</string>
-    <string name="settings_backup_import">Impor Pengaturan (.json)</string>
-    <string name="settings_backup_export_success">Backup berhasil disimpan ke berkas .json</string>
-    <string name="settings_backup_export_error">Gagal menyimpan berkas backup: %1$s</string>
-    <string name="settings_backup_import_success">Pengaturan dan %1$d folder Whitelist berhasil dipulihkan</string>
-    <string name="settings_backup_import_error_corrupt">Berkas JSON tidak valid atau rusak</string>
-    <string name="settings_backup_import_error_app_id">Berkas ini bukan backup resmi Mass Void</string>
-    <string name="settings_backup_import_error_schema">Versi format backup belum didukung oleh aplikasi ini</string>
-    <string name="settings_backup_import_error_read">Gagal membaca berkas backup yang dipilih</string>
-    <string name="settings_backup_picker_unavailable">Pemilih berkas sistem tidak tersedia di perangkat ini</string>
-    <string name="settings_backup_confirm_title">Terapkan Backup Pengaturan?</string>
-    <string name="settings_backup_confirm_body">Pengaturan tema, warna dinamis, ikon peluncur, serta %1$d folder Whitelist dari berkas backup akan diterapkan. Folder Whitelist yang sudah ada tetap aman dan tidak dihapus.</string>
-    <string name="settings_backup_confirm_apply">Terapkan</string>
-    <string name="settings_backup_confirm_cancel">Batal</string>
     <string name="settings_section_appearance">Tampilan &amp; Tema</string>
     <string name="settings_theme_mode_label">Mode Tema</string>
     <string name="settings_theme_system">Ikuti Sistem</string>
@@ -109,13 +87,6 @@
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_dynamic_color_title">Dynamic Color (Material You)</string>
     <string name="settings_dynamic_color_desc">Ikuti palet wallpaper perangkat (Android 12+). Default nonaktif agar identitas Tactile Clean Utility terjaga.</string>
-    <string name="settings_section_icon">Ganti Ikon Aplikasi</string>
-    <string name="settings_icon_desc">Mengubah alias peluncur Android. Beberapa launcher mungkin menutup layar beranda sesaat untuk memperbarui ikon.</string>
-    <string name="settings_icon_default">Default Indigo</string>
-    <string name="settings_icon_emerald">Emerald</string>
-    <string name="settings_icon_mono">Mono Gelap</string>
-    <string name="settings_icon_slate">Slate</string>
-    <string name="settings_icon_changed">Ikon peluncur diubah ke %1$s</string>
     <string name="settings_section_about">Tentang Mass Void</string>
     <string name="settings_version_badge">Versi %1$s (Build %2$d)</string>
     <string name="settings_dev_info">Dikembangkan oleh Massbim Dev • Lisensi GPL-3.0</string>

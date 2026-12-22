@@ -6,8 +6,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
-import com.massbim.massvoid.core.util.AppIconManager
-import com.massbim.massvoid.core.util.LauncherIconStyle
+import com.massbim.massvoid.MainActivity
 import com.massbim.massvoid.data.local.dao.CleanupSummaryTuple
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import com.massbim.massvoid.shortcuts.MassVoidShortcutAction
@@ -61,8 +60,7 @@ class WidgetShortcutAndReminderTest {
     }
 
     @Test
-    fun `syncDynamicShortcuts publishes 4 shortcuts targeting active launcher alias`() {
-        AppIconManager.switchIcon(context, LauncherIconStyle.EMERALD)
+    fun `syncDynamicShortcuts publishes 4 shortcuts targeting MainActivity`() {
         val ok = MassVoidShortcutRouter.syncDynamicShortcuts(context)
         assertTrue(ok)
 
@@ -79,7 +77,7 @@ class WidgetShortcutAndReminderTest {
         )
         assertTrue(
             published.all { info ->
-                info.intent.component?.className == LauncherIconStyle.EMERALD.aliasClassName
+                info.intent.component?.className == MainActivity::class.java.name
             },
         )
     }

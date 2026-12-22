@@ -232,13 +232,13 @@ object MediaStoreTrashHelper {
             .filter { it.isNotEmpty() }
             .distinct()
         if (cleanedPaths.isEmpty()) return
-        runCatching {
+        val _ = runCatching {
             MediaScannerConnection.scanFile(
                 context.applicationContext,
                 cleanedPaths.toTypedArray(),
                 null,
                 null,
             )
-        }.getOrNull()
+        }
     }
 }

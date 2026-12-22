@@ -13,7 +13,6 @@ import com.massbim.massvoid.ui.MainViewModel
 import com.massbim.massvoid.ui.components.AppUpdateDialogHost
 import com.massbim.massvoid.ui.navigation.MassVoidMainShell
 import com.massbim.massvoid.ui.screens.onboarding.ConsentScreen
-import com.massbim.massvoid.ui.screens.onboarding.MinSdkUnsupportedScreen
 import com.massbim.massvoid.ui.screens.onboarding.StoragePermissionScreen
 import com.massbim.massvoid.ui.theme.MassVoidTheme
 
@@ -30,7 +29,7 @@ class MainActivity : ComponentActivity() {
         viewModel.dispatchShortcutFromIntent(intent)
 
         splashScreen.setKeepOnScreenCondition {
-            viewModel.isDeviceSdkSupported && !viewModel.preferencesState.value.isLoaded
+            !viewModel.preferencesState.value.isLoaded
         }
 
         setContent {
@@ -39,7 +38,7 @@ class MainActivity : ComponentActivity() {
             val pendingInstallConfirmIntent by viewModel.pendingInstallConfirmIntent.collectAsStateWithLifecycle()
 
             LaunchedEffect(preferences.isLoaded) {
-                if (preferences.isLoaded && viewModel.isDeviceSdkSupported) {
+                if (preferences.isLoaded) {
                     viewModel.cleanupStaleUpdatesAfterStartup()
                 }
             }
@@ -50,7 +49,6 @@ class MainActivity : ComponentActivity() {
                 preferences.permissionPromptHandled,
             ) {
                 if (preferences.isLoaded &&
-                    viewModel.isDeviceSdkSupported &&
                     preferences.consentAccepted &&
                     preferences.permissionPromptHandled
                 ) {
@@ -63,9 +61,6 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = preferences.dynamicColorEnabled,
             ) {
                 when {
-                    !viewModel.isDeviceSdkSupported -> {
-                        MinSdkUnsupportedScreen()
-                    }
                     !preferences.isLoaded -> {
                         // Ditahan oleh SplashScreen sampai preferensi DataStore terbaca.
                     }
@@ -89,7 +84,6 @@ class MainActivity : ComponentActivity() {
                             auditResultState = viewModel.spaceAuditResult,
                             oemBatteryAdviceState = viewModel.oemBatteryAdvice,
                             whitelistEntriesState = viewModel.whitelistEntries,
-                            pendingRestorePayloadState = viewModel.pendingRestorePayload,
                             snackbarEvents = viewModel.snackbarEvents,
                             isRefreshingState = viewModel.isRefreshing,
                             onRefreshStorage = viewModel::refreshStorageStats,
@@ -137,7 +131,6 @@ class MainActivity : ComponentActivity() {
                             onCheckForUpdates = viewModel::checkForUpdatesManually,
                             onSelectThemeMode = viewModel::setThemeMode,
                             onToggleDynamicColor = viewModel::setDynamicColorEnabled,
-                            onSelectLauncherIcon = viewModel::setLauncherIconStyle,
                             onSelectTrashRetentionDays = viewModel::setTrashRetentionDays,
                             onSelectAuditReminderDays = viewModel::setAuditReminderIntervalDays,
                             onAuditReminderNeedsNotificationPermission = viewModel::notifyAuditReminderNeedsNotificationPermission,
@@ -149,13 +142,6 @@ class MainActivity : ComponentActivity() {
                             onAddWhitelistSafUri = viewModel::addWhitelistFromSafUri,
                             onAddWhitelistInternalDir = viewModel::addWhitelistFromInternalPicker,
                             onRemoveWhitelistEntry = viewModel::removeWhitelistEntry,
-                            onExportBackupUri = viewModel::exportSettingsBackup,
-                            onImportBackupUri = viewModel::inspectImportBackupUri,
-                            onConfirmRestoreBackup = viewModel::confirmApplyPendingRestore,
-                            onDismissRestoreBackup = viewModel::dismissPendingRestore,
-                            onDocumentPickerUnavailable = {
-                                viewModel.showSnackbarMessage(R.string.settings_backup_picker_unavailable)
-                            },
                             onSystemSettingsUnavailable = {
                                 viewModel.showSnackbarMessage(R.string.appcontrol_settings_unavailable)
                             },

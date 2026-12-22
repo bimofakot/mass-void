@@ -3,15 +3,12 @@ package com.massbim.massvoid.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.massbim.massvoid.MassVoidApp
 import com.massbim.massvoid.R
-import com.massbim.massvoid.core.util.AppIconManager
-import com.massbim.massvoid.core.util.LauncherIconStyle
 import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.core.util.OemBatteryAdvice
 import com.massbim.massvoid.core.util.OemBatteryDetector
@@ -26,11 +23,7 @@ import com.massbim.massvoid.data.preferences.UserPreferencesState
 import com.massbim.massvoid.data.repository.AddWhitelistOutcome
 import com.massbim.massvoid.data.repository.StorageAuditRepository
 import com.massbim.massvoid.data.repository.WhitelistRepository
-import com.massbim.massvoid.domain.BackupErrorReason
-import com.massbim.massvoid.domain.BackupParseResult
-import com.massbim.massvoid.domain.MassVoidBackupPayload
 import com.massbim.massvoid.domain.SafUriResolver
-import com.massbim.massvoid.domain.SettingsBackupManager
 import com.massbim.massvoid.domain.WhitelistMatcher
 import com.massbim.massvoid.domain.scanner.DetectedStorageVolume
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
@@ -89,7 +82,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.nio.charset.StandardCharsets
 
 sealed interface StorageDashboardUiState {
     data object Loading : StorageDashboardUiState
@@ -119,10 +111,7 @@ class MainViewModel(
     private val appControlAnalyzer: AppControlAnalyzer,
     private val cacheStatsReader: CacheStatsReader,
     private val batchCacheCleanCoordinator: BatchCacheCleanCoordinator,
-    private val minimumSupportedSdk: Int = Build.VERSION_CODES.O,
 ) : ViewModel() {
-
-    val isDeviceSdkSupported: Boolean = Build.VERSION.SDK_INT >= minimumSupportedSdk
 
     val preferencesState: StateFlow<UserPreferencesState> = preferencesRepository.preferencesFlow
         .stateIn(
@@ -155,9 +144,6 @@ class MainViewModel(
     private val _overviewError = MutableStateFlow<String?>(null)
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
-
-    private val _pendingRestorePayload = MutableStateFlow<MassVoidBackupPayload?>(null)
-    val pendingRestorePayload: StateFlow<MassVoidBackupPayload?> = _pendingRestorePayload.asStateFlow()
 
     private val _snackbarEvents = MutableSharedFlow<UiSnackbarMessage>(extraBufferCapacity = 8)
     val snackbarEvents: SharedFlow<UiSnackbarMessage> = _snackbarEvents.asSharedFlow()
@@ -290,14 +276,12 @@ class MainViewModel(
     init {
         appUpdateCoordinator.observeInstallResults(viewModelScope)
         ShizukuBridge.addPermissionResultListener(shizukuPermissionListener)
-        if (isDeviceSdkSupported) {
-            refreshStorageStats()
-            viewModelScope.launch(Dispatchers.IO) {
-                val _ = TrashPurgeScheduler.ensureScheduled(appContext)
-                val reminderDays = preferencesRepository.readAuditReminderIntervalDays()
-                val _ = AuditReminderScheduler.syncSchedule(appContext, reminderDays)
-                val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
-            }
+        refreshStorageStats()
+        viewModelScope.launch(Dispatchers.IO) {
+            val _ = TrashPurgeScheduler.ensureScheduled(appContext)
+            val reminderDays = preferencesRepository.readAuditReminderIntervalDays()
+            val _ = AuditReminderScheduler.syncSchedule(appContext, reminderDays)
+            val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
         }
     }
 
@@ -1025,14 +1009,6 @@ class MainViewModel(
         }
     }
 
-    fun setLauncherIconStyle(style: LauncherIconStyle) {
-        viewModelScope.launch {
-            AppIconManager.switchIcon(appContext, style)
-            preferencesRepository.setLauncherIconStyle(style)
-            val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
-        }
-    }
-
     fun addWhitelistFromSafUri(uri: Uri) {
         viewModelScope.launch {
             val resolved = withContext(Dispatchers.IO) {
@@ -1095,95 +1071,6 @@ class MainViewModel(
             if (removed) {
                 emitSnackbar(R.string.whitelist_removed_snackbar, listOf(entry.displayName))
             }
-        }
-    }
-
-    fun exportSettingsBackup(destinationUri: Uri) {
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val whitelistSnapshot = whitelistRepository.getAllSnapshot()
-                    val payload = SettingsBackupManager.buildPayload(
-                        preferences = preferencesState.value,
-                        whitelistEntries = whitelistSnapshot,
-                    )
-                    val serializedJson = SettingsBackupManager.serialize(payload)
-                    val outputStream = appContext.contentResolver.openOutputStream(destinationUri)
-                        ?: error("Output stream tidak tersedia")
-                    outputStream.use { stream ->
-                        stream.write(serializedJson.toByteArray(StandardCharsets.UTF_8))
-                        stream.flush()
-                    }
-                }
-            }
-            if (result.isSuccess) {
-                emitSnackbar(R.string.settings_backup_export_success)
-            } else {
-                val detail = result.exceptionOrNull()?.localizedMessage ?: "I/O error"
-                emitSnackbar(R.string.settings_backup_export_error, listOf(detail))
-            }
-        }
-    }
-
-    fun inspectImportBackupUri(sourceUri: Uri) {
-        viewModelScope.launch {
-            val readResult = withContext(Dispatchers.IO) {
-                runCatching {
-                    val inputStream = appContext.contentResolver.openInputStream(sourceUri)
-                        ?: error("Input stream tidak tersedia")
-                    inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
-                        reader.readText()
-                    }
-                }
-            }
-            val rawJson = readResult.getOrNull()
-            if (rawJson == null) {
-                emitSnackbar(R.string.settings_backup_import_error_read)
-                return@launch
-            }
-
-            when (val parseResult = SettingsBackupManager.deserialize(rawJson)) {
-                is BackupParseResult.Success -> {
-                    _pendingRestorePayload.value = parseResult.payload
-                }
-                is BackupParseResult.Failure -> {
-                    val messageRes = when (parseResult.reason) {
-                        BackupErrorReason.CORRUPT_OR_INVALID_JSON -> R.string.settings_backup_import_error_corrupt
-                        BackupErrorReason.INVALID_APP_ID -> R.string.settings_backup_import_error_app_id
-                        BackupErrorReason.UNSUPPORTED_SCHEMA_VERSION -> R.string.settings_backup_import_error_schema
-                    }
-                    emitSnackbar(messageRes)
-                }
-            }
-        }
-    }
-
-    fun dismissPendingRestore() {
-        _pendingRestorePayload.value = null
-    }
-
-    fun confirmApplyPendingRestore() {
-        val payload = _pendingRestorePayload.value ?: return
-        _pendingRestorePayload.value = null
-
-        viewModelScope.launch {
-            val targetThemeMode = ThemeMode.fromKey(payload.settings.themeMode)
-            val targetLauncherStyle = LauncherIconStyle.fromKeyOrAlias(payload.settings.selectedLauncherAlias)
-            val currentLauncherStyle = preferencesState.value.launcherIconStyle
-
-            preferencesRepository.applyRestoredSettings(
-                themeMode = targetThemeMode,
-                dynamicColorEnabled = payload.settings.dynamicColorEnabled,
-                launcherIconStyle = targetLauncherStyle,
-            )
-
-            if (targetLauncherStyle != currentLauncherStyle) {
-                AppIconManager.switchIcon(appContext, targetLauncherStyle)
-                val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
-            }
-
-            val restoredWhitelistCount = whitelistRepository.upsertFromBackup(payload.whitelist)
-            emitSnackbar(R.string.settings_backup_import_success, listOf(restoredWhitelistCount))
         }
     }
 
