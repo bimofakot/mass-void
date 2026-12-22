@@ -4,8 +4,15 @@ import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +22,10 @@ import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -28,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SdStorage
@@ -39,6 +47,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -122,6 +131,7 @@ fun HomeScreen(
     }
 
     val isScanning = scanProgress.phase == ScanPhase.SCANNING
+    val showVolumesCard = detectedVolumes.size > 1 || detectedVolumes.any { it.needsSafAccess }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -131,8 +141,8 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "home_header") {
                 Row(
@@ -142,16 +152,16 @@ fun HomeScreen(
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.home_title),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = stringResource(R.string.home_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -163,13 +173,14 @@ fun HomeScreen(
                     ) {
                         if (isRefreshing) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
                                 contentDescription = stringResource(R.string.home_refresh_desc),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -180,7 +191,7 @@ fun HomeScreen(
                 is StorageDashboardUiState.Loading -> {
                     item(key = "loading_shimmer_group") {
                         val sharedProgress = rememberSharedShimmerProgress()
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SkeletonShimmerCard(progressProvider = sharedProgress)
                             SkeletonShimmerCard(progressProvider = sharedProgress)
                         }
@@ -199,17 +210,17 @@ fun HomeScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(20.dp),
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Text(
                                     text = uiState.message,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                 )
                                 Button(
                                     onClick = onRefresh,
-                                    modifier = Modifier.height(48.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                 ) {
                                     Text(text = stringResource(R.string.home_refresh_desc))
                                 }
@@ -230,22 +241,6 @@ fun HomeScreen(
                         }
                     }
 
-                    if (oemBatteryAdvice != null) {
-                        item(key = "oem_battery_advice") {
-                            OemBatteryAdviceCard(
-                                advice = oemBatteryAdvice,
-                                onOpenBatterySettings = {
-                                    val _ = runCatching {
-                                        context.startActivity(
-                                            OemBatteryDetector.buildBatterySettingsIntent(context),
-                                        )
-                                    }
-                                },
-                                onDismiss = onDismissOemAdvice,
-                            )
-                        }
-                    }
-
                     item(key = "capacity_dashboard") {
                         StorageCapacityDashboardCard(
                             usedFormatted = LocaleFormatters.formatFileSizeDisplay(context, snapshot.usedBytes),
@@ -260,24 +255,13 @@ fun HomeScreen(
                                 StorageStatsSource.STAT_FS ->
                                     stringResource(R.string.home_storage_source_statfs)
                             },
+                            sourceTechDetail = when (snapshot.source) {
+                                StorageStatsSource.STORAGE_STATS_MANAGER ->
+                                    stringResource(R.string.home_storage_source_tech_stats_mgr)
+                                StorageStatsSource.STAT_FS ->
+                                    stringResource(R.string.home_storage_source_tech_statfs)
+                            },
                         )
-                    }
-
-                    if (detectedVolumes.isNotEmpty()) {
-                        item(key = "detected_volumes") {
-                            StorageVolumesCard(
-                                volumes = detectedVolumes,
-                                selectedVolumeId = selectedVolumeId,
-                                onSelectVolume = { volume -> onSelectVolume(volume.id) },
-                                onRequestSafAccess = {
-                                    try {
-                                        safVolumeLauncher.launch(null)
-                                    } catch (_: ActivityNotFoundException) {
-                                        showSafFallbackFolderPicker = true
-                                    }
-                                },
-                            )
-                        }
                     }
 
                     item(key = "audit_action_or_progress") {
@@ -296,7 +280,7 @@ fun HomeScreen(
                                 onClick = { onStartSpaceAudit(null) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
+                                    .heightIn(min = 50.dp)
                                     .testTag("home_start_audit_button"),
                             ) {
                                 Icon(
@@ -316,6 +300,39 @@ fun HomeScreen(
                         }
                     }
 
+                    if (oemBatteryAdvice != null) {
+                        item(key = "oem_battery_advice") {
+                            OemBatteryAdviceCard(
+                                advice = oemBatteryAdvice,
+                                onOpenBatterySettings = {
+                                    val _ = runCatching {
+                                        context.startActivity(
+                                            OemBatteryDetector.buildBatterySettingsIntent(context),
+                                        )
+                                    }
+                                },
+                                onDismiss = onDismissOemAdvice,
+                            )
+                        }
+                    }
+
+                    if (showVolumesCard) {
+                        item(key = "detected_volumes") {
+                            StorageVolumesCard(
+                                volumes = detectedVolumes,
+                                selectedVolumeId = selectedVolumeId,
+                                onSelectVolume = { volume -> onSelectVolume(volume.id) },
+                                onRequestSafAccess = {
+                                    try {
+                                        safVolumeLauncher.launch(null)
+                                    } catch (_: ActivityNotFoundException) {
+                                        showSafFallbackFolderPicker = true
+                                    }
+                                },
+                            )
+                        }
+                    }
+
                     if (auditResult != null && !isScanning) {
                         item(key = "space_treemap") {
                             StorageTreemapCard(
@@ -325,8 +342,18 @@ fun HomeScreen(
                         }
                     }
 
-                    item(key = "disk_block_stat") {
-                        DiskBlockAuditCard(
+                    item(key = "cleanup_history_summary") {
+                        CleanupHistorySummaryCard(
+                            reclaimedFormatted = LocaleFormatters.formatFileSizeDisplay(
+                                context,
+                                summary.totalReclaimedBytes,
+                            ),
+                            sessionCount = summary.sessionCount,
+                        )
+                    }
+
+                    item(key = "app_storage_stat") {
+                        AppStorageUsageCard(
                             allocatedFormatted = LocaleFormatters.formatFileSizeDisplay(
                                 context,
                                 snapshot.appPrivateBlockBytes,
@@ -336,16 +363,7 @@ fun HomeScreen(
                                 snapshot.appPrivateLogicalBytes,
                             ),
                             fileCount = snapshot.appPrivateFileCount,
-                        )
-                    }
-
-                    item(key = "cleanup_history_summary") {
-                        CleanupHistorySummaryCard(
-                            reclaimedFormatted = LocaleFormatters.formatFileSizeDisplay(
-                                context,
-                                summary.totalReclaimedBytes,
-                            ),
-                            sessionCount = summary.sessionCount,
+                            startExpanded = snapshot.hasStoragePermission,
                         )
                     }
                 }
@@ -382,31 +400,32 @@ private fun PermissionInvitationBanner(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
         ),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.primary,
                 shape = CircleShape,
+                modifier = Modifier.size(34.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.FolderOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(20.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.FolderOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = stringResource(R.string.home_perm_banner_title),
@@ -422,7 +441,7 @@ private fun PermissionInvitationBanner(
             Button(
                 onClick = onRequestPermission,
                 modifier = Modifier
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("home_permission_banner_button"),
             ) {
                 Text(text = stringResource(R.string.home_perm_banner_action))
@@ -441,8 +460,10 @@ private fun StorageCapacityDashboardCard(
     usedFraction: Float,
     hasPermission: Boolean,
     sourceLabel: String,
+    sourceTechDetail: String,
 ) {
     val reduceMotion = LocalReduceMotion.current
+    var showTechDetail by remember { mutableStateOf(false) }
     val animatedFractionState = animateFloatAsState(
         targetValue = usedFraction,
         animationSpec = if (reduceMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -460,8 +481,8 @@ private fun StorageCapacityDashboardCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -477,7 +498,7 @@ private fun StorageCapacityDashboardCard(
                     shape = MaterialTheme.shapes.small,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -493,7 +514,7 @@ private fun StorageCapacityDashboardCard(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = if (hasPermission) {
@@ -520,11 +541,11 @@ private fun StorageCapacityDashboardCard(
 
             Column(
                 modifier = Modifier.semantics(mergeDescendants = true) {},
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = stringResource(R.string.home_storage_used_label),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
@@ -537,7 +558,7 @@ private fun StorageCapacityDashboardCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(14.dp)
+                    .height(12.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .drawBehind {
@@ -555,7 +576,7 @@ private fun StorageCapacityDashboardCard(
                 modifier = Modifier.fillMaxWidth(),
                 config = {
                     wrap(FlexWrap.Wrap)
-                    gap(12.dp)
+                    gap(10.dp)
                 },
             ) {
                 MetricMiniBlock(
@@ -570,11 +591,49 @@ private fun StorageCapacityDashboardCard(
                 )
             }
 
-            Text(
-                text = sourceLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = sourceLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = { showTechDetail = !showTechDetail },
+                    modifier = Modifier.testTag("home_storage_info_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = stringResource(R.string.home_storage_info_desc),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showTechDetail,
+                enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (reduceMotion) ExitTransition.None else fadeOut() + shrinkVertically(),
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = sourceTechDetail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -591,20 +650,20 @@ private fun MetricMiniBlock(
         shape = MaterialTheme.shapes.medium,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
                     .background(accentColor),
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
@@ -618,15 +677,18 @@ private fun MetricMiniBlock(
 }
 
 @Composable
-private fun DiskBlockAuditCard(
+private fun AppStorageUsageCard(
     allocatedFormatted: String,
     logicalFormatted: String,
     fileCount: Int,
+    startExpanded: Boolean,
 ) {
+    val reduceMotion = LocalReduceMotion.current
+    var showDetails by remember(startExpanded) { mutableStateOf(startExpanded) }
+    var showTechInfo by remember { mutableStateOf(false) }
+
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
@@ -635,85 +697,150 @@ private fun DiskBlockAuditCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.size(34.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.SdStorage,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(20.dp),
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.SdStorage,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.home_disk_block_title),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = stringResource(R.string.home_disk_block_desc),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = if (showDetails) {
+                            stringResource(R.string.home_disk_block_desc)
+                        } else {
+                            allocatedFormatted
+                        },
+                        style = if (showDetails) {
+                            MaterialTheme.typography.bodySmall
+                        } else {
+                            MassVoidTextStyles.CapacityCaption
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        if (showDetails && showTechInfo) {
+                            showTechInfo = false
+                            if (!startExpanded) showDetails = false
+                        } else if (!showDetails) {
+                            showDetails = true
+                        } else {
+                            showTechInfo = true
+                        }
+                    },
+                    modifier = Modifier.testTag("home_app_storage_info_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = stringResource(R.string.home_disk_block_info_desc),
+                        tint = if (showTechInfo) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
 
-            FlexBox(
-                modifier = Modifier.fillMaxWidth(),
-                config = {
-                    wrap(FlexWrap.Wrap)
-                    gap(12.dp)
-                },
+            AnimatedVisibility(
+                visible = showDetails,
+                enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (reduceMotion) ExitTransition.None else fadeOut() + shrinkVertically(),
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlexBox(
+                        modifier = Modifier.fillMaxWidth(),
+                        config = {
+                            wrap(FlexWrap.Wrap)
+                            gap(10.dp)
+                        },
                     ) {
-                        Text(
-                            text = stringResource(R.string.home_disk_block_allocated),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = allocatedFormatted,
-                            style = MassVoidTextStyles.CapacityMetric,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.home_disk_block_allocated),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = allocatedFormatted,
+                                    style = MassVoidTextStyles.CapacityMetric,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shape = MaterialTheme.shapes.medium,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.home_disk_block_logical_count,
+                                        fileCount,
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = logicalFormatted,
+                                    style = MassVoidTextStyles.CapacityMetric,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
                     }
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+
+                    AnimatedVisibility(
+                        visible = showTechInfo,
+                        enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                        exit = if (reduceMotion) ExitTransition.None else fadeOut() + shrinkVertically(),
                     ) {
-                        Text(
-                            text = "${stringResource(R.string.home_disk_block_logical)} ($fileCount file)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = logicalFormatted,
-                            style = MassVoidTextStyles.CapacityMetric,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_disk_block_tech_detail),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -735,48 +862,75 @@ private fun CleanupHistorySummaryCard(
         ),
         shape = MaterialTheme.shapes.large,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        if (sessionCount == 0) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.size(34.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(20.dp),
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_reclaimed_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.home_reclaimed_empty_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = stringResource(R.string.home_reclaimed_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
             }
-
-            if (sessionCount == 0) {
-                Text(
-                    text = stringResource(R.string.home_reclaimed_empty),
-                    style = MassVoidTextStyles.CapacityMetric,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.home_reclaimed_empty_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.home_reclaimed_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
                 Text(
                     text = reclaimedFormatted,
                     style = MassVoidTextStyles.CapacityHero,
@@ -784,7 +938,7 @@ private fun CleanupHistorySummaryCard(
                 )
                 Text(
                     text = stringResource(R.string.home_reclaimed_sessions, sessionCount),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

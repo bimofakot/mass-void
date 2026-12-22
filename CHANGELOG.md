@@ -2,6 +2,20 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.6] - 2026-12-22
+
+### Changed
+- **Onboarding Lebih Ramping (`ConsentScreen.kt`, `StoragePermissionScreen.kt`):**
+  - Menyatukan 3 janji privasi pada `ConsentScreen` ke dalam satu kartu terpadu dengan ikon header lebih kecil, teks lebih padat, dan tombol CTA tetap mudah dijangkau di bagian bawah sambil mempertahankan penyimpanan `consentAccepted`.
+  - Merampingkan `StoragePermissionScreen` dengan ikon header ringkas, penjelasan langsung ke inti untuk pengguna awam, serta tombol **Izinkan** dan **Nanti Saja** (`>= 48.dp`).
+- **Beranda Ramah Awam (`HomeScreen.kt`, `HomeAuditComponents.kt`, `strings.xml`):**
+  - Menghilangkan jargon teknis mentah (`DiskBlockStat`, `st_blocks × 512 B`, `StorageStatsManager`, `StatFs`) dari tampilan utama Beranda dan memindahkannya ke balik ikon info yang dapat diperluas.
+  - Menyusun ulang kartu Beranda agar lebih compact dan tidak menumpuk saat baru dibuka tanpa izin (status kapasitas + tombol audit utama langsung menonjol, kartu volume hanya muncul bila ada > 1 volume atau butuh SAF, serta kartu riwayat/penggunaan aplikasi diringkas).
+  - Memindahkan seluruh string yang sebelumnya hardcoded di `HomeScreen.kt` dan `HomeAuditComponents.kt` (`"%.1f file/detik"`, `"($fileCount file)"`, dan label volume eksternal) ke `strings.xml`.
+
+### Fixed
+- **Perbaikan `WindowInsets` Edge-to-Edge (`MassVoidNavigation.kt`):** Menghapus `.windowInsetsPadding(WindowInsets.safeDrawing)` ganda di dalam `NavigationSuiteScaffold` dan beralih ke `Scaffold(contentWindowInsets = WindowInsets.safeDrawing)` + `.consumeWindowInsets(innerPadding)` agar area status bar, navigation bar, dan navigation rail bersih tanpa double padding.
+
 ## [0.9.5] - 2026-12-22
 
 ### Added

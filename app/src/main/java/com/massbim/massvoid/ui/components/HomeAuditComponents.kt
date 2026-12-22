@@ -180,8 +180,8 @@ fun StorageVolumesCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.home_volumes_title),
@@ -239,7 +239,7 @@ fun StorageVolumesCard(
                                     text = if (volume.isPrimary) {
                                         stringResource(R.string.home_volume_internal)
                                     } else {
-                                        "${stringResource(R.string.home_volume_removable)} (${volume.label})"
+                                        stringResource(R.string.home_volume_removable_named, volume.label)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (isSelected) {
@@ -338,8 +338,8 @@ fun LiveScanProgressCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -392,7 +392,7 @@ fun LiveScanProgressCard(
                 Text(
                     text = String.format(
                         LocaleFormatters.DISPLAY_LOCALE,
-                        "%.1f file/detik",
+                        stringResource(R.string.home_audit_speed_fps),
                         progress.filesPerSecond,
                     ),
                     style = MassVoidTextStyles.CapacityCaption,

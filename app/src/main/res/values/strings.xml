@@ -8,49 +8,55 @@
     <string name="nav_settings">Pengaturan</string>
 
     <!-- Onboarding & Persetujuan Awal -->
-    <string name="consent_badge">100% Open-Source • Non-Root</string>
-    <string name="consent_title">Bersihkan ruang dengan jujur dan transparan</string>
-    <string name="consent_subtitle">Mass Void menghitung byte dan blok disk apa adanya—tanpa angka palsu, tanpa iklan, dan tanpa pelacak pihak ketiga.</string>
-    <string name="consent_promise_offline_title">100% Offline &amp; Bebas Pelacak</string>
-    <string name="consent_promise_offline_desc">Tidak ada analitik, SDK iklan, atau unggah data ke server. Semua proses berjalan di perangkatmu.</string>
-    <string name="consent_promise_honest_title">Audit Byte &amp; Blok Disk Nyata</string>
-    <string name="consent_promise_honest_desc">Ukuran file mengikuti satuan SI desimal (1 GB = 1.000.000.000 B) dan blok penyimpanan fisik.</string>
+    <string name="consent_badge">Open-Source • Tanpa Iklan</string>
+    <string name="consent_title">Bersihkan ruang dengan tenang &amp; transparan</string>
+    <string name="consent_subtitle">Ringan, tanpa pelacak, dan semua file tetap di perangkatmu.</string>
+    <string name="consent_promise_offline_title">100% Lokal &amp; Pribadi</string>
+    <string name="consent_promise_offline_desc">Tanpa akun, iklan, atau unggah data pribadi.</string>
+    <string name="consent_promise_honest_title">Ukuran Apa Adanya</string>
+    <string name="consent_promise_honest_desc">Angka kapasitas dihitung jujur sesuai data perangkat.</string>
     <string name="consent_promise_safe_title">Aman untuk Pemula</string>
-    <string name="consent_promise_safe_desc">File penting dilindungi lewat Whitelist, sementara Trash lokal memberi ruang Restore sebelum dihapus permanen.</string>
-    <string name="consent_cta_agree">Setuju &amp; Lanjutkan</string>
-    <string name="consent_footer_note">Lisensi GPL-3.0 oleh Massbim Dev • bimo@massbim.my.id</string>
+    <string name="consent_promise_safe_desc">File penting terlindungi dan bisa dipulihkan dari Trash.</string>
+    <string name="consent_cta_agree">Setuju &amp; Mulai</string>
+    <string name="consent_footer_note">Lisensi GPL-3.0 • Massbim Dev</string>
 
     <!-- Izin Penyimpanan JIT -->
-    <string name="perm_badge">Izin Penyimpanan</string>
-    <string name="perm_title">Izinkan akses penyimpanan untuk audit akurat</string>
-    <string name="perm_subtitle_api30">Pada Android 11 ke atas, Mass Void membutuhkan akses Semua File agar nanti bisa memindai folder tersembunyi, file sisa, dan ruang Trash secara menyeluruh.</string>
-    <string name="perm_subtitle_legacy">Pada Android 8–10, Mass Void membutuhkan izin baca dan tulis penyimpanan agar dapat memeriksa kapasitas dan mengelola berkas lokal.</string>
-    <string name="perm_point_1">Hanya dipakai saat kamu menjalankan Scan atau audit berkas.</string>
-    <string name="perm_point_2">Kamu bisa menolak sekarang dan tetap memakai Beranda terlebih dahulu.</string>
-    <string name="perm_cta_grant">Berikan Izin Sekarang</string>
-    <string name="perm_cta_skip">Lewati Dulu</string>
+    <string name="perm_badge">Langkah Opsional</string>
+    <string name="perm_title">Izinkan akses file</string>
+    <string name="perm_subtitle_api30">Dibutuhkan agar Mass Void bisa memindai file sampah, duplikat, dan memulihkan Trash di perangkatmu.</string>
+    <string name="perm_subtitle_legacy">Dibutuhkan agar Mass Void bisa memeriksa ukuran file dan membersihkan sampah lokal.</string>
+    <string name="perm_point_1">Hanya diakses saat kamu memulai pemindaian.</string>
+    <string name="perm_point_2">Bisa diaktifkan nanti kapan saja dari Beranda.</string>
+    <string name="perm_cta_grant">Izinkan</string>
+    <string name="perm_cta_skip">Nanti Saja</string>
 
     <!-- Beranda -->
     <string name="home_title">Ringkasan Penyimpanan</string>
-    <string name="home_subtitle">Audit kapasitas lokal real-time</string>
+    <string name="home_subtitle">Pantau sisa ruang perangkatmu</string>
     <string name="home_refresh_desc">Muat ulang statistik penyimpanan</string>
-    <string name="home_perm_banner_title">Izin penyimpanan belum aktif</string>
-    <string name="home_perm_banner_desc">Statistik utama tetap terbaca, tapi fitur Scan file mendalam butuh akses penyimpanan.</string>
+    <string name="home_perm_banner_title">Akses file belum aktif</string>
+    <string name="home_perm_banner_desc">Aktifkan untuk memindai sampah dan duplikat.</string>
     <string name="home_perm_banner_action">Aktifkan</string>
-    <string name="home_perm_granted_badge">Izin Penyimpanan Aktif</string>
-    <string name="home_perm_limited_badge">Mode Terbatas (Tanpa Izin File)</string>
+    <string name="home_perm_granted_badge">Akses Aktif</string>
+    <string name="home_perm_limited_badge">Mode Terbatas</string>
     <string name="home_storage_used_label">Terpakai</string>
     <string name="home_storage_free_label">Tersedia</string>
-    <string name="home_storage_total_label">Total Kapasitas</string>
-    <string name="home_storage_source_stats_mgr">Sumber: StorageStatsManager (SI Desimal)</string>
-    <string name="home_storage_source_statfs">Sumber: StatFs (SI Desimal)</string>
-    <string name="home_disk_block_title">Audit Blok Disk Aplikasi (DiskBlockStat)</string>
-    <string name="home_disk_block_desc">Alokasi blok fisik nyata (st_blocks × 512 B) pada direktori internal &amp; cache aplikasi.</string>
-    <string name="home_disk_block_allocated">Alokasi Blok Fisik</string>
-    <string name="home_disk_block_logical">Ukuran Logis</string>
-    <string name="home_reclaimed_title">Riwayat Ruang Dihemat</string>
-    <string name="home_reclaimed_empty">Belum ada sesi pembersihan</string>
-    <string name="home_reclaimed_empty_desc">Riwayat penghematan ruang dari Hybrid Safe Trash dan Auto-Purge akan tercatat jujur di sini setelah sesi pembersihan pertama.</string>
+    <string name="home_storage_total_label">Total</string>
+    <string name="home_storage_source_stats_mgr">Sumber data: Sistem perangkat</string>
+    <string name="home_storage_source_statfs">Sumber data: Penyimpanan lokal</string>
+    <string name="home_storage_source_tech_stats_mgr">Detail teknis: StorageStatsManager (satuan SI desimal, 1 GB = 1.000 MB)</string>
+    <string name="home_storage_source_tech_statfs">Detail teknis: StatFs (satuan SI desimal, 1 GB = 1.000 MB)</string>
+    <string name="home_storage_info_desc">Lihat detail teknis perhitungan penyimpanan</string>
+    <string name="home_disk_block_title">Ruang Dipakai Mass Void</string>
+    <string name="home_disk_block_desc">Total data dan cache internal aplikasi ini.</string>
+    <string name="home_disk_block_allocated">Dipakai di perangkat</string>
+    <string name="home_disk_block_logical">Ukuran file</string>
+    <string name="home_disk_block_logical_count">Ukuran file (%1$d file)</string>
+    <string name="home_disk_block_info_desc">Lihat detail teknis blok penyimpanan</string>
+    <string name="home_disk_block_tech_detail">Detail teknis: Dihitung memakai DiskBlockStat (st_blocks × 512 B) pada direktori internal &amp; cache aplikasi dalam satuan SI desimal.</string>
+    <string name="home_reclaimed_title">Ruang Dihemat</string>
+    <string name="home_reclaimed_empty">Belum ada pembersihan</string>
+    <string name="home_reclaimed_empty_desc">Total ruang yang berhasil dibersihkan akan tampil di sini.</string>
     <string name="home_reclaimed_sessions">%1$d sesi pembersihan</string>
 
     <!-- Jelajah & Alat -->
@@ -144,6 +150,7 @@
     <string name="home_volumes_title">Volume Penyimpanan Terdeteksi</string>
     <string name="home_volume_internal">Penyimpanan Internal</string>
     <string name="home_volume_removable">MicroSD / USB OTG</string>
+    <string name="home_volume_removable_named">MicroSD / USB OTG (%1$s)</string>
     <string name="home_volume_used_of">%1$s terpakai dari %2$s</string>
     <string name="home_oem_battery_dismiss">Tutup</string>
     <string name="home_oem_battery_action">Buka Setelan Baterai</string>
