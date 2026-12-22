@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
@@ -57,6 +58,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -97,17 +100,50 @@ fun SettingsScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val isWideLayout = maxWidth >= 600.dp
+        val contentMaxWidth = if (isWideLayout) 1040.dp else 680.dp
+        val horizontalPadding = if (isWideLayout) 24.dp else 20.dp
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                .widthIn(max = contentMaxWidth),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val whitelistCard: @Composable () -> Unit = {
+                SettingsNavCard(
+                    title = stringResource(R.string.settings_whitelist_title),
+                    description = if (whitelistCount == 0) {
+                        stringResource(R.string.settings_whitelist_desc_empty)
+                    } else {
+                        stringResource(R.string.settings_whitelist_desc_count, whitelistCount)
+                    },
+                    openDescription = stringResource(R.string.settings_whitelist_open_desc),
+                    icon = Icons.Outlined.Shield,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    testTag = "settings_whitelist_card",
+                    onClick = onOpenWhitelist,
+                )
+            }
+            val systemStatusCard: @Composable () -> Unit = {
+                SettingsNavCard(
+                    title = stringResource(R.string.settings_system_status_title),
+                    description = stringResource(R.string.settings_system_status_desc),
+                    openDescription = stringResource(R.string.settings_system_status_open_desc),
+                    icon = Icons.Outlined.VerifiedUser,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    testTag = "settings_system_status_card",
+                    onClick = onOpenSystemStatus,
+                )
+            }
+
             item(key = "settings_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -123,123 +159,23 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_whitelist") {
-                Card(
-                    onClick = onOpenWhitelist,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics(mergeDescendants = true) {}
-                        .testTag("settings_whitelist_card"),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    shape = MaterialTheme.shapes.large,
-                ) {
+            if (isWideLayout) {
+                item(key = "settings_nav_grid") {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier
-                                    .padding(10.dp)
-                                    .size(22.dp),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_whitelist_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = if (whitelistCount == 0) {
-                                    stringResource(R.string.settings_whitelist_desc_empty)
-                                } else {
-                                    stringResource(R.string.settings_whitelist_desc_count, whitelistCount)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = stringResource(R.string.settings_whitelist_open_desc),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Box(modifier = Modifier.weight(1f)) { whitelistCard() }
+                        Box(modifier = Modifier.weight(1f)) { systemStatusCard() }
                     }
                 }
+            } else {
+                item(key = "settings_whitelist") { whitelistCard() }
+                item(key = "settings_system_status") { systemStatusCard() }
             }
 
-            item(key = "settings_system_status") {
-                Card(
-                    onClick = onOpenSystemStatus,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics(mergeDescendants = true) {}
-                        .testTag("settings_system_status_card"),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                    shape = MaterialTheme.shapes.large,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.VerifiedUser,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier
-                                    .padding(10.dp)
-                                    .size(22.dp),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_system_status_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_system_status_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = stringResource(R.string.settings_system_status_open_desc),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            item(key = "settings_trash_retention") {
+            val trashRetentionCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -288,7 +224,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_audit_reminder") {
+            val auditReminderCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -361,7 +297,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_appearance") {
+            val appearanceCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -446,7 +382,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "settings_about") {
+            val aboutCard: @Composable () -> Unit = {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -629,7 +565,12 @@ fun SettingsScreen(
                         Button(
                             onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("Massbim Dev Email", SUPPORT_EMAIL))
+                                clipboard?.setPrimaryClip(
+                                    ClipData.newPlainText(
+                                        context.getString(R.string.settings_email_clipboard_label),
+                                        SUPPORT_EMAIL,
+                                    ),
+                                )
                                 Toast.makeText(
                                     context,
                                     context.getString(R.string.settings_email_copied),
@@ -669,6 +610,35 @@ fun SettingsScreen(
                     }
                 }
             }
+            if (isWideLayout) {
+                item(key = "settings_preferences_grid") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            trashRetentionCard()
+                            appearanceCard()
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            auditReminderCard()
+                            aboutCard()
+                        }
+                    }
+                }
+            } else {
+                item(key = "settings_trash_retention") { trashRetentionCard() }
+                item(key = "settings_audit_reminder") { auditReminderCard() }
+                item(key = "settings_appearance") { appearanceCard() }
+                item(key = "settings_about") { aboutCard() }
+            }
         }
     }
 
@@ -703,4 +673,70 @@ private fun ThemeModeChip(
         },
         modifier = modifier,
     )
+}
+
+@Composable
+private fun SettingsNavCard(
+    title: String,
+    description: String,
+    openDescription: String,
+    icon: ImageVector,
+    containerColor: Color,
+    iconTint: Color,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .testTag(testTag),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = containerColor,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .padding(10.dp)
+                        .size(22.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = openDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
