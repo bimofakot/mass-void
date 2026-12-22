@@ -1,7 +1,6 @@
 package com.massbim.massvoid.ui.components
 
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -36,6 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,24 +46,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
-import com.massbim.massvoid.BuildConfig
+import com.massbim.core.network.update.ReleaseUpdateInfo
+import com.massbim.core.update.ApkInstaller
 import com.massbim.massvoid.R
 import com.massbim.massvoid.core.util.LocaleFormatters
-import com.massbim.massvoid.data.remote.ReleaseUpdateInfo
 import com.massbim.massvoid.domain.update.UpdateUiState
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
+import kotlinx.coroutines.delay
 import java.io.File
+
+private const val VERIFY_ESCAPE_HATCH_DELAY_MS = 10_000L
 
 @Composable
 fun AppUpdateDialogHost(
     updateState: UpdateUiState,
+    pendingInstallConfirmIntent: Intent?,
     onStartDownload: (ReleaseUpdateInfo) -> Unit,
     onPostponeInSession: () -> Unit,
     onCancelDownload: () -> Unit,
     onDismiss: () -> Unit,
     onInstallPermissionReturned: () -> Unit,
-    onInstallerLaunched: () -> Unit,
+    onLaunchInstall: (ReleaseUpdateInfo, File) -> Unit,
+    onInstallConfirmIntentLaunched: () -> Unit,
     onLaunchInstallFailed: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -69,6 +76,22 @@ fun AppUpdateDialogHost(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) {
         onInstallPermissionReturned()
+    }
+
+    LaunchedEffect(pendingInstallConfirmIntent) {
+        val confirmIntent = pendingInstallConfirmIntent ?: return@LaunchedEffect
+        val launchResult = runCatching {
+            val safeIntent = Intent(confirmIntent).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(safeIntent)
+        }
+        onInstallConfirmIntentLaunched()
+        if (launchResult.isFailure) {
+            onLaunchInstallFailed(
+                launchResult.exceptionOrNull()?.localizedMessage ?: "Gagal membuka konfirmasi pemasangan APK.",
+            )
+        }
     }
 
     when (updateState) {
@@ -257,8 +280,16 @@ fun AppUpdateDialogHost(
         }
 
         is UpdateUiState.Verifying -> {
+            var showCancelEscape by remember(updateState.release.versionTag) { mutableStateOf(false) }
+            LaunchedEffect(updateState.release.versionTag) {
+                delay(VERIFY_ESCAPE_HATCH_DELAY_MS)
+                showCancelEscape = true
+            }
+
             AlertDialog(
-                onDismissRequest = {},
+                onDismissRequest = {
+                    if (showCancelEscape) onCancelDownload()
+                },
                 title = {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -290,7 +321,18 @@ fun AppUpdateDialogHost(
                         )
                     }
                 },
-                confirmButton = {},
+                confirmButton = {
+                    if (showCancelEscape) {
+                        TextButton(
+                            onClick = onCancelDownload,
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("update_dialog_cancel_verify"),
+                        ) {
+                            Text(text = stringResource(R.string.update_dialog_cancel))
+                        }
+                    }
+                },
             )
         }
 
@@ -309,10 +351,7 @@ fun AppUpdateDialogHost(
                 confirmButton = {
                     Button(
                         onClick = {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:${context.packageName}"),
-                            )
+                            val intent = ApkInstaller.createUnknownSourcesSettingsIntent(context)
                             try {
                                 unknownSourcesLauncher.launch(intent)
                             } catch (_: ActivityNotFoundException) {
@@ -342,12 +381,7 @@ fun AppUpdateDialogHost(
 
         is UpdateUiState.ReadyToInstall -> {
             LaunchedEffect(updateState.verifiedApkFile) {
-                launchVerifiedApkInstaller(
-                    context = context,
-                    apkFile = updateState.verifiedApkFile,
-                    onLaunched = onInstallerLaunched,
-                    onFailed = onLaunchInstallFailed,
-                )
+                onLaunchInstall(updateState.release, updateState.verifiedApkFile)
             }
 
             AlertDialog(
@@ -366,12 +400,7 @@ fun AppUpdateDialogHost(
                 confirmButton = {
                     Button(
                         onClick = {
-                            launchVerifiedApkInstaller(
-                                context = context,
-                                apkFile = updateState.verifiedApkFile,
-                                onLaunched = onInstallerLaunched,
-                                onFailed = onLaunchInstallFailed,
-                            )
+                            onLaunchInstall(updateState.release, updateState.verifiedApkFile)
                         },
                         modifier = Modifier.height(48.dp),
                     ) {
@@ -440,31 +469,5 @@ fun AppUpdateDialogHost(
                 },
             )
         }
-    }
-}
-
-private fun launchVerifiedApkInstaller(
-    context: Context,
-    apkFile: File,
-    onLaunched: () -> Unit,
-    onFailed: (String) -> Unit,
-) {
-    val result = runCatching {
-        val apkUri = FileProvider.getUriForFile(
-            context,
-            "${BuildConfig.APPLICATION_ID}.fileprovider",
-            apkFile,
-        )
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(apkUri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(installIntent)
-    }
-    if (result.isSuccess) {
-        onLaunched()
-    } else {
-        onFailed(result.exceptionOrNull()?.localizedMessage ?: "Gagal membuka installer Android.")
     }
 }
