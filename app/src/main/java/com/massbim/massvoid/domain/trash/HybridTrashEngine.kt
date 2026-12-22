@@ -1069,7 +1069,7 @@ class HybridTrashEngine(
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
 
-        runCatching {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 manager.getNotificationChannel(CLEANUP_CHANNEL_ID) == null
             ) {
@@ -1098,6 +1098,8 @@ class HybridTrashEngine(
                 .build()
 
             manager.notify(CLEANUP_NOTIFICATION_ID, notification)
+        } catch (_: Exception) {
+            // Abaikan jika sistem menolak pembuatan channel atau pengiriman notifikasi
         }
     }
 
