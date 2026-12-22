@@ -2,6 +2,17 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.4] - 2026-12-22
+
+### Changed
+- **Tahap 1A — Perapihan warning kompiler & konfigurasi:**
+  - Membersihkan warning unused `runCatching`/`getOrNull`, `!!`/`?.`/`?:` redundan (`SimilarPhotoFinder`, `SmartApkAnalyzer`), ikon `Icons.AutoMirrored.Outlined.Sort` (`ExploreResultsView`), serta migrasi `rememberModalBottomSheetState` ke `rememberBottomSheetState` dengan `SheetValue.Hidden` dan `enabledValues`.
+  - Menghapus properti usang `googleServices.missing.passthrough=true` di `gradle.properties`, komentar usang di `app/build.gradle.kts`, dan 7 import ikon tak terpakai di `RoadmapCatalog.kt`.
+- **Tahap 1B — Penyederhanaan fitur & *dead code*:**
+  - Menghapus fitur **Backup & Restore manual (JSON)** (`SettingsBackupManager`, `SettingsBackupManagerTest`, `upsertFromBackup`, `applyRestoredSettings`, UI & string terkait) tanpa menyentuh Android Auto Backup OS (`backup_rules.xml`, `data_extraction_rules.xml`).
+  - Menghapus fitur **Ganti Ikon Aplikasi** (`AppIconManager`, 4 `<activity-alias>` di `AndroidManifest.xml`, resource ikon alternatif, UI & string terkait), mempromosikan `MainActivity` sebagai `LAUNCHER` utama, dan menyederhanakan `MassVoidShortcutRouter`.
+  - Menghapus *dead code* `MinSdkUnsupportedScreen` beserta guard `!isDeviceSdkSupported`.
+
 ## [0.9.3] - 2026-12-22
 
 ### Changed

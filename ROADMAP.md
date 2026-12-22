@@ -9,12 +9,12 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
 - [x] **v0.1.0 — Fondasi Arsitektur & Audit Kapasitas**
   - Sistem desain *Tactile Clean Utility* (Material 3, Jakarta Sans, Inter, JetBrains Mono `tnum`).
   - Database `androidx.room3` (`WAL`) dengan 5 entitas inti, `FileSafeguards`, & formatter `id-ID` / `Locale.ROOT`.
-  - Onboarding jujur, izin penyimpanan *Just-in-Time*, navigasi 4 tab adaptif, audit kapasitas nyata, & 4 ikon adaptif.
+  - Onboarding jujur, izin penyimpanan *Just-in-Time*, navigasi 4 tab adaptif, & audit kapasitas nyata *(4 ikon adaptif dihapus pada `v0.9.4`)*.
 
-- [x] **v0.2.0 — Manajemen Whitelist & Backup JSON**
+- [x] **v0.2.0 — Manajemen Whitelist**
   - Whitelist folder via SAF (`OpenDocumentTree`) serta *fallback* pemilih folder internal (custom ROM debloat).
   - Resolusi URI (`SafUriResolver`) & pencocok path (`WhitelistMatcher`) anti-*prefix match* palsu.
-  - Ekspor & Impor pengaturan + Whitelist ke `.json` (`SettingsBackupManager`).
+  - ~~Ekspor & Impor pengaturan + Whitelist ke `.json` (`SettingsBackupManager`).~~ *(Dihapus pada `v0.9.4`; gunakan Android Auto Backup OS.)*
 
 ---
 
@@ -66,7 +66,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
 
 - [x] **v0.9.0 — Widget Glance, *Shortcuts*, & Status Sistem** *(+ patch `v0.9.1–v0.9.2`)*
   - Home Screen Widget **Jetpack Glance `1.2.0`** responsif (`SizeMode.Responsive`, murni vektor/teks patuh batas memori Android 17).
-  - *App Shortcuts* launcher dinamis kompatibel *activity-alias*, pengingat ringan `WorkManager` (`7 / 14 hari` opsional), & halaman **Status Sistem & Izin**.
+  - *App Shortcuts* launcher dinamis (langsung menargetkan `MainActivity` sejak `v0.9.4`), pengingat ringan `WorkManager` (`7 / 14 hari` opsional), & halaman **Status Sistem & Izin**.
   - Perbaikan pembaruan UI/Switch tertahan pada *Navigation 3* dengan memindahkan koleksi `StateFlow` ke dalam cakupan `NavEntry` (`v0.9.1`).
   - Optimasi *motion* & performa UI (`MotionScheme.standard()`, *drag* kartu *Swipe Declutter* fase *layer*, shimmer & progres fase *draw*, hapus *alpha layer* treemap berlebih, & thumbnail daftar tanpa *crossfade*) (`v0.9.2`).
 
