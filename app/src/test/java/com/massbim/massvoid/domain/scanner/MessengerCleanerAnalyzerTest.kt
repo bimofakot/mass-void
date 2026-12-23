@@ -81,8 +81,8 @@ class MessengerCleanerAnalyzerTest {
         val byPath = result.items.associateBy { it.canonicalPath }
 
         val receivedItem = byPath[WhitelistMatcher.toCanonicalPath(receivedImg)]!!
-        assertEquals(ScanZone.SAFE, receivedItem.zone)
-        assertTrue(receivedItem.isDefaultChecked)
+        assertEquals(ScanZone.REVIEW, receivedItem.zone)
+        assertFalse(receivedItem.isDefaultChecked)
 
         val sentItem = byPath[WhitelistMatcher.toCanonicalPath(sentImg)]!!
         assertEquals(ScanZone.REVIEW, sentItem.zone)
@@ -132,7 +132,9 @@ class MessengerCleanerAnalyzerTest {
         assertTrue(WhitelistMatcher.toCanonicalPath(olderBackup2) in paths)
         assertTrue(
             result.items.all {
-                it.kind == JunkFindingKind.MESSENGER_OLD_BACKUP && it.zone == ScanZone.SAFE
+                it.kind == JunkFindingKind.MESSENGER_OLD_BACKUP &&
+                    it.zone == ScanZone.SAFE &&
+                    it.isDefaultChecked
             },
         )
     }
@@ -167,9 +169,92 @@ class MessengerCleanerAnalyzerTest {
         val vnItem = byPath[WhitelistMatcher.toCanonicalPath(voiceNote)]!!
         assertEquals(JunkFindingKind.MESSENGER_VOICE_NOTE, vnItem.kind)
         assertEquals(PreviewMediaType.AUDIO, vnItem.previewType)
+        assertEquals(ScanZone.REVIEW, vnItem.zone)
+        assertFalse(vnItem.isDefaultChecked)
 
-        assertEquals(JunkFindingKind.MESSENGER_STICKER, byPath[WhitelistMatcher.toCanonicalPath(sticker)]?.kind)
-        assertEquals(JunkFindingKind.MESSENGER_STATUS, byPath[WhitelistMatcher.toCanonicalPath(statusPhoto)]?.kind)
+        val stickerItem = byPath[WhitelistMatcher.toCanonicalPath(sticker)]!!
+        assertEquals(JunkFindingKind.MESSENGER_STICKER, stickerItem.kind)
+        assertEquals(ScanZone.REVIEW, stickerItem.zone)
+        assertFalse(stickerItem.isDefaultChecked)
+
+        val statusItem = byPath[WhitelistMatcher.toCanonicalPath(statusPhoto)]!!
+        assertEquals(JunkFindingKind.MESSENGER_STATUS, statusItem.kind)
+        assertEquals(ScanZone.SAFE, statusItem.zone)
+        assertTrue(statusItem.isDefaultChecked)
+
         assertFalse(byPath.containsKey(WhitelistMatcher.toCanonicalPath(statusNomedia)))
+    }
+
+    @Test
+    fun `keeps received personal media unchecked in REVIEW, keeps cache SAFE checked, and ignores unrelated files folders`() = runTest {
+        val root = tempFolder.newFolder("messenger_safety_root")
+
+        // Media pribadi masuk -> WAJIB REVIEW & isDefaultChecked = false
+        val waPhoto = File(root, "WhatsApp/Media/WhatsApp Images/IMG-2026.jpg").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(1024))
+        }
+        val waDoc = File(root, "WhatsApp/Media/WhatsApp Documents/laporan.pdf").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(2048))
+        }
+        val waAudio = File(root, "WhatsApp/Media/WhatsApp Audio/rekaman.mp3").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(1536))
+        }
+        val tgFilesDoc = File(root, "Telegram/Telegram Files/kontrak.docx").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(2048))
+        }
+        val tgVoice = File(root, "Telegram/Telegram Audio/pesan_suara.ogg").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(1024))
+        }
+
+        // Cache / temp sejati -> SAFE & isDefaultChecked = true
+        val cacheTmp = File(root, "Telegram/cache/preview_cache.bin").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(512))
+        }
+        val thumbCache = File(root, "WhatsApp/Media/.thumbs/thumb_01.jpg").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(256))
+        }
+        val sharedTemp = File(root, "WhatsApp/.Shared/tmp_upload.dat").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(256))
+        }
+
+        // Folder bukan resmi yang mengandung kata "files" -> TIDAK boleh tertangkap oleh pencocokan longgar
+        val unrelatedFilesFolder = File(root, "Telegram/MyImportantFiles/passport.pdf").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(4096))
+        }
+        val unrelatedProfilesFolder = File(root, "WhatsApp/UserProfiles/avatar.jpg").apply {
+            parentFile?.let { assertTrue(it.mkdirs()) }
+            writeBytes(ByteArray(1024))
+        }
+
+        val result = MessengerCleanerAnalyzer.analyze(
+            rootDirectory = root,
+            volumeLabel = "Internal",
+            whitelistedPaths = emptySet(),
+        )
+        val byPath = result.items.associateBy { it.canonicalPath }
+
+        for (personalFile in listOf(waPhoto, waDoc, waAudio, tgFilesDoc, tgVoice)) {
+            val item = byPath[WhitelistMatcher.toCanonicalPath(personalFile)]!!
+            assertEquals("Expected REVIEW for ${personalFile.name}", ScanZone.REVIEW, item.zone)
+            assertFalse("Expected default unchecked for ${personalFile.name}", item.isDefaultChecked)
+        }
+
+        for (cacheFile in listOf(cacheTmp, thumbCache, sharedTemp)) {
+            val item = byPath[WhitelistMatcher.toCanonicalPath(cacheFile)]!!
+            assertEquals("Expected SAFE for ${cacheFile.name}", ScanZone.SAFE, item.zone)
+            assertTrue("Expected default checked for ${cacheFile.name}", item.isDefaultChecked)
+        }
+
+        assertFalse(byPath.containsKey(WhitelistMatcher.toCanonicalPath(unrelatedFilesFolder)))
+        assertFalse(byPath.containsKey(WhitelistMatcher.toCanonicalPath(unrelatedProfilesFolder)))
     }
 }
