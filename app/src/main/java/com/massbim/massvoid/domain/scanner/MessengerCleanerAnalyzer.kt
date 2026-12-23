@@ -20,6 +20,57 @@ object MessengerCleanerAnalyzer {
     private val DATED_MSGSTORE_REGEX = Regex("^msgstore-.+\\.crypt\\d*$", RegexOption.IGNORE_CASE)
     private val PRIMARY_MSGSTORE_REGEX = Regex("^msgstore\\.db\\.crypt\\d*$", RegexOption.IGNORE_CASE)
 
+    private val STATUS_FOLDERS = setOf(".statuses")
+    private val THUMB_CACHE_FOLDERS = setOf(".thumbs")
+    private val TEMP_CACHE_FOLDERS = setOf("cache", ".shared")
+    private val STICKER_FOLDERS = setOf(
+        "whatsapp stickers",
+        "whatsapp business stickers",
+        "telegram stickers",
+        "stickers",
+    )
+    private val VOICE_NOTE_FOLDERS = setOf(
+        "whatsapp voice notes",
+        "whatsapp business voice notes",
+        "telegram voice",
+        "voice notes",
+    )
+    private val TELEGRAM_AUDIO_FOLDERS = setOf(
+        "telegram audio",
+        "audio",
+    )
+    private val RECEIVED_MEDIA_FOLDERS = setOf(
+        "whatsapp images",
+        "whatsapp business images",
+        "telegram images",
+        "whatsapp video",
+        "whatsapp business video",
+        "telegram video",
+        "whatsapp documents",
+        "whatsapp business documents",
+        "telegram documents",
+        "whatsapp animated gifs",
+        "whatsapp business animated gifs",
+        "whatsapp audio",
+        "whatsapp business audio",
+        "telegram audio",
+        "whatsapp profile photos",
+        "whatsapp business profile photos",
+        "telegram files",
+        "images",
+        "video",
+        "documents",
+        "audio",
+        "animated gifs",
+    )
+
+    private data class SubcategoryClassification(
+        val kind: JunkFindingKind,
+        val zone: ScanZone,
+        val isDefaultChecked: Boolean,
+        val reason: String,
+    )
+
     private data class MessengerRootSpec(
         val app: MessengerApp,
         val directory: File,
@@ -141,29 +192,17 @@ object MessengerCleanerAnalyzer {
                             }
                         }
 
-                        // 3. Klasifikasi sub-kategori Messenger (Voice Notes, Stickers, .Statuses, Media & Dokumen)
-                        val kind = classifyMessengerSubcategory(
+                        // 3. Klasifikasi sub-kategori Messenger (Cache/Status aman vs Media & Voice Note pribadi)
+                        val classification = classifyMessengerSubcategory(
                             app = spec.app,
                             segmentsLower = relFromMessengerRoot,
                             extLower = extLower,
                         ) ?: return
 
-                        val previewType = if (kind == JunkFindingKind.MESSENGER_VOICE_NOTE) {
+                        val previewType = if (classification.kind == JunkFindingKind.MESSENGER_VOICE_NOTE) {
                             PreviewMediaType.AUDIO
                         } else {
                             MediaTypeClassifier.classifyPreviewType(name, isDirectory = false)
-                        }
-
-                        val reason = when (kind) {
-                            JunkFindingKind.MESSENGER_STATUS ->
-                                "Cache status ${spec.app.label} (.Statuses) yang diunduh otomatis."
-                            JunkFindingKind.MESSENGER_STICKER ->
-                                "Stiker ${spec.app.label} yang tersimpan lokal."
-                            JunkFindingKind.MESSENGER_VOICE_NOTE ->
-                                "Pesan suara (${spec.app.label}) yang dapat diputar ulang sebelum dibersihkan."
-                            JunkFindingKind.MESSENGER_MEDIA ->
-                                "Media/dokumen ${spec.app.label} yang diterima di penyimpanan lokal."
-                            else -> null
                         }
 
                         findings.add(
@@ -176,14 +215,14 @@ object MessengerCleanerAnalyzer {
                                 logicalBytes = measured.logicalBytes,
                                 lastModifiedEpochMs = lastModified,
                                 isDirectory = false,
-                                zone = ScanZone.SAFE,
+                                zone = classification.zone,
                                 toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
-                                kind = kind,
+                                kind = classification.kind,
                                 messengerApp = spec.app,
                                 previewType = previewType,
                                 extensionLower = extLower,
-                                warningReason = reason,
-                                isDefaultChecked = true,
+                                warningReason = classification.reason,
+                                isDefaultChecked = classification.isDefaultChecked,
                             ),
                         )
                     }
@@ -280,36 +319,66 @@ object MessengerCleanerAnalyzer {
         app: MessengerApp,
         segmentsLower: List<String>,
         extLower: String,
-    ): JunkFindingKind? {
+    ): SubcategoryClassification? {
         val parentSegments = segmentsLower.dropLast(1)
-        if (parentSegments.any { it == ".statuses" }) {
-            return JunkFindingKind.MESSENGER_STATUS
+        if (parentSegments.any { it in STATUS_FOLDERS }) {
+            return SubcategoryClassification(
+                kind = JunkFindingKind.MESSENGER_STATUS,
+                zone = ScanZone.SAFE,
+                isDefaultChecked = true,
+                reason = "Cache status ${app.label} (.Statuses) yang diunduh otomatis.",
+            )
         }
-        if (parentSegments.any { it.contains("sticker") }) {
-            return JunkFindingKind.MESSENGER_STICKER
+        if (parentSegments.any { it in THUMB_CACHE_FOLDERS }) {
+            return SubcategoryClassification(
+                kind = JunkFindingKind.THUMBNAIL_CACHE,
+                zone = ScanZone.SAFE,
+                isDefaultChecked = true,
+                reason = "Cache thumbnail ${app.label} (.thumbs) yang aman dibersihkan.",
+            )
         }
-        if (parentSegments.any { it.contains("voice note") || it == "telegram voice" }) {
-            return JunkFindingKind.MESSENGER_VOICE_NOTE
+        if (parentSegments.any { it in TEMP_CACHE_FOLDERS }) {
+            return SubcategoryClassification(
+                kind = JunkFindingKind.TEMP_FILE,
+                zone = ScanZone.SAFE,
+                isDefaultChecked = true,
+                reason = "Berkas cache/sementara ${app.label} yang aman dibersihkan.",
+            )
+        }
+        if (parentSegments.any { it in STICKER_FOLDERS }) {
+            return SubcategoryClassification(
+                kind = JunkFindingKind.MESSENGER_STICKER,
+                zone = ScanZone.REVIEW,
+                isDefaultChecked = false,
+                reason = "Stiker ${app.label} yang tersimpan lokal; tinjau sebelum menghapus.",
+            )
+        }
+        if (parentSegments.any { it in VOICE_NOTE_FOLDERS }) {
+            return SubcategoryClassification(
+                kind = JunkFindingKind.MESSENGER_VOICE_NOTE,
+                zone = ScanZone.REVIEW,
+                isDefaultChecked = false,
+                reason = "Pesan suara (${app.label}) perlu ditinjau agar rekaman penting tidak terhapus otomatis.",
+            )
         }
         if (app == MessengerApp.TELEGRAM &&
-            parentSegments.any { it.contains("audio") } &&
+            parentSegments.any { it in TELEGRAM_AUDIO_FOLDERS } &&
             (extLower == "ogg" || extLower == "opus")
         ) {
-            return JunkFindingKind.MESSENGER_VOICE_NOTE
+            return SubcategoryClassification(
+                kind = JunkFindingKind.MESSENGER_VOICE_NOTE,
+                zone = ScanZone.REVIEW,
+                isDefaultChecked = false,
+                reason = "Pesan suara (${app.label}) perlu ditinjau agar rekaman penting tidak terhapus otomatis.",
+            )
         }
-        if (parentSegments.any {
-                it.contains("images") ||
-                    it.contains("video") ||
-                    it.contains("documents") ||
-                    it.contains("animated gifs") ||
-                    it.contains("audio") ||
-                    it.contains("files") ||
-                    it == "cache" ||
-                    it == ".thumbs" ||
-                    it == ".shared"
-            }
-        ) {
-            return JunkFindingKind.MESSENGER_MEDIA
+        if (parentSegments.any { it in RECEIVED_MEDIA_FOLDERS }) {
+            return SubcategoryClassification(
+                kind = JunkFindingKind.MESSENGER_MEDIA,
+                zone = ScanZone.REVIEW,
+                isDefaultChecked = false,
+                reason = "Media/dokumen pribadi ${app.label} perlu ditinjau agar file penting tidak terhapus otomatis.",
+            )
         }
         return null
     }

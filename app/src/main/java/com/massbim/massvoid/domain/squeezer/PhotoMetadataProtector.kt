@@ -5,10 +5,12 @@ import android.graphics.Gainmap
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.os.Build
+import android.util.Log
 import java.io.File
 import java.io.FileInputStream
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -19,6 +21,9 @@ import kotlin.math.roundToInt
  * - Preservasi Gainmap Android 14+ (API 34+) saat kompresi JPEG.
  */
 object PhotoMetadataProtector {
+
+    private const val TAG = "PhotoMetadataProtector"
+    private const val GAINMAP_ASPECT_TOLERANCE = 0.05f
 
     private val MOTION_XMP_MARKERS = listOf(
         "GCamera:MotionPhoto",
@@ -232,23 +237,92 @@ object PhotoMetadataProtector {
         return transformed
     }
 
+    internal data class GainmapPreserveOutcome(
+        val preserved: Boolean,
+        val skipReason: String? = null,
+    )
+
+    internal fun orientedDimensionsForExif(
+        width: Int,
+        height: Int,
+        orientation: Int,
+    ): Pair<Int, Int> {
+        return when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE -> height to width
+            else -> width to height
+        }
+    }
+
+    internal fun isSupportedExifOrientation(orientation: Int): Boolean {
+        return orientation in ExifInterface.ORIENTATION_UNDEFINED..ExifInterface.ORIENTATION_ROTATE_270
+    }
+
     fun preserveGainmapIfSupported(
         sourceBitmap: Bitmap,
         targetBitmap: Bitmap,
         orientation: Int,
         sdkInt: Int = Build.VERSION.SDK_INT,
     ): Boolean {
-        if (sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        return preserveGainmapDetailed(
+            sourceBitmap = sourceBitmap,
+            targetBitmap = targetBitmap,
+            orientation = orientation,
+            sdkInt = sdkInt,
+        ).preserved
+    }
+
+    internal fun preserveGainmapDetailed(
+        sourceBitmap: Bitmap,
+        targetBitmap: Bitmap,
+        orientation: Int,
+        sdkInt: Int = Build.VERSION.SDK_INT,
+    ): GainmapPreserveOutcome {
+        if (sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return GainmapPreserveOutcome(false, "API < 34")
+        }
+        if (sourceBitmap.width <= 0 || sourceBitmap.height <= 0 ||
+            targetBitmap.width <= 0 || targetBitmap.height <= 0
+        ) {
+            return logGainmapSkip("Invalid bitmap dimensions for Gainmap reconstruction")
+        }
+        if (!isSupportedExifOrientation(orientation)) {
+            return logGainmapSkip("Unsupported EXIF orientation=$orientation for Gainmap reconstruction")
+        }
         return runCatching {
-            if (!sourceBitmap.hasGainmap()) return@runCatching false
-            val srcGainmap = sourceBitmap.gainmap ?: return@runCatching false
+            if (!sourceBitmap.hasGainmap()) {
+                return@runCatching GainmapPreserveOutcome(false, "Source bitmap has no gainmap")
+            }
+            val srcGainmap = sourceBitmap.gainmap
+                ?: return@runCatching GainmapPreserveOutcome(false, "Source gainmap is null")
             val srcContents = srcGainmap.gainmapContents
+            if (srcContents.width <= 0 || srcContents.height <= 0) {
+                return@runCatching logGainmapSkip("Invalid source gainmap contents dimensions")
+            }
+
+            val (orientedSrcW, orientedSrcH) = orientedDimensionsForExif(
+                width = sourceBitmap.width,
+                height = sourceBitmap.height,
+                orientation = orientation,
+            )
+            val ratioX = targetBitmap.width.toFloat() / orientedSrcW.toFloat()
+            val ratioY = targetBitmap.height.toFloat() / orientedSrcH.toFloat()
+            if (!ratioX.isFinite() || !ratioY.isFinite() || ratioX <= 0f || ratioY <= 0f) {
+                return@runCatching logGainmapSkip("Invalid Gainmap scale ratios: ratioX=$ratioX ratioY=$ratioY")
+            }
+            val maxRatio = maxOf(ratioX, ratioY)
+            if (abs(ratioX - ratioY) / maxRatio > GAINMAP_ASPECT_TOLERANCE) {
+                return@runCatching logGainmapSkip(
+                    "Inconsistent oriented dimensions for Gainmap: orientedSrc=${orientedSrcW}x$orientedSrcH vs target=${targetBitmap.width}x${targetBitmap.height}",
+                )
+            }
+
             val orientedContents = orientationMatrix(orientation)?.let { matrix ->
                 Bitmap.createBitmap(srcContents, 0, 0, srcContents.width, srcContents.height, matrix, true)
             } ?: srcContents
 
-            val ratioX = targetBitmap.width.toFloat() / sourceBitmap.width.coerceAtLeast(1).toFloat()
-            val ratioY = targetBitmap.height.toFloat() / sourceBitmap.height.coerceAtLeast(1).toFloat()
             val targetGainW = (orientedContents.width * ratioX).roundToInt().coerceAtLeast(1)
             val targetGainH = (orientedContents.height * ratioY).roundToInt().coerceAtLeast(1)
 
@@ -277,8 +351,15 @@ object PhotoMetadataProtector {
                 displayRatioForFullHdr = srcGainmap.displayRatioForFullHdr
             }
             targetBitmap.gainmap = newGainmap
-            true
-        }.getOrDefault(false)
+            GainmapPreserveOutcome(true, null)
+        }.getOrElse { error ->
+            logGainmapSkip("Failed to reconstruct Gainmap: ${error.message ?: error::class.java.simpleName}")
+        }
+    }
+
+    private fun logGainmapSkip(reason: String): GainmapPreserveOutcome {
+        val _ = runCatching { Log.w(TAG, reason) }
+        return GainmapPreserveOutcome(preserved = false, skipReason = reason)
     }
 
     private fun orientationMatrix(orientation: Int): Matrix? {

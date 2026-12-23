@@ -2,6 +2,25 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.8] - 2026-12-23
+
+### Fixed
+- **Keamanan File & Anti-*Symlink Traversal* (`FileSafeguards.kt`):**
+  - Menambahkan helper `isSymbolicLink` berbasis NIO `Files.isSymbolicLink` (minSdk 26+) dengan fallback `Os.lstat` tanpa mengikuti target tautan.
+  - Memperbarui `safeDeleteRecursively` agar menghapus tautan *symbolic link* itu sendiri (termasuk tautan rusak) tanpa pernah menelusuri atau menghapus isi direktori target di luar subtree.
+  - Mengamankan `safeMoveFileOrDirectory`, `moveDirectoryCrossPartition`, dan `safeCopyAndVerify` agar menolak *symbolic link* secara aman (membersihkan salinan parsial dan membiarkan sumber serta target eksternal tetap utuh).
+- **Keamanan Kompresi Media Squeezer & Ultra HDR Gainmap (`MediaSqueezerEngine.kt`, `PhotoMetadataProtector.kt`):**
+  - Menyamakan format kompresi `.png` menjadi `Bitmap.CompressFormat.PNG` lossless agar file `.png` tidak lagi ditulis sebagai JPEG atau kehilangan kanal transparansi (file yang tidak menyusut ≥ 5% dilewati aman sebagai optimal).
+  - Menambahkan pemeriksaan izin tulis langsung (`canWriteDirectly`) beserta fallback `MediaStore` saat `backupOriginalToTrash = false` sehingga berkas asli tidak pernah terhapus atau tertimpa diam-diam bila penulisan gagal.
+  - Mengganti resolusi root volume pada `MediaSqueezerEngine` menjadi pencocokan eksak (`resolveExactVolumeRootForPath`) tanpa fallback ke penyimpanan internal (`firstOrNull()`) atau folder induk berkas.
+  - Melempar ulang `CancellationException` terlebih dahulu sebelum blok `catch (_: Throwable)` disertai pembersihan aman berkas sementara dan pemulihan cadangan sementara bila dibatalkan.
+  - Melewati *dot-file* dan folder tersembunyi saat pemindaian kandidat serta membersihkan berkas sementara yatim di `cacheDir/squeezer_tmp` tiap kali pemindaian baru dimulai.
+  - Memperbaiki perhitungan rasio `ratioX`/`ratioY` pada `PhotoMetadataProtector.preserveGainmapIfSupported` memakai dimensi sumber sesudah rotasi EXIF (`90°`/`270°`/`TRANSPOSE`/`TRANSVERSE`) serta menolak aman Gainmap dengan pencatatan alasan bila dimensi atau orientasi tidak konsisten.
+- **Klasifikasi Keamanan Messenger Cleaner (`MessengerCleanerAnalyzer.kt`):**
+  - Memindahkan media pribadi yang diterima (foto, video, dokumen PDF/Office, pesan suara/audio non-cache, dan stiker) ke `ScanZone.REVIEW` dengan `isDefaultChecked = false` sambil mempertahankan proteksi folder `Sent/`.
+  - Membatasi pencentangan bawaan (`ScanZone.SAFE`, `isDefaultChecked = true`) hanya pada cache/temp/sampah aman sejati (`.Statuses`, `.thumbs`, `cache`, `.shared`, dan cadangan chat `msgstore-*.crypt*` lama selain yang terbaru).
+  - Mengganti pencocokan longgar `.contains("files")` dan `.contains(...)` pada `classifyMessengerSubcategory` dengan pencocokan nama segmen folder resmi yang persis.
+
 ## [0.9.7] - 2026-12-22
 
 ### Changed
