@@ -219,11 +219,28 @@ object MediaStoreTrashHelper {
         }.getOrNull()
     }
 
-    fun deleteMediaStoreUriDirectly(context: Context, uri: Uri): Boolean {
-        return runCatching {
+    enum class DirectDeleteResult {
+        DELETED,
+        CONSENT_REQUIRED,
+        FAILED,
+    }
+
+    fun deleteMediaStoreUriWithStatus(context: Context, uri: Uri): DirectDeleteResult {
+        return try {
             val deleted = context.contentResolver.delete(uri, null, null)
-            deleted > 0
-        }.getOrDefault(false)
+            if (deleted > 0) DirectDeleteResult.DELETED else DirectDeleteResult.FAILED
+        } catch (_: SecurityException) {
+            // Mencakup RecoverableSecurityException pada Android 11+ tanpa MANAGE_EXTERNAL_STORAGE
+            DirectDeleteResult.CONSENT_REQUIRED
+        } catch (_: IllegalArgumentException) {
+            DirectDeleteResult.FAILED
+        } catch (_: UnsupportedOperationException) {
+            DirectDeleteResult.FAILED
+        }
+    }
+
+    fun deleteMediaStoreUriDirectly(context: Context, uri: Uri): Boolean {
+        return deleteMediaStoreUriWithStatus(context, uri) == DirectDeleteResult.DELETED
     }
 
     fun scanMediaPaths(context: Context, paths: List<String>) {

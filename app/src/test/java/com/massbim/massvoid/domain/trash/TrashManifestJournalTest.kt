@@ -1,6 +1,7 @@
 package com.massbim.massvoid.domain.trash
 
 import android.content.Context
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.massbim.massvoid.core.util.FileSafeguards
 import com.massbim.massvoid.data.local.MassVoidDatabase
@@ -169,4 +170,273 @@ class TrashManifestJournalTest {
         assertEquals(1, remaining.size)
         assertFalse(remaining.first().uuidName == rowToBreak.uuidName)
     }
+
+    @Test
+    fun `readManifest and discoverRecoverableEntries reject traversal, private app paths, and outside trashPath`() =
+        runTest {
+            val nowMs = 1_765_850_000_000L
+            val trashDir = TrashManifestJournalManager.ensureTrashDirectoryReady(volumeRoot)!!
+            val validTrashFile = File(trashDir, "uuid-valid").apply { writeText("ok") }
+            val outsideFile = File(volumeRoot, "Download/secret.txt").apply {
+                parentFile?.let { assertTrue(it.mkdirs()) }
+                writeText("outside")
+            }
+
+            val rawManifest = """
+                {
+                  "schema_version": 1,
+                  "generated_at_epoch_ms": $nowMs,
+                  "items": [
+                    {
+                      "uuid_name": "uuid-dotdot",
+                      "original_path": "${volumeRoot.absolutePath}/Download/../../etc/passwd",
+                      "trash_path": "${validTrashFile.absolutePath}",
+                      "file_size": 10,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "text/plain",
+                      "tier_type": "PRIVATE_TRASH",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    },
+                    {
+                      "uuid_name": "uuid-private-data",
+                      "original_path": "/data/data/com.massbim.massvoid/files/private.db",
+                      "trash_path": "${validTrashFile.absolutePath}",
+                      "file_size": 10,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "text/plain",
+                      "tier_type": "PRIVATE_TRASH",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    },
+                    {
+                      "uuid_name": "uuid-private-user",
+                      "original_path": "/data/user/0/com.massbim.massvoid/cache/token.txt",
+                      "trash_path": "${validTrashFile.absolutePath}",
+                      "file_size": 10,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "text/plain",
+                      "tier_type": "PRIVATE_TRASH",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    },
+                    {
+                      "uuid_name": "uuid-nullbyte",
+                      "original_path": "${volumeRoot.absolutePath}/Download/a\u0000b.txt",
+                      "trash_path": "${validTrashFile.absolutePath}",
+                      "file_size": 10,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "text/plain",
+                      "tier_type": "PRIVATE_TRASH",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    },
+                    {
+                      "uuid_name": "uuid-outside-trash",
+                      "original_path": "${volumeRoot.absolutePath}/Download/note.txt",
+                      "trash_path": "${outsideFile.absolutePath}",
+                      "file_size": 10,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "text/plain",
+                      "tier_type": "PRIVATE_TRASH",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    },
+                    {
+                      "uuid_name": "uuid-bad-media-uri",
+                      "original_path": "${volumeRoot.absolutePath}/DCIM/pic.jpg",
+                      "trash_path": "file:///data/data/com.massbim.massvoid/pic.jpg",
+                      "file_size": 10,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "image/jpeg",
+                      "tier_type": "MEDIASTORE",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    },
+                    {
+                      "uuid_name": "uuid-valid",
+                      "original_path": "${volumeRoot.absolutePath}/Download/safe.txt",
+                      "trash_path": "${validTrashFile.absolutePath}",
+                      "file_size": 2,
+                      "disk_blocks_bytes": 4096,
+                      "mime_type": "text/plain",
+                      "tier_type": "PRIVATE_TRASH",
+                      "state": "TRASHED",
+                      "trashed_at_epoch_ms": ${nowMs - 1000},
+                      "expires_at_epoch_ms": ${nowMs + 86400000}
+                    }
+                  ]
+                }
+            """.trimIndent()
+            File(trashDir, TrashManifestJournalManager.MANIFEST_FILE_NAME).writeText(rawManifest)
+
+            val parsed = TrashManifestJournalManager.readManifest(trashDir)
+            assertNotNull(parsed)
+            assertEquals(1, parsed!!.items.size)
+            assertEquals("uuid-valid", parsed.items.first().uuidName)
+
+            val discovered = TrashManifestJournalManager.discoverRecoverableEntries(listOf(volumeRoot))
+            assertEquals(1, discovered.size)
+            assertEquals("uuid-valid", discovered.first().uuidName)
+
+            val engine = HybridTrashEngine(
+                appContext = context,
+                voidTrashDao = database.voidTrashDao(),
+                cleanupHistoryDao = database.cleanupHistoryDao(),
+                preferencesRepository = preferencesRepository,
+                volumeRootsProvider = { listOf(volumeRoot) },
+                mediaScannerNotifier = {},
+                nowMsProvider = { nowMs },
+                sdkIntProvider = { 35 },
+            )
+            assertEquals(1, engine.recoverFromManifest())
+            val dbRows = database.voidTrashDao().getTrashedSnapshot()
+            assertEquals(1, dbRows.size)
+            assertEquals("uuid-valid", dbRows.first().uuidName)
+        }
+
+    @Test
+    fun `resolveVolumeRootForPath returns null instead of internal fallback on unknown volume`() {
+        val internalRoot = File(volumeRoot, "internal").apply { assertTrue(mkdirs()) }
+        val unknownPath = "/storage/AAAA-BBBB/DCIM/Camera/IMG_01.jpg"
+        val resolved = TrashManifestJournalManager.resolveVolumeRootForPath(
+            rawPath = unknownPath,
+            availableVolumeRoots = listOf(internalRoot),
+        )
+        assertNull(resolved)
+    }
+
+    @Test
+    fun `inspectDisasterRecoveryCandidate works when existingCount gt 0, filters expired, and checks MediaStore`() =
+        runTest {
+            val nowMs = 1_765_850_000_000L
+            val trashDir = TrashManifestJournalManager.ensureTrashDirectoryReady(volumeRoot)!!
+            val existingFile = File(trashDir, "uuid-existing").apply { writeText("already-in-db") }
+            val expiredFile = File(trashDir, "uuid-expired").apply { writeText("expired") }
+            val validRecoverFile = File(trashDir, "uuid-recover-private").apply { writeText("recover-me") }
+
+            val validMediaUri = Uri.parse("content://media/external/images/media/501")
+            val missingMediaUri = Uri.parse("content://media/external/images/media/502")
+            val unavailMediaUri = Uri.parse("content://media/external/images/media/503")
+
+            val existingEntity = VoidTrashEntity(
+                uuidName = "uuid-existing",
+                originalPath = File(volumeRoot, "Download/existing.txt").absolutePath,
+                trashPath = existingFile.absolutePath,
+                fileSize = 13L,
+                diskBlocksBytes = 4096L,
+                mimeType = "text/plain",
+                tierType = TrashTierType.PRIVATE_TRASH,
+                state = TrashItemState.TRASHED,
+                trashedAtEpochMs = nowMs - 2_000L,
+                expiresAtEpochMs = nowMs + 86_400_000L,
+            )
+            val _ = database.voidTrashDao().upsert(existingEntity)
+
+            val manifestEntities = listOf(
+                existingEntity,
+                VoidTrashEntity(
+                    uuidName = "uuid-expired",
+                    originalPath = File(volumeRoot, "Download/expired.txt").absolutePath,
+                    trashPath = expiredFile.absolutePath,
+                    fileSize = 7L,
+                    diskBlocksBytes = 4096L,
+                    mimeType = "text/plain",
+                    tierType = TrashTierType.PRIVATE_TRASH,
+                    state = TrashItemState.TRASHED,
+                    trashedAtEpochMs = nowMs - 20L * TrashRetentionPolicy.DAY_MILLIS,
+                    expiresAtEpochMs = nowMs - 1_000L,
+                ),
+                VoidTrashEntity(
+                    uuidName = "uuid-recover-private",
+                    originalPath = File(volumeRoot, "Download/recover.txt").absolutePath,
+                    trashPath = validRecoverFile.absolutePath,
+                    fileSize = 10L,
+                    diskBlocksBytes = 4096L,
+                    mimeType = "text/plain",
+                    tierType = TrashTierType.PRIVATE_TRASH,
+                    state = TrashItemState.TRASHED,
+                    trashedAtEpochMs = nowMs - 1_000L,
+                    expiresAtEpochMs = nowMs + 86_400_000L,
+                ),
+                VoidTrashEntity(
+                    uuidName = "uuid-media-valid",
+                    originalPath = File(volumeRoot, "DCIM/valid.jpg").absolutePath,
+                    trashPath = validMediaUri.toString(),
+                    fileSize = 2048L,
+                    diskBlocksBytes = 4096L,
+                    mimeType = "image/jpeg",
+                    tierType = TrashTierType.MEDIASTORE,
+                    state = TrashItemState.TRASHED,
+                    trashedAtEpochMs = nowMs - 1_000L,
+                    expiresAtEpochMs = nowMs + 86_400_000L,
+                ),
+                VoidTrashEntity(
+                    uuidName = "uuid-media-missing",
+                    originalPath = File(volumeRoot, "DCIM/missing.jpg").absolutePath,
+                    trashPath = missingMediaUri.toString(),
+                    fileSize = 2048L,
+                    diskBlocksBytes = 4096L,
+                    mimeType = "image/jpeg",
+                    tierType = TrashTierType.MEDIASTORE,
+                    state = TrashItemState.TRASHED,
+                    trashedAtEpochMs = nowMs - 1_000L,
+                    expiresAtEpochMs = nowMs + 86_400_000L,
+                ),
+                VoidTrashEntity(
+                    uuidName = "uuid-media-unavail",
+                    originalPath = File(volumeRoot, "DCIM/unavail.jpg").absolutePath,
+                    trashPath = unavailMediaUri.toString(),
+                    fileSize = 2048L,
+                    diskBlocksBytes = 4096L,
+                    mimeType = "image/jpeg",
+                    tierType = TrashTierType.MEDIASTORE,
+                    state = TrashItemState.TRASHED,
+                    trashedAtEpochMs = nowMs - 1_000L,
+                    expiresAtEpochMs = nowMs + 86_400_000L,
+                ),
+            )
+            assertTrue(
+                TrashManifestJournalManager.writeManifestAtomically(
+                    trashDir = trashDir,
+                    entities = manifestEntities,
+                    generatedAtEpochMs = nowMs,
+                ),
+            )
+
+            val engine = HybridTrashEngine(
+                appContext = context,
+                voidTrashDao = database.voidTrashDao(),
+                cleanupHistoryDao = database.cleanupHistoryDao(),
+                preferencesRepository = preferencesRepository,
+                volumeRootsProvider = { listOf(volumeRoot) },
+                mediaScannerNotifier = {},
+                nowMsProvider = { nowMs },
+                sdkIntProvider = { 35 },
+                mediaStoreStatusProvider = { uris ->
+                    uris.associateWith { uri ->
+                        when (uri) {
+                            validMediaUri -> MediaStoreTrashHelper.MediaStoreUriStatus.TRASHED
+                            missingMediaUri -> MediaStoreTrashHelper.MediaStoreUriStatus.MISSING
+                            else -> MediaStoreTrashHelper.MediaStoreUriStatus.UNAVAILABLE
+                        }
+                    }
+                },
+            )
+
+            val candidate = engine.inspectDisasterRecoveryCandidate()
+            assertNotNull(candidate)
+            val candidateUuids = candidate!!.entries.map { it.uuidName }.toSet()
+            assertEquals(setOf("uuid-recover-private", "uuid-media-valid"), candidateUuids)
+
+            assertEquals(2, engine.recoverFromManifest())
+            assertNull(engine.inspectDisasterRecoveryCandidate())
+            assertEquals(3, database.voidTrashDao().getTrashedSnapshot().size)
+        }
 }

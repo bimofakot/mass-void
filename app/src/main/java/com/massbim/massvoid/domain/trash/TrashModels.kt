@@ -16,6 +16,7 @@ object TrashTierType {
 object TrashItemState {
     const val PENDING_TRASH: String = "PENDING_TRASH"
     const val TRASHED: String = "TRASHED"
+    const val PURGE_REQUIRES_CONSENT: String = "PURGE_REQUIRES_CONSENT"
 }
 
 enum class CleanupMode(val historyModeKey: String) {
