@@ -167,7 +167,7 @@ fun TrashScreen(
                 }
             }
 
-            if (disasterRecoveryCandidate != null && trashedItems.isEmpty()) {
+            if (disasterRecoveryCandidate != null) {
                 item(key = "trash_disaster_recovery") {
                     DisasterRecoveryBannerCard(
                         candidate = disasterRecoveryCandidate,
