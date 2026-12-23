@@ -13,12 +13,16 @@ import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import com.massbim.massvoid.domain.WhitelistMatcher
 import com.massbim.massvoid.domain.trash.TrashItemState
 import com.massbim.massvoid.domain.trash.TrashManifestJournalManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -249,5 +253,228 @@ class MediaSqueezerEngineTest {
         assertEquals(1200 to 1600, MediaSqueezerEngine.computeTargetDimensions(2400, 3200, 1600))
         assertEquals(1280 to 720, MediaSqueezerEngine.computeTargetDimensions(1280, 720, 2048))
         assertEquals(4000 to 3000, MediaSqueezerEngine.computeTargetDimensions(4000, 3000, null))
+    }
+
+    @Test
+    fun `png stays valid PNG with alpha transparency and skips when lossless output does not shrink`() = runTest {
+        val nowMs = 1_766_000_000_000L
+        val dcimDir = File(volumeRoot, "DCIM/PngTests").apply { assertTrue(mkdirs()) }
+
+        // Buat PNG 2000x2000 dengan kanal alpha (transparan di separuh kiri)
+        val alphaPng = File(dcimDir, "alpha_large.png")
+        val bmp = createDetailedBitmap(2000, 2000)
+        bmp.setHasAlpha(true)
+        for (y in 0 until 2000) {
+            for (x in 0 until 1000) {
+                bmp.setPixel(x, y, Color.TRANSPARENT)
+            }
+        }
+        FileOutputStream(alphaPng).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        assertTrue(alphaPng.length() >= MediaSqueezerEngine.MIN_CANDIDATE_BYTES)
+
+        val engine = MediaSqueezerEngine(
+            appContext = context,
+            voidTrashDao = database.voidTrashDao(),
+            cleanupHistoryDao = database.cleanupHistoryDao(),
+            preferencesRepository = preferencesRepository,
+            volumeRootsProvider = { listOf(volumeRoot) },
+            mediaScannerNotifier = {},
+            nowMsProvider = { nowMs },
+            sdkIntProvider = { 35 },
+        )
+
+        val session = engine.scanCandidates(volumeRoot, "Internal", emptySet())
+        val candidate = session.candidates.first { it.canonicalPath == WhitelistMatcher.toCanonicalPath(alphaPng) }
+
+        // 1. Preset MAX_SAVING (downscale ke 1600px) -> tetap ditulis sebagai PNG valid & alpha terjaga
+        val compressedSummary = engine.compressCandidates(
+            candidates = listOf(candidate),
+            preset = CompressionPreset.MAX_SAVING,
+            protectMotionAndHdr = true,
+            backupOriginalToTrash = false,
+        )
+        assertEquals(1, compressedSummary.compressedCount)
+        val header = alphaPng.inputStream().use { it.readNBytes(8) }
+        val expectedPngMagic = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        assertArrayEquals(expectedPngMagic, header)
+
+        val decoded = android.graphics.BitmapFactory.decodeFile(alphaPng.absolutePath)
+        assertEquals(0, Color.alpha(decoded.getPixel(0, 0)))
+        decoded.recycle()
+
+        // 2. Kompresi ulang pada PNG yang sudah optimal (HIGH_QUALITY, tanpa downscale) -> Skipped
+        val optimalSession = engine.scanCandidates(volumeRoot, "Internal", emptySet())
+        val optimalCandidate = optimalSession.candidates.first { it.canonicalPath == WhitelistMatcher.toCanonicalPath(alphaPng) }
+        val optimalBytesBefore = alphaPng.readBytes()
+        val skippedSummary = engine.compressCandidates(
+            candidates = listOf(optimalCandidate),
+            preset = CompressionPreset.HIGH_QUALITY,
+            protectMotionAndHdr = true,
+            backupOriginalToTrash = true,
+        )
+        assertEquals(0, skippedSummary.compressedCount)
+        assertEquals(1, skippedSummary.skippedOptimalCount)
+        assertArrayEquals(optimalBytesBefore, alphaPng.readBytes())
+    }
+
+    @Test
+    fun `backupOriginalToTrash false fails safely without deleting or overwriting unwritable source`() = runTest {
+        val nowMs = 1_766_000_000_000L
+        val dcimDir = File(volumeRoot, "DCIM/ReadOnly").apply { assertTrue(mkdirs()) }
+        val targetPng = File(dcimDir, "protected.png")
+        val bmp = createDetailedBitmap(2000, 2000)
+        FileOutputStream(targetPng).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+        val originalBytes = targetPng.readBytes()
+
+        val engine = MediaSqueezerEngine(
+            appContext = context,
+            voidTrashDao = database.voidTrashDao(),
+            cleanupHistoryDao = database.cleanupHistoryDao(),
+            preferencesRepository = preferencesRepository,
+            volumeRootsProvider = { listOf(volumeRoot) },
+            mediaScannerNotifier = {},
+            nowMsProvider = { nowMs },
+            sdkIntProvider = { 35 },
+            directWriteChecker = { false },
+        )
+
+        val candidate = engine.scanCandidates(volumeRoot, "Internal", emptySet()).candidates.single()
+        val summary = engine.compressCandidates(
+            candidates = listOf(candidate),
+            preset = CompressionPreset.MAX_SAVING,
+            protectMotionAndHdr = true,
+            backupOriginalToTrash = false,
+        )
+
+        assertEquals(0, summary.compressedCount)
+        assertEquals(1, summary.failedCount)
+        assertTrue(targetPng.isFile)
+        assertArrayEquals(originalBytes, targetPng.readBytes())
+    }
+
+    @Test
+    fun `compressCandidates rethrows CancellationException instead of swallowing it`() = runTest {
+        val nowMs = 1_766_000_000_000L
+        val dcimDir = File(volumeRoot, "DCIM/Cancel").apply { assertTrue(mkdirs()) }
+        val targetPng = File(dcimDir, "cancel_me.png")
+        val bmp = createDetailedBitmap(2000, 2000)
+        FileOutputStream(targetPng).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+
+        // VoidTrashDao melempar CancellationException saat upsert dipanggil di dalam compressSinglePhoto
+        val cancellingTrashDao = object : com.massbim.massvoid.data.local.dao.VoidTrashDao by database.voidTrashDao() {
+            override suspend fun upsert(item: com.massbim.massvoid.data.local.entity.VoidTrashEntity): Long {
+                throw CancellationException("Simulated user cancel inside compressSinglePhoto")
+            }
+        }
+
+        val engine = MediaSqueezerEngine(
+            appContext = context,
+            voidTrashDao = cancellingTrashDao,
+            cleanupHistoryDao = database.cleanupHistoryDao(),
+            preferencesRepository = preferencesRepository,
+            volumeRootsProvider = { listOf(volumeRoot) },
+            mediaScannerNotifier = {},
+            nowMsProvider = { nowMs },
+            sdkIntProvider = { 35 },
+        )
+
+        val candidate = engine.scanCandidates(volumeRoot, "Internal", emptySet()).candidates.single()
+        try {
+            engine.compressCandidates(
+                candidates = listOf(candidate),
+                preset = CompressionPreset.MAX_SAVING,
+                protectMotionAndHdr = true,
+                backupOriginalToTrash = true,
+            )
+            fail("Expected CancellationException to be rethrown")
+        } catch (_: CancellationException) {
+            // Expected
+        }
+        assertTrue(targetPng.isFile)
+        val tmpDir = File(context.cacheDir, MediaSqueezerEngine.SQUEEZER_TEMP_DIR_NAME)
+        assertTrue(tmpDir.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `scanCandidates skips dot-files and hidden dot-folders and cleans orphan squeezer_tmp`() = runTest {
+        val dcimDir = File(volumeRoot, "DCIM/Camera").apply { assertTrue(mkdirs()) }
+        val hiddenDir = File(volumeRoot, "DCIM/.secret_album").apply { assertTrue(mkdirs()) }
+
+        val visiblePng = File(dcimDir, "visible.png")
+        val dotFilePng = File(dcimDir, ".hidden_file.png")
+        val hiddenFolderPng = File(hiddenDir, "inside_hidden.png")
+        val bmp = createDetailedBitmap(1200, 1200)
+        for (file in listOf(visiblePng, dotFilePng, hiddenFolderPng)) {
+            FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            assertTrue(file.length() >= MediaSqueezerEngine.MIN_CANDIDATE_BYTES)
+        }
+        bmp.recycle()
+
+        val tempDir = File(context.cacheDir, MediaSqueezerEngine.SQUEEZER_TEMP_DIR_NAME).apply { assertTrue(mkdirs()) }
+        val orphanTempFile = File(tempDir, "sq_orphan.png").apply { writeText("stale") }
+
+        val engine = MediaSqueezerEngine(
+            appContext = context,
+            voidTrashDao = database.voidTrashDao(),
+            cleanupHistoryDao = database.cleanupHistoryDao(),
+            preferencesRepository = preferencesRepository,
+            volumeRootsProvider = { listOf(volumeRoot) },
+            mediaScannerNotifier = {},
+        )
+
+        val session = engine.scanCandidates(volumeRoot, "Internal", emptySet())
+        val paths = session.candidates.map { it.canonicalPath }.toSet()
+
+        assertFalse(orphanTempFile.exists())
+        assertTrue(WhitelistMatcher.toCanonicalPath(visiblePng) in paths)
+        assertFalse(WhitelistMatcher.toCanonicalPath(dotFilePng) in paths)
+        assertFalse(WhitelistMatcher.toCanonicalPath(hiddenFolderPng) in paths)
+    }
+
+    @Test
+    fun `rejects unmatched volume root without silently falling back to internal storage trash`() = runTest {
+        val nowMs = 1_766_000_000_000L
+        val externalOtgRoot = tempFolder.newFolder("usb_otg_root")
+        val otgDir = File(externalOtgRoot, "DCIM").apply { assertTrue(mkdirs()) }
+        val otgPhoto = File(otgDir, "otg_photo.png")
+        val bmp = createDetailedBitmap(2000, 2000)
+        FileOutputStream(otgPhoto).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bmp.recycle()
+
+        assertNull(
+            MediaSqueezerEngine.resolveExactVolumeRootForPath(
+                rawPath = otgPhoto.canonicalPath,
+                availableVolumeRoots = listOf(volumeRoot),
+            ),
+        )
+
+        val engine = MediaSqueezerEngine(
+            appContext = context,
+            voidTrashDao = database.voidTrashDao(),
+            cleanupHistoryDao = database.cleanupHistoryDao(),
+            preferencesRepository = preferencesRepository,
+            volumeRootsProvider = { listOf(volumeRoot) }, // OTG root tidak ada di daftar volume
+            mediaScannerNotifier = {},
+            nowMsProvider = { nowMs },
+            sdkIntProvider = { 35 },
+        )
+
+        val otgCandidate = engine.scanCandidates(externalOtgRoot, "USB OTG", emptySet()).candidates.single()
+        val summary = engine.compressCandidates(
+            candidates = listOf(otgCandidate),
+            preset = CompressionPreset.MAX_SAVING,
+            protectMotionAndHdr = true,
+            backupOriginalToTrash = true,
+        )
+
+        assertEquals(0, summary.compressedCount)
+        assertEquals(0, summary.backedUpToTrashCount)
+        assertEquals(1, summary.failedCount)
+        assertTrue(otgPhoto.isFile)
+        assertFalse(File(volumeRoot, TrashManifestJournalManager.TRASH_DIR_NAME).exists())
+        assertTrue(database.voidTrashDao().getTrashedSnapshot().isEmpty())
     }
 }
