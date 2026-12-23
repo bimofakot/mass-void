@@ -87,7 +87,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - `PhotoMetadataProtector.kt`: perbaiki rasio Gainmap Ultra HDR pada foto rotasi 90°/270°.
   - `MessengerCleanerAnalyzer.kt`: jangan centang default media pribadi non-cache & perbaiki pencocokan folder `.contains("files")`.
 
-- [ ] **v0.9.9 — Keamanan Sampah, Journal, SAF & Auto-Purge**
+- [x] **v0.9.9 — Keamanan Sampah, Journal, SAF & Auto-Purge**
   - `HybridTrashEngine.kt` & `TrashPurgeWorker.kt`: tangani batas auto-purge `MEDIASTORE` Android 11+, perbarui widget setelah purge, bedakan error permanen vs *retry*, rollback fisik + hapus `PENDING_TRASH` jika update DB gagal, & perbaiki fallback lintas-volume.
   - `TrashManifestJournalManager.kt` & `HybridTrashEngine.kt`: validasi *path traversal* `.trash_manifest.json` & perbaiki `inspectDisasterRecoveryCandidate` (hapus blokir `existingCount > 0`, filter kedaluwarsa, cek eksistensi URI).
   - `SafUriResolver.kt`: normalisasi `canonicalPath` & dukung provider selain `externalstorage`.

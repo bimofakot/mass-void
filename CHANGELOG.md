@@ -2,6 +2,19 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.9] - 2026-12-23
+
+### Fixed
+- **Keamanan Sampah, Rollback 2-Phase, & Auto-Purge (`HybridTrashEngine.kt`, `MediaStoreTrashHelper.kt`, `TrashPurgeWorker.kt`, `TrashModels.kt`, `VoidTrashDao.kt`):**
+  - Menangani `SecurityException` / `RecoverableSecurityException` saat auto-purge `MEDIASTORE` di Android 11+ tanpa `MANAGE_EXTERNAL_STORAGE` dengan menandai item ke status `PURGE_REQUIRES_CONSENT` (tetap tampil di tab Sampah untuk penghapusan manual berbasis consent tanpa memicu *retry* latar belakang berulang atau menumpuk diam-diam, sembari tetap membersihkan item `PRIVATE_TRASH` lain).
+  - Memperbarui widget Glance (`MassVoidWidgetUpdater.notifyStorageChanged`) dari `TrashPurgeWorker` setelah `purgeExpiredItems()` membebaskan ruang serta membedakan error permanen (`Result.failure()`) vs transien (`Result.retry()` hingga batas percobaan).
+  - Menambahkan rollback fisik memindahkan berkas kembali ke `originalPath` dan menghapus baris `PENDING_TRASH` apabila `voidTrashDao.updateState(insertedId, TRASHED) <= 0` pada `moveItemToPrivateTrashTwoPhase`.
+  - Menghapus fallback diam-diam ke penyimpanan internal (`firstOrNull()`) dan folder induk di `resolveVolumeRootForPath` / `HybridTrashEngine` sehingga file lintas volume tidak pernah disalin keliru ke memori internal.
+  - Memperbaiki `inspectDisasterRecoveryCandidate()` dan `TrashScreen.kt` agar tetap mendeteksi entri `.trash_manifest.json` baru walau database tidak kosong (`existingCount > 0`), menyaring entri kedaluwarsa (`expiresAtEpochMs`), dan memverifikasi status URI `MEDIASTORE` pasca-reinstall.
+- **Anti-*Path Traversal* Manifest & SAF (`TrashManifestJournalManager.kt`, `SafUriResolver.kt`, `PathSecurityGuards.kt`):**
+  - Memvalidasi entri `.trash_manifest.json` pada `readManifest()`, `discoverRecoverableEntries()`, `recoverFromManifest()`, `restoreTrashItems()`, dan `permanentlyDeleteTrashItems()` (`trashPath` harus berada tepat di dalam `<volumeRoot>/.massvoid_trash/` atau URI `content://media/` valid; `originalPath` menolak `..`, `\u0000`, serta jalur privat `/data/data/`, `/data/user/`, `/data/user_de/`).
+  - Menormalkan path `raw:` dan `File(volumeRoot, relativePath)` di `SafUriResolver` memakai `canonicalPath` dengan batas root volume ketat, memperluas dukungan SAF untuk `com.android.providers.downloads.documents` dan provider lokal OEM yang aman, serta mengembalikan kode error terstruktur (`SafResolutionError`) tanpa *crash* untuk provider cloud/tak didukung.
+
 ## [0.9.8] - 2026-12-23
 
 ### Fixed
