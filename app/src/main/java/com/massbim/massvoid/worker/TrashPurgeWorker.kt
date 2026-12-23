@@ -1,6 +1,10 @@
 package com.massbim.massvoid.worker
 
 import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatatypeMismatchException
+import android.database.sqlite.SQLiteMisuseException
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -10,6 +14,8 @@ import com.massbim.massvoid.core.util.suspendRunCatching
 import com.massbim.massvoid.data.local.MassVoidDatabase
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import com.massbim.massvoid.domain.trash.HybridTrashEngine
+import com.massbim.massvoid.widget.MassVoidWidgetUpdater
+import kotlinx.serialization.SerializationException
 import java.util.concurrent.TimeUnit
 
 class TrashPurgeWorker(
@@ -28,10 +34,46 @@ class TrashPurgeWorker(
                 preferencesRepository = preferencesRepo,
             )
             val _ = engine.cleanupOrphanedEntries()
-            val _ = engine.purgeExpiredItems()
+            val purgedCount = engine.purgeExpiredItems()
+            if (purgedCount > 0) {
+                MassVoidWidgetUpdater.notifyStorageChanged(applicationContext)
+            }
             Result.success()
-        }.getOrElse {
-            Result.retry()
+        }.getOrElse { throwable ->
+            classifyFailureResult(throwable, runAttemptCount)
+        }
+    }
+
+    companion object {
+        internal const val MAX_TRANSIENT_RETRIES: Int = 3
+
+        internal fun classifyFailureResult(
+            throwable: Throwable,
+            runAttemptCount: Int,
+        ): Result {
+            if (isPermanentFailure(throwable)) {
+                return Result.failure()
+            }
+            return if (runAttemptCount >= MAX_TRANSIENT_RETRIES) {
+                Result.failure()
+            } else {
+                Result.retry()
+            }
+        }
+
+        private fun isPermanentFailure(throwable: Throwable): Boolean {
+            return when (throwable) {
+                is SecurityException,
+                is IllegalArgumentException,
+                is IllegalStateException,
+                is UnsupportedOperationException,
+                is SerializationException,
+                is SQLiteConstraintException,
+                is SQLiteDatabaseCorruptException,
+                is SQLiteDatatypeMismatchException,
+                is SQLiteMisuseException -> true
+                else -> false
+            }
         }
     }
 }
