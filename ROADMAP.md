@@ -62,7 +62,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
 
 ---
 
-### Fase 4: Ekosistem Android & Rilis Final
+### Fase 4: Ekosistem Android, Integrasi Core & Perapihan
 
 - [x] **v0.9.0 — Widget Glance, *Shortcuts*, & Status Sistem** *(+ patch `v0.9.1–v0.9.2`)*
   - Home Screen Widget **Jetpack Glance `1.2.0`** responsif (`SizeMode.Responsive`, murni vektor/teks patuh batas memori Android 17).
@@ -70,6 +70,51 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Perbaikan pembaruan UI/Switch tertahan pada *Navigation 3* dengan memindahkan koleksi `StateFlow` ke dalam cakupan `NavEntry` (`v0.9.1`).
   - Optimasi *motion* & performa UI (`MotionScheme.standard()`, *drag* kartu *Swipe Declutter* fase *layer*, shimmer & progres fase *draw*, hapus *alpha layer* treemap berlebih, & thumbnail daftar tanpa *crossfade*) (`v0.9.2`).
 
-- [ ] **v1.0.0 — Bug Report, *Crash Catcher*, & Rilis Stabil**
-  - **Laporkan Bug / Masukan** ke `report.massbim.my.id` (`app_id = "mass_void"`, max 3 screenshot, *Locked ON*, `PathSanitizer`, cooldown 5 menit) & *Local Crash Catcher*.
-  - Halaman *Tentang & Privasi*, `fastlane` metadata (`id-ID`/`en-US`), audit akhir TalkBack/performa, & `README.md` ber-GIF demo.
+- [x] **v0.9.3–v0.9.7 — Hardening CI, Laporan Bug Online & Polish UI**
+  - Upgrade `android-core:v0.5.1` (`:core-common`, `:core-network`, `:core-ui`, `:core-update`), hardening `release.yml` (JDK 21 runner, Job Summary kustom, `SHA-256` & `versionTag` prefix `v`), serta pengecualian Dependabot (`v0.9.3`).
+  - Pembersihan warning Kotlin/Compose, penghapusan fitur Backup JSON manual, Ganti Ikon Aplikasi, & `MinSdkUnsupportedScreen` (`v0.9.4`).
+  - Migrasi `UpdateAvailableSheet` (`:core-ui`) dan fitur **Kirim Laporan Bug** online ke `report.massbim.my.id` (`BugReportSheet` + fallback email + log `CrashRecoveryManager`) (`v0.9.5`).
+  - Perampingan onboarding & Beranda, perbaikan *double padding* `WindowInsets.safeDrawing` (`v0.9.6`).
+  - Ekstraksi string UI ke `strings.xml`, pelonggaran `maxLines = 1` / `heightIn(min = 48.dp)`, & tata letak adaptif `sw >= 600dp` (`v0.9.7`).
+
+---
+
+### Fase 5: Stabilisasi Audit Sapu Jagat & Rilis Stabil
+
+- [x] **v0.9.8 — Keamanan File, Kompresi & Messenger**
+  - `MediaSqueezerEngine.kt`: samakan ekstensi & format `.png` (cegah JPEG korup/hilang transparansi), cek izin/`MediaStore` saat `backupOriginalToTrash = false`, tolak fallback lintas-volume ke internal, lempar ulang `CancellationException`, lewati dot-file & bersihkan `squeezer_tmp`.
+  - `FileSafeguards.kt`: cegah *symbolic link* traversal pada `safeDeleteRecursively` & `moveDirectoryCrossPartition`.
+  - `PhotoMetadataProtector.kt`: perbaiki rasio Gainmap Ultra HDR pada foto rotasi 90°/270°.
+  - `MessengerCleanerAnalyzer.kt`: jangan centang default media pribadi non-cache & perbaiki pencocokan folder `.contains("files")`.
+
+- [ ] **v0.9.9 — Keamanan Sampah, Journal, SAF & Auto-Purge**
+  - `HybridTrashEngine.kt` & `TrashPurgeWorker.kt`: tangani batas auto-purge `MEDIASTORE` Android 11+, perbarui widget setelah purge, bedakan error permanen vs *retry*, rollback fisik + hapus `PENDING_TRASH` jika update DB gagal, & perbaiki fallback lintas-volume.
+  - `TrashManifestJournalManager.kt` & `HybridTrashEngine.kt`: validasi *path traversal* `.trash_manifest.json` & perbaiki `inspectDisasterRecoveryCandidate` (hapus blokir `existingCount > 0`, filter kedaluwarsa, cek eksistensi URI).
+  - `SafUriResolver.kt`: normalisasi `canonicalPath` & dukung provider selain `externalstorage`.
+
+- [ ] **v0.9.10 — Kontrol Scan, Mutex, FGS, Update & Storage**
+  - Kontrol Batal/`BackHandler`, reset `scanMutex`, `NonCancellable`, `stopSelf()` + `onTimeout()` `ScanForegroundService`.
+  - Jangan timpa `_exploreUiState` ke `Scanning` sebelum kunci mutex didapat (`MainViewModel` & `V07ToolsDelegate`).
+  - Perbaikan update HTTP 304 lokal (`AppUpdateCoordinator`), cegah re-trigger `LaunchedEffect(verifiedApkFile)` saat rotasi (`AppUpdateDialog`), & cek `savedInstanceState == null` untuk shortcut (`MainActivity`).
+  - Filter akurat `StorageVolumeDetector`, formatter SI konsisten, & `try-catch ActivityNotFoundException`.
+
+- [ ] **v0.9.11 — Izin, Anti-Blokir Bank, Shizuku, Worker & Pengaturan**
+  - `disableSelf()` otomatis Aksesibilitas, deep-link OEM + *rationale*, 4-state Shizuku + `<queries>`, `Dynamic Color` API-aware, & bagian *Tentang* standar.
+  - `AuditReminderWorker`: cek `daysSince < intervalDays` & jangan reset *initial delay* `UPDATE` tiap *cold start*.
+  - Cache Cleaner: cegah *refresh* bertumpuk (`LifecycleResumeEffect`), 2× *back* aksesibilitas, pisahkan `AlreadyClearedOrDisabled`, cek live Shizuku, perbaiki `onGuidedFinish`, & hapus hardcode `/storage/emulated/0`.
+  - Kecualikan `datastore/massvoid_preferences.preferences_pb` dari `backup_rules.xml` & `data_extraction_rules.xml`.
+  - `BugReportSheet` (`.imePadding()` + `verticalScroll`) & fallback `POST_NOTIFICATIONS` permanen di `SystemStatusInspector`.
+
+- [ ] **v0.9.12 — Performa Scan, ETA Jujur, SAF & App/APK**
+  - Kurangi syscall walker, cegah scan ganda `ALL`, batch Room, ETA jujur, persistensi SAF SD Card, & perketat `CorpseFinderAnalyzer`.
+  - `AppControlAnalyzer` & `CacheStatsReader`: gunakan `appInfo.storageUuid` & batasi konkurensi IPC.
+  - `ApkExtractor`: beri ekstensi `.apks` hanya jika >1 split benar-benar terbaca.
+  - `SimilarPhotoFinder` (simpan sharpness di cache + `ensureActive()` + *prune* DB), `SwipeDeclutterScanner` (potong sebelum decode), & pindahkan I/O shortcut/`resolveDisplayName` ke `Dispatchers.IO`.
+
+- [ ] **v0.9.13 — Navigasi, Kontras WCAG, Bahasa, State & Polish**
+  - Perombakan 4 navbar, alur 2 tahap (*Pindai → Tinjau & Bersihkan*), anti-template visual, & Kamus Bahasa Kanonik.
+  - Naikkan kontras `LightSecondary` (`Color.kt`) & simpan state alat Jelajah/dialog (`SavedStateHandle` / `rememberSaveable`).
+  - `SafeMediaPreviewBottomSheet`: `prepareAsync()`, `AudioFocus`, `OnErrorListener`, & jeda saat `ON_STOP`.
+  - `.heightIn(min = 48.dp)`, touch target widget, penggabungan fokus TalkBack, `tnum`, symlink + `BackHandler` di `InAppFolderPickerSheet`, sinkronisasi `localeFilters`, string hardcoded, audit font `Type.kt`, & `widget_loading_placeholder.xml`.
+
+- [ ] **v0.9.14 — Test Suite, Dead Code & Uji Perangkat Fisik
