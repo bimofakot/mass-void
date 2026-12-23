@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.massbim.massvoid.R
@@ -50,6 +51,9 @@ class HybridTrashEngine(
     private val sdkIntProvider: () -> Int = { Build.VERSION.SDK_INT },
     private val mediaStoreStatusProvider: (List<Uri>) -> Map<Uri, MediaStoreTrashHelper.MediaStoreUriStatus> = { uris ->
         MediaStoreTrashHelper.queryDetailedMediaStoreStates(appContext, uris)
+    },
+    private val mediaStoreDirectDeleter: (Uri) -> MediaStoreTrashHelper.DirectDeleteResult = { uri ->
+        MediaStoreTrashHelper.deleteMediaStoreUriWithStatus(appContext, uri)
     },
 ) {
 
@@ -578,7 +582,7 @@ class HybridTrashEngine(
         val resolvedRoot = TrashManifestJournalManager.resolveVolumeRootForPath(
             rawPath = item.canonicalPath,
             availableVolumeRoots = volumeRoots,
-        ) ?: sourceFile.parentFile ?: return PrivateTrashMoveResult.Failed
+        ) ?: return PrivateTrashMoveResult.Failed
 
         val trashDir = TrashManifestJournalManager.ensureTrashDirectoryReady(resolvedRoot)
             ?: return PrivateTrashMoveResult.Failed
@@ -628,6 +632,13 @@ class HybridTrashEngine(
         // Phase 3: Commit state -> TRASHED
         val updatedRows = voidTrashDao.updateState(insertedId, TrashItemState.TRASHED)
         if (updatedRows <= 0) {
+            if (destFile.exists()) {
+                val rolledBack = FileSafeguards.safeMoveFileOrDirectory(destFile, sourceFile)
+                if (!rolledBack) {
+                    Log.w(TAG, "Rollback fisik gagal untuk $uuidName")
+                }
+            }
+            val _ = voidTrashDao.deleteById(insertedId)
             return PrivateTrashMoveResult.Failed
         }
         return PrivateTrashMoveResult.Success(item.diskBytes)
@@ -648,6 +659,10 @@ class HybridTrashEngine(
         val roots = volumeRootsProvider()
 
         for (entity in items) {
+            if (!TrashManifestJournalManager.isValidEntityForRoots(entity, roots)) {
+                failed++
+                continue
+            }
             if (entity.tierType == TrashTierType.MEDIASTORE) {
                 val parsedUri = runCatching { Uri.parse(entity.trashPath) }.getOrNull()
                 if (parsedUri != null) {
@@ -765,6 +780,10 @@ class HybridTrashEngine(
         val roots = volumeRootsProvider()
 
         for (entity in items) {
+            if (!TrashManifestJournalManager.isValidEntityForRoots(entity, roots)) {
+                failed++
+                continue
+            }
             if (entity.tierType == TrashTierType.MEDIASTORE) {
                 val uri = runCatching { Uri.parse(entity.trashPath) }.getOrNull()
                 if (uri != null) {
@@ -865,13 +884,15 @@ class HybridTrashEngine(
             }
         }
 
-        val trashedEntries = voidTrashDao.getTrashedSnapshot()
+        val activeTrashEntries = voidTrashDao.getAllSnapshot().filter {
+            it.state == TrashItemState.TRASHED || it.state == TrashItemState.PURGE_REQUIRES_CONSENT
+        }
         val mediaUrisToCheck = mutableListOf<Pair<VoidTrashEntity, Uri>>()
 
-        for (entry in trashedEntries) {
+        for (entry in activeTrashEntries) {
             when (entry.tierType) {
                 TrashTierType.PRIVATE_TRASH -> {
-                    if (!File(entry.trashPath).exists()) {
+                    if (entry.state == TrashItemState.TRASHED && !File(entry.trashPath).exists()) {
                         val _ = voidTrashDao.deleteById(entry.id)
                         removedCount++
                     }
@@ -879,7 +900,7 @@ class HybridTrashEngine(
 
                 TrashTierType.MEDIASTORE -> {
                     val uri = runCatching { Uri.parse(entry.trashPath) }.getOrNull()
-                    if (uri == null) {
+                    if (uri == null || !TrashManifestJournalManager.isValidMediaStoreContentUri(entry.trashPath)) {
                         val _ = voidTrashDao.deleteById(entityId(entry))
                         removedCount++
                     } else {
@@ -913,10 +934,21 @@ class HybridTrashEngine(
     private fun entityId(entry: VoidTrashEntity): Long = entry.id
 
     suspend fun inspectDisasterRecoveryCandidate(): DisasterRecoveryCandidate? = withContext(Dispatchers.IO) {
-        val existingCount = voidTrashDao.getAllSnapshot().size
-        if (existingCount > 0) return@withContext null
+        val nowMs = nowMsProvider()
+        val roots = volumeRootsProvider()
+        val existingEntries = voidTrashDao.getAllSnapshot()
+        val existingUuids = existingEntries.map { it.uuidName }.toSet()
+        val existingTrashPaths = existingEntries.map { it.trashPath }.toSet()
 
-        val recoverable = TrashManifestJournalManager.discoverRecoverableEntries(volumeRootsProvider())
+        val discovered = TrashManifestJournalManager.discoverRecoverableEntries(
+            volumeRoots = roots,
+            nowEpochMs = nowMs,
+        ).filter { entry ->
+            entry.uuidName !in existingUuids && entry.trashPath !in existingTrashPaths
+        }
+        if (discovered.isEmpty()) return@withContext null
+
+        val recoverable = filterAccessibleRecoverableEntries(discovered)
         if (recoverable.isEmpty()) return@withContext null
 
         val totalBytes = recoverable.sumOf { entry ->
@@ -934,19 +966,55 @@ class HybridTrashEngine(
         )
     }
 
+    private fun filterAccessibleRecoverableEntries(
+        entries: List<TrashManifestEntry>,
+    ): List<TrashManifestEntry> {
+        val mediaUris = entries
+            .filter { it.tierType == TrashTierType.MEDIASTORE }
+            .mapNotNull { entry -> runCatching { Uri.parse(entry.trashPath) }.getOrNull() }
+            .distinct()
+
+        val mediaStatuses = if (mediaUris.isNotEmpty() && sdkIntProvider() >= Build.VERSION_CODES.R) {
+            mediaStoreStatusProvider(mediaUris)
+        } else {
+            emptyMap()
+        }
+
+        return entries.filter { entry ->
+            when (entry.tierType) {
+                TrashTierType.PRIVATE_TRASH -> true
+                TrashTierType.MEDIASTORE -> {
+                    val uri = runCatching { Uri.parse(entry.trashPath) }.getOrNull() ?: return@filter false
+                    mediaStatuses[uri] == MediaStoreTrashHelper.MediaStoreUriStatus.TRASHED
+                }
+                else -> false
+            }
+        }
+    }
+
     suspend fun recoverFromManifest(): Int = withContext(Dispatchers.IO) {
         val candidate = inspectDisasterRecoveryCandidate() ?: return@withContext 0
+        val roots = volumeRootsProvider()
         var importedCount = 0
         for (entry in candidate.entries) {
-            val id = voidTrashDao.upsert(entry.toEntity())
+            val entity = entry.toEntity()
+            if (!TrashManifestJournalManager.isValidEntityForRoots(entity, roots)) continue
+            val id = voidTrashDao.upsert(entity)
             if (id > 0L) {
                 importedCount++
             }
         }
         if (importedCount > 0) {
-            syncManifestsAcrossVolumes(volumeRootsProvider())
+            syncManifestsAcrossVolumes(roots)
         }
         importedCount
+    }
+
+    private enum class SinglePurgeResult {
+        DELETED,
+        CONSENT_REQUIRED,
+        ORPHAN_REMOVED,
+        SKIPPED_TRANSIENT,
     }
 
     suspend fun purgeExpiredItems(): Int = withContext(Dispatchers.IO) {
@@ -955,33 +1023,38 @@ class HybridTrashEngine(
         if (expired.isEmpty()) return@withContext 0
 
         var purgedCount = 0
+        var consentRequiredCount = 0
         var reclaimedBytes = 0L
         val scannedPaths = mutableListOf<String>()
 
         for (entity in expired) {
-            val removed = when (entity.tierType) {
-                TrashTierType.PRIVATE_TRASH -> {
-                    val file = File(entity.trashPath)
-                    if (!file.exists()) true else FileSafeguards.safeDeleteRecursively(file)
+            when (purgeSingleExpiredEntity(entity)) {
+                SinglePurgeResult.DELETED -> {
+                    val _ = voidTrashDao.deleteById(entity.id)
+                    purgedCount++
+                    reclaimedBytes += entity.diskBlocksBytes
+                    scannedPaths += entity.originalPath
                 }
 
-                TrashTierType.MEDIASTORE -> {
-                    val uri = runCatching { Uri.parse(entity.trashPath) }.getOrNull()
-                    if (uri == null) true else MediaStoreTrashHelper.deleteMediaStoreUriDirectly(appContext, uri)
+                SinglePurgeResult.CONSENT_REQUIRED -> {
+                    val _ = voidTrashDao.updateState(entity.id, TrashItemState.PURGE_REQUIRES_CONSENT)
+                    consentRequiredCount++
+                    Log.w(TAG, "Auto-purge MediaStore butuh persetujuan pengguna untuk ${entity.uuidName}")
                 }
 
-                else -> true
-            }
-            if (removed) {
-                val _ = voidTrashDao.deleteById(entity.id)
-                purgedCount++
-                reclaimedBytes += entity.diskBlocksBytes
-                scannedPaths += entity.originalPath
+                SinglePurgeResult.ORPHAN_REMOVED -> {
+                    val _ = voidTrashDao.deleteById(entity.id)
+                    consentRequiredCount++
+                }
+
+                SinglePurgeResult.SKIPPED_TRANSIENT -> Unit
             }
         }
 
-        if (purgedCount > 0) {
+        if (purgedCount > 0 || consentRequiredCount > 0) {
             syncManifestsAcrossVolumes(volumeRootsProvider())
+        }
+        if (purgedCount > 0) {
             mediaScannerNotifier(scannedPaths)
             val _ = cleanupHistoryDao.insert(
                 CleanupHistoryEntity(
@@ -995,6 +1068,51 @@ class HybridTrashEngine(
             )
         }
         purgedCount
+    }
+
+    private fun purgeSingleExpiredEntity(entity: VoidTrashEntity): SinglePurgeResult {
+        return when (entity.tierType) {
+            TrashTierType.PRIVATE_TRASH -> {
+                val file = File(entity.trashPath)
+                if (!file.exists()) {
+                    SinglePurgeResult.DELETED
+                } else if (FileSafeguards.safeDeleteRecursively(file)) {
+                    SinglePurgeResult.DELETED
+                } else {
+                    SinglePurgeResult.SKIPPED_TRANSIENT
+                }
+            }
+
+            TrashTierType.MEDIASTORE -> purgeExpiredMediaStoreEntity(entity)
+
+            else -> SinglePurgeResult.DELETED
+        }
+    }
+
+    private fun purgeExpiredMediaStoreEntity(entity: VoidTrashEntity): SinglePurgeResult {
+        if (!TrashManifestJournalManager.isValidMediaStoreContentUri(entity.trashPath)) {
+            return SinglePurgeResult.ORPHAN_REMOVED
+        }
+        val uri = runCatching { Uri.parse(entity.trashPath) }.getOrNull()
+            ?: return SinglePurgeResult.ORPHAN_REMOVED
+        return when (mediaStoreDirectDeleter(uri)) {
+            MediaStoreTrashHelper.DirectDeleteResult.DELETED -> SinglePurgeResult.DELETED
+            MediaStoreTrashHelper.DirectDeleteResult.CONSENT_REQUIRED -> SinglePurgeResult.CONSENT_REQUIRED
+            MediaStoreTrashHelper.DirectDeleteResult.FAILED -> {
+                val status = if (sdkIntProvider() >= Build.VERSION_CODES.R) {
+                    mediaStoreStatusProvider(listOf(uri))[uri]
+                } else {
+                    null
+                }
+                if (status == MediaStoreTrashHelper.MediaStoreUriStatus.MISSING ||
+                    status == MediaStoreTrashHelper.MediaStoreUriStatus.ACTIVE_NOT_TRASHED
+                ) {
+                    SinglePurgeResult.ORPHAN_REMOVED
+                } else {
+                    SinglePurgeResult.SKIPPED_TRANSIENT
+                }
+            }
+        }
     }
 
     suspend fun syncManifestsAcrossVolumes(
@@ -1104,6 +1222,7 @@ class HybridTrashEngine(
     }
 
     companion object {
+        private const val TAG: String = "HybridTrashEngine"
         private const val CLEANUP_CHANNEL_ID: String = "massvoid_cleanup_summary"
         private const val CLEANUP_NOTIFICATION_ID: Int = 3006
 

@@ -12,7 +12,10 @@ interface VoidTrashDao {
     @Query("SELECT * FROM void_trash ORDER BY trashedAtEpochMs DESC")
     fun observeAll(): Flow<List<VoidTrashEntity>>
 
-    @Query("SELECT * FROM void_trash WHERE state = 'TRASHED' ORDER BY trashedAtEpochMs DESC")
+    @Query(
+        "SELECT * FROM void_trash WHERE state IN ('TRASHED', 'PURGE_REQUIRES_CONSENT') " +
+            "ORDER BY trashedAtEpochMs DESC",
+    )
     fun observeTrashed(): Flow<List<VoidTrashEntity>>
 
     @Query("SELECT * FROM void_trash ORDER BY trashedAtEpochMs DESC")
