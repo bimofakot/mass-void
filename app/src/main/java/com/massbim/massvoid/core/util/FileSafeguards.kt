@@ -1,8 +1,11 @@
 package com.massbim.massvoid.core.util
 
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.file.Files
 
 /**
  * Pembungkus aman operasi File standar agar setiap nilai balik Boolean
@@ -12,7 +15,27 @@ object FileSafeguards {
 
     private const val COPY_BUFFER_SIZE = 64 * 1024
 
+    /**
+     * Memeriksa apakah [file] merupakan symbolic link tanpa mengikuti target tautan.
+     * Menggunakan NIO [Files.isSymbolicLink] (native API 26+ & JVM) dengan fallback [Os.lstat].
+     */
+    fun isSymbolicLink(file: File): Boolean {
+        val nioResult = runCatching {
+            Files.isSymbolicLink(file.toPath())
+        }.getOrNull()
+        if (nioResult != null) {
+            return nioResult
+        }
+        return runCatching {
+            val lstat = Os.lstat(file.absolutePath)
+            OsConstants.S_ISLNK(lstat.st_mode)
+        }.getOrDefault(false)
+    }
+
     fun ensureDirectoryExists(directory: File): Boolean {
+        if (isSymbolicLink(directory)) {
+            return false
+        }
         if (directory.exists()) {
             return directory.isDirectory
         }
@@ -25,6 +48,9 @@ object FileSafeguards {
     }
 
     fun safeCreateNewFile(target: File): Boolean {
+        if (isSymbolicLink(target)) {
+            return false
+        }
         if (target.exists()) {
             return target.isFile
         }
@@ -37,7 +63,7 @@ object FileSafeguards {
     }
 
     fun safeDelete(target: File): Boolean {
-        if (!target.exists()) {
+        if (!isSymbolicLink(target) && !target.exists()) {
             return false
         }
         val deleted: Boolean = target.delete()
@@ -45,7 +71,7 @@ object FileSafeguards {
     }
 
     fun safeRename(source: File, destination: File): Boolean {
-        if (!source.exists()) {
+        if (isSymbolicLink(source) || !source.exists()) {
             return false
         }
         val parent = destination.parentFile
@@ -61,11 +87,17 @@ object FileSafeguards {
     }
 
     fun safeDeleteRecursively(target: File): Boolean {
+        // Jika target adalah symbolic link (valid atau broken), hapus tautannya saja
+        // tanpa pernah menelusuri atau menghapus isi folder target di luar subtree.
+        if (isSymbolicLink(target)) {
+            val linkDeleted: Boolean = target.delete()
+            return linkDeleted
+        }
         if (!target.exists()) {
             return false
         }
         if (target.isDirectory) {
-            val children = target.listFiles() ?: emptyArray()
+            val children = target.listFiles() ?: return false
             for (child in children) {
                 val childDeleted: Boolean = safeDeleteRecursively(child)
                 if (!childDeleted) {
@@ -83,15 +115,15 @@ object FileSafeguards {
      * melakukan salin + verifikasi ukuran eksak lalu menghapus sumber via safeDelete.
      */
     fun safeMoveFileOrDirectory(source: File, destination: File): Boolean {
-        if (!source.exists()) return false
+        if (isSymbolicLink(source) || !source.exists()) return false
         val parent = destination.parentFile
         if (parent != null && !ensureDirectoryExists(parent)) {
             return false
         }
-        if (!destination.exists() && safeRenameTo(source, destination)) {
+        if (!destination.exists() && !isSymbolicLink(destination) && safeRenameTo(source, destination)) {
             return true
         }
-        if (destination.exists()) {
+        if (destination.exists() || isSymbolicLink(destination)) {
             return false
         }
         return if (source.isDirectory) {
@@ -115,10 +147,15 @@ object FileSafeguards {
         return true
     }
 
-    private fun moveDirectoryCrossPartition(source: File, destination: File): Boolean {
+    internal fun moveDirectoryCrossPartition(source: File, destination: File): Boolean {
+        if (isSymbolicLink(source)) return false
         if (!ensureDirectoryExists(destination)) return false
         val children = source.listFiles() ?: return false
         for (child in children) {
+            if (isSymbolicLink(child)) {
+                val _ = safeDeleteRecursively(destination)
+                return false
+            }
             val childDest = File(destination, child.name)
             val ok = if (child.isDirectory) {
                 moveDirectoryCrossPartition(child, childDest)
@@ -139,7 +176,7 @@ object FileSafeguards {
     }
 
     fun safeCopyAndVerify(source: File, destination: File): Boolean {
-        if (!source.isFile) return false
+        if (isSymbolicLink(source) || !source.isFile) return false
         val parent = destination.parentFile
         if (parent != null && !ensureDirectoryExists(parent)) {
             return false
