@@ -1,6 +1,7 @@
 package com.massbim.massvoid.ui.screens.settings
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -97,8 +98,12 @@ fun SystemStatusScreen(
                 SystemStatusInspector.openAppDetailsSettings(context)
             SystemCheckAction.REQUEST_NOTIFICATIONS -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    true
+                    try {
+                        notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        SystemStatusInspector.openNotificationSettings(context)
+                    }
                 } else {
                     SystemStatusInspector.openNotificationSettings(context)
                 }
