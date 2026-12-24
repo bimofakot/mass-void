@@ -1,5 +1,7 @@
 package com.massbim.massvoid.core.util
 
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -104,17 +106,110 @@ object OemBatteryDetector {
         )
     }
 
-    fun buildBatterySettingsIntent(context: Context): Intent {
+    fun buildBatterySettingsIntents(context: Context): List<Intent> {
+        val pkg = context.packageName
+        val oem = detectOemFamily()
         val appDetailsIntent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:${context.packageName}"),
+            Uri.fromParts("package", pkg, null),
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val ignoreOptIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-        if (appDetailsIntent.resolveActivity(context.packageManager) != null) {
-            return appDetailsIntent
+        return buildList {
+            when (oem) {
+                OemRomFamily.XIAOMI_HYPEROS -> {
+                    add(
+                        componentIntent(
+                            "com.miui.powerkeeper",
+                            "com.miui.powerkeeper.ui.HiddenAppsConfigActivity",
+                        ).putExtra("package_name", pkg)
+                            .putExtra("package_label", "Mass Void"),
+                    )
+                    add(
+                        componentIntent(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                        ),
+                    )
+                }
+                OemRomFamily.SAMSUNG_ONEUI -> {
+                    add(appDetailsIntent)
+                    add(
+                        componentIntent(
+                            "com.samsung.android.lool",
+                            "com.samsung.android.sm.battery.ui.BatteryActivity",
+                        ),
+                    )
+                }
+                OemRomFamily.OPPO_COLOROS -> {
+                    add(
+                        componentIntent(
+                            "com.coloros.safecenter",
+                            "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                        ),
+                    )
+                    add(
+                        componentIntent(
+                            "com.oplus.battery",
+                            "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity",
+                        ),
+                    )
+                }
+                OemRomFamily.VIVO_FUNTOUCH -> {
+                    add(
+                        componentIntent(
+                            "com.iqoo.secure",
+                            "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+                        ),
+                    )
+                    add(
+                        componentIntent(
+                            "com.vivo.permissionmanager",
+                            "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                        ),
+                    )
+                }
+                OemRomFamily.AOSP_OTHER -> Unit
+            }
+            if (oem != OemRomFamily.SAMSUNG_ONEUI) {
+                add(appDetailsIntent)
+            }
+            add(ignoreOptIntent)
         }
+    }
 
+    fun buildBatterySettingsIntent(context: Context): Intent {
+        val candidates = buildBatterySettingsIntents(context)
+        val pm = context.packageManager
+        for (intent in candidates) {
+            val resolvable = runCatching { intent.resolveActivity(pm) != null }.getOrDefault(false)
+            if (resolvable) {
+                return intent
+            }
+        }
         return Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
+
+    fun openBatterySettings(context: Context): Boolean {
+        for (intent in buildBatterySettingsIntents(context)) {
+            val started = try {
+                context.startActivity(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
+            if (started) return true
+        }
+        return false
+    }
+
+    private fun componentIntent(pkg: String, cls: String): Intent =
+        Intent().setComponent(ComponentName(pkg, cls))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

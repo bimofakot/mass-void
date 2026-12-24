@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Close
@@ -87,7 +90,8 @@ fun BugReportSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
             Row(
                 modifier = Modifier
@@ -126,54 +130,61 @@ fun BugReportSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            BugReportForm(
-                state = state,
-                onCategorySelected = bugReportViewModel::onCategorySelected,
-                onMessageChange = bugReportViewModel::onMessageChange,
-                onReplyEmailChange = bugReportViewModel::onReplyEmailChange,
-                onAddPhotoClick = {
-                    val remaining = state.maxAttachments - state.attachments.size
-                    val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    try {
-                        if (remaining >= 2) {
-                            multiPhotoPickerLauncher.launch(request)
-                        } else if (remaining == 1) {
-                            singlePhotoPickerLauncher.launch(request)
-                        }
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.bug_report_photo_picker_unavailable),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                },
-                onRemoveAttachmentClick = bugReportViewModel::removeAttachment,
-                onIncludeDiagnosticsChange = bugReportViewModel::onIncludeDiagnosticsChange,
-                onIncludeCrashLogChange = bugReportViewModel::onIncludeCrashLogChange,
-                onSubmitClick = bugReportViewModel::submitReport,
-                onEmailFallbackClick = {
-                    val emailIntent = bugReportViewModel.buildFallbackEmailIntent(context)
-                    try {
-                        context.startActivity(
-                            Intent.createChooser(
-                                emailIntent,
-                                context.getString(R.string.bug_report_email_chooser_title),
-                            ),
-                        )
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.bug_report_no_email_app),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                },
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                    .testTag("bug_report_form"),
-            )
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                BugReportForm(
+                    state = state,
+                    onCategorySelected = bugReportViewModel::onCategorySelected,
+                    onMessageChange = bugReportViewModel::onMessageChange,
+                    onReplyEmailChange = bugReportViewModel::onReplyEmailChange,
+                    onAddPhotoClick = {
+                        val remaining = state.maxAttachments - state.attachments.size
+                        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        try {
+                            if (remaining >= 2) {
+                                multiPhotoPickerLauncher.launch(request)
+                            } else if (remaining == 1) {
+                                singlePhotoPickerLauncher.launch(request)
+                            }
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bug_report_photo_picker_unavailable),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                    onRemoveAttachmentClick = bugReportViewModel::removeAttachment,
+                    onIncludeDiagnosticsChange = bugReportViewModel::onIncludeDiagnosticsChange,
+                    onIncludeCrashLogChange = bugReportViewModel::onIncludeCrashLogChange,
+                    onSubmitClick = bugReportViewModel::submitReport,
+                    onEmailFallbackClick = {
+                        val emailIntent = bugReportViewModel.buildFallbackEmailIntent(context)
+                        try {
+                            context.startActivity(
+                                Intent.createChooser(
+                                    emailIntent,
+                                    context.getString(R.string.bug_report_email_chooser_title),
+                                ),
+                            )
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bug_report_no_email_app),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .testTag("bug_report_form"),
+                )
+            }
         }
     }
 }

@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.database.sqlite.SQLiteDatatypeMismatchException
 import android.database.sqlite.SQLiteMisuseException
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -24,6 +25,7 @@ class TrashPurgeWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        if (isStopped) return Result.success()
         return suspendRunCatching {
             val database = MassVoidDatabase.getInstance(applicationContext)
             val preferencesRepo = MassVoidPreferencesRepository(applicationContext)
@@ -34,6 +36,7 @@ class TrashPurgeWorker(
                 preferencesRepository = preferencesRepo,
             )
             val _ = engine.cleanupOrphanedEntries()
+            if (isStopped) return@suspendRunCatching Result.success()
             val purgedCount = engine.purgeExpiredItems()
             if (purgedCount > 0) {
                 MassVoidWidgetUpdater.notifyStorageChanged(applicationContext)
@@ -84,11 +87,16 @@ object TrashPurgeScheduler {
     private const val REPEAT_INTERVAL_HOURS: Long = 24L
 
     fun ensureScheduled(context: Context): Boolean {
-        return runCatching {
+        return try {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .build()
             val workRequest = PeriodicWorkRequestBuilder<TrashPurgeWorker>(
                 REPEAT_INTERVAL_HOURS,
                 TimeUnit.HOURS,
-            ).build()
+            )
+                .setConstraints(constraints)
+                .build()
             val _ = WorkManager.getInstance(context.applicationContext)
                 .enqueueUniquePeriodicWork(
                     UNIQUE_WORK_NAME,
@@ -96,6 +104,10 @@ object TrashPurgeScheduler {
                     workRequest,
                 )
             true
-        }.getOrDefault(false)
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 }

@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -45,6 +45,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,7 +57,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.massbim.massvoid.MassVoidApp
 import com.massbim.massvoid.R
 import com.massbim.massvoid.domain.status.SystemCapabilityCheck
 import com.massbim.massvoid.domain.status.SystemCheckAction
@@ -61,6 +67,8 @@ import com.massbim.massvoid.domain.status.SystemCheckId
 import com.massbim.massvoid.domain.status.SystemCheckStatus
 import com.massbim.massvoid.domain.status.SystemStatusInspector
 import com.massbim.massvoid.domain.status.SystemStatusSnapshot
+import com.massbim.massvoid.ui.components.PermissionPermanentDenialDialog
+import com.massbim.massvoid.ui.components.findActivity
 
 @Composable
 fun SystemStatusScreen(
@@ -72,6 +80,8 @@ fun SystemStatusScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    var notifPromptAttempted by rememberSaveable { mutableStateOf(false) }
+    var showNotifPermanentDialog by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(onBack = onNavigateBack)
 
@@ -82,8 +92,35 @@ fun SystemStatusScreen(
 
     val notificationPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { _ ->
+    ) { granted ->
+        if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val activity = context.findActivity()
+            val permanentlyDenied = activity != null && notifPromptAttempted &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            if (permanentlyDenied) {
+                showNotifPermanentDialog = true
+            }
+        }
         onRefresh()
+    }
+
+    if (showNotifPermanentDialog) {
+        PermissionPermanentDenialDialog(
+            title = stringResource(R.string.notif_permission_permanent_title),
+            body = stringResource(R.string.notif_permission_permanent_body),
+            openSettingsTestTag = "sys_status_notif_open_settings_button",
+            dismissTestTag = "sys_status_notif_later_button",
+            onOpenSettings = {
+                showNotifPermanentDialog = false
+                if (!SystemStatusInspector.openNotificationSettings(context)) {
+                    onSettingsIntentFailed()
+                }
+            },
+            onDismiss = { showNotifPermanentDialog = false },
+        )
     }
 
     val dispatchAction: (SystemCheckAction) -> Unit = { action ->
@@ -94,20 +131,40 @@ fun SystemStatusScreen(
                 SystemStatusInspector.openUsageAccessSettings(context)
             SystemCheckAction.OPEN_ACCESSIBILITY ->
                 SystemStatusInspector.openAccessibilitySettings(context)
+            SystemCheckAction.DISABLE_ACCESSIBILITY -> {
+                val coordinator = (context.applicationContext as? MassVoidApp)?.batchCacheCleanCoordinator
+                val disabled = coordinator?.requestAutoDisableAccessibility() == true
+                if (disabled) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.sys_check_a11y_disabled_snackbar),
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                    onRefresh()
+                    true
+                } else {
+                    SystemStatusInspector.openAccessibilitySettings(context)
+                }
+            }
             SystemCheckAction.OPEN_APP_INFO ->
                 SystemStatusInspector.openAppDetailsSettings(context)
             SystemCheckAction.REQUEST_NOTIFICATIONS -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notifPromptAttempted = true
                     try {
                         notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         true
                     } catch (_: ActivityNotFoundException) {
+                        SystemStatusInspector.openNotificationSettings(context)
+                    } catch (_: SecurityException) {
                         SystemStatusInspector.openNotificationSettings(context)
                     }
                 } else {
                     SystemStatusInspector.openNotificationSettings(context)
                 }
             }
+            SystemCheckAction.OPEN_NOTIFICATION_SETTINGS ->
+                SystemStatusInspector.openNotificationSettings(context)
             SystemCheckAction.OPEN_INSTALL_UNKNOWN_APPS ->
                 SystemStatusInspector.openInstallUnknownAppsSettings(context)
             SystemCheckAction.OPEN_BATTERY_SETTINGS ->
@@ -440,6 +497,37 @@ private fun SystemCheckCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            if (check.id == SystemCheckId.ACCESSIBILITY_SERVICE && !snapshot.isAdvancedProtectionEnabled) {
+                Text(
+                    text = stringResource(R.string.sys_check_a11y_bank_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+            if (check.id == SystemCheckId.NOTIFICATIONS &&
+                check.status != SystemCheckStatus.GRANTED &&
+                snapshot.androidSdkInt >= Build.VERSION_CODES.TIRAMISU
+            ) {
+                Text(
+                    text = stringResource(R.string.sys_check_notif_blocked_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (check.id == SystemCheckId.SHIZUKU_BRIDGE) {
+                val stateLabelRes = when (check.detailArg) {
+                    "READY" -> R.string.sys_check_shizuku_state_ready
+                    "NEEDS_PERMISSION" -> R.string.sys_check_shizuku_state_needs_perm
+                    "NOT_RUNNING" -> R.string.sys_check_shizuku_state_not_running
+                    else -> R.string.sys_check_shizuku_state_not_installed
+                }
+                Text(
+                    text = stringResource(stateLabelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
             if (check.primaryAction != SystemCheckAction.NONE || check.secondaryAction != null) {
                 FlexBox(
                     modifier = Modifier.fillMaxWidth(),
@@ -452,7 +540,7 @@ private fun SystemCheckCard(
                         Button(
                             onClick = { onInvokeAction(check.primaryAction) },
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("sys_check_action_${check.id.name}"),
                         ) {
                             Text(text = actionLabelFor(check.primaryAction, check.status))
@@ -462,7 +550,7 @@ private fun SystemCheckCard(
                         OutlinedButton(
                             onClick = { onInvokeAction(sec) },
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("sys_check_secondary_${check.id.name}"),
                         ) {
                             Text(text = actionLabelFor(sec, check.status))
@@ -591,8 +679,10 @@ private fun actionLabelFor(
     } else {
         stringResource(R.string.sys_action_enable_a11y)
     }
+    SystemCheckAction.DISABLE_ACCESSIBILITY -> stringResource(R.string.sys_action_disable_a11y)
     SystemCheckAction.OPEN_APP_INFO -> stringResource(R.string.sys_action_open_app_info)
     SystemCheckAction.REQUEST_NOTIFICATIONS -> stringResource(R.string.sys_action_enable_notif)
+    SystemCheckAction.OPEN_NOTIFICATION_SETTINGS -> stringResource(R.string.sys_action_open_notif_settings)
     SystemCheckAction.OPEN_INSTALL_UNKNOWN_APPS -> stringResource(R.string.sys_action_open_install_perm)
     SystemCheckAction.OPEN_BATTERY_SETTINGS -> stringResource(R.string.sys_action_open_battery)
     SystemCheckAction.CONNECT_OR_OPEN_SHIZUKU -> if (status == SystemCheckStatus.GRANTED) {

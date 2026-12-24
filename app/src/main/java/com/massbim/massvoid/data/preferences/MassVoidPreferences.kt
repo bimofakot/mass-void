@@ -1,17 +1,22 @@
 package com.massbim.massvoid.data.preferences
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.massbim.massvoid.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 private val Context.massVoidPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "massvoid_preferences",
@@ -57,6 +62,11 @@ class MassVoidPreferencesRepository(private val context: Context) {
                 DEFAULT_AUDIT_REMINDER_DAYS
             }
         }
+
+        fun sanitizeDynamicColor(
+            enabled: Boolean,
+            sdkInt: Int = Build.VERSION.SDK_INT,
+        ): Boolean = sdkInt >= Build.VERSION_CODES.S && enabled
     }
 
     private object Keys {
@@ -66,18 +76,27 @@ class MassVoidPreferencesRepository(private val context: Context) {
         val DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
         val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
         val AUDIT_REMINDER_DAYS = intPreferencesKey("audit_reminder_interval_days")
-        val LAST_AUDIT_EPOCH_MS = androidx.datastore.preferences.core.longPreferencesKey("last_audit_epoch_ms")
+        val LAST_AUDIT_EPOCH_MS = longPreferencesKey("last_audit_epoch_ms")
         val LAST_UPDATE_ETAG = stringPreferencesKey("last_update_etag")
         val LAST_CHECKED_RELEASE_JSON = stringPreferencesKey("last_checked_release_json")
     }
 
-    val preferencesFlow: Flow<UserPreferencesState> = context.massVoidPreferencesDataStore.data.map { prefs ->
+    private val safeDataFlow: Flow<Preferences> = context.massVoidPreferencesDataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+
+    val preferencesFlow: Flow<UserPreferencesState> = safeDataFlow.map { prefs ->
         UserPreferencesState(
             isLoaded = true,
             consentAccepted = prefs[Keys.CONSENT_ACCEPTED] ?: false,
             permissionPromptHandled = prefs[Keys.PERMISSION_PROMPT_HANDLED] ?: false,
             themeMode = ThemeMode.fromKey(prefs[Keys.THEME_MODE]),
-            dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false,
+            dynamicColorEnabled = sanitizeDynamicColor(prefs[Keys.DYNAMIC_COLOR_ENABLED] ?: false),
             trashRetentionDays = sanitizeRetentionDays(prefs[Keys.TRASH_RETENTION_DAYS]),
             auditReminderIntervalDays = sanitizeAuditReminderDays(prefs[Keys.AUDIT_REMINDER_DAYS]),
             lastAuditEpochMs = (prefs[Keys.LAST_AUDIT_EPOCH_MS] ?: 0L).coerceAtLeast(0L),
@@ -85,7 +104,7 @@ class MassVoidPreferencesRepository(private val context: Context) {
     }
 
     suspend fun readCachedReleaseMetadata(): CachedReleaseMetadata {
-        val prefs = context.massVoidPreferencesDataStore.data.first()
+        val prefs = safeDataFlow.first()
         return CachedReleaseMetadata(
             etag = prefs[Keys.LAST_UPDATE_ETAG],
             releaseJson = prefs[Keys.LAST_CHECKED_RELEASE_JSON],
@@ -93,17 +112,17 @@ class MassVoidPreferencesRepository(private val context: Context) {
     }
 
     suspend fun readTrashRetentionDays(): Int {
-        val prefs = context.massVoidPreferencesDataStore.data.first()
+        val prefs = safeDataFlow.first()
         return sanitizeRetentionDays(prefs[Keys.TRASH_RETENTION_DAYS])
     }
 
     suspend fun readAuditReminderIntervalDays(): Int {
-        val prefs = context.massVoidPreferencesDataStore.data.first()
+        val prefs = safeDataFlow.first()
         return sanitizeAuditReminderDays(prefs[Keys.AUDIT_REMINDER_DAYS])
     }
 
     suspend fun readLastAuditEpochMs(): Long {
-        val prefs = context.massVoidPreferencesDataStore.data.first()
+        val prefs = safeDataFlow.first()
         return (prefs[Keys.LAST_AUDIT_EPOCH_MS] ?: 0L).coerceAtLeast(0L)
     }
 

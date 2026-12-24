@@ -44,6 +44,7 @@ import com.massbim.massvoid.domain.cachecleaner.CacheCleanerMode
 import com.massbim.massvoid.domain.cachecleaner.DeviceProtectionState
 import com.massbim.massvoid.domain.cachecleaner.GuidedCacheSession
 import com.massbim.massvoid.domain.cachecleaner.OemCacheGuide
+import com.massbim.massvoid.domain.scanner.ShizukuConnectionState
 import com.massbim.massvoid.ui.theme.MassVoidTextStyles
 
 @Composable
@@ -217,6 +218,11 @@ internal fun CacheProtectionAndOemCards(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
+                        Text(
+                            text = stringResource(R.string.cache_cleaner_a11y_bank_safety),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -287,14 +293,14 @@ internal fun CacheProtectionAndOemCards(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = when {
-                                shizuku.isReadyForPrivilegedScan ->
+                            text = when (shizuku.connectionState) {
+                                ShizukuConnectionState.READY ->
                                     stringResource(R.string.cache_cleaner_shizuku_ready)
-                                !shizuku.isAppInstalled ->
+                                ShizukuConnectionState.NOT_INSTALLED ->
                                     stringResource(R.string.explore_corpse_shizuku_not_installed)
-                                !shizuku.isBinderAlive ->
+                                ShizukuConnectionState.NOT_RUNNING ->
                                     stringResource(R.string.explore_corpse_shizuku_not_running)
-                                else ->
+                                ShizukuConnectionState.NEEDS_PERMISSION ->
                                     stringResource(R.string.explore_corpse_shizuku_denied)
                             },
                             style = MaterialTheme.typography.bodySmall,

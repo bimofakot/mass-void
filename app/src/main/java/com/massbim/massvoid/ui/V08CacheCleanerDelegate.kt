@@ -16,13 +16,16 @@ import com.massbim.massvoid.domain.cachecleaner.GuidedCacheSession
 import com.massbim.massvoid.domain.cachecleaner.GuidedQueueItemState
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
 import com.massbim.massvoid.domain.scanner.ShizukuBridge
+import com.massbim.massvoid.domain.scanner.ShizukuConnectOutcome
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.V08CacheCleanerActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Delegasi orkestrasi v0.8.0 Dual-Mode App Cache Cleaner (Non-Root).
@@ -40,6 +43,7 @@ class V08CacheCleanerDelegate(
     private val loadJobLock = Any()
     private var loadJob: Job? = null
     private var batchJob: Job? = null
+    private var guidedFinishJob: Job? = null
     private var guidedStartedAtMs: Long = 0L
 
     init {
@@ -64,6 +68,10 @@ class V08CacheCleanerDelegate(
 
     fun launchCacheCleaner() {
         val previous = (exploreUiState.value as? ExploreScanUiState.AppCacheCleaner)?.session
+        if (previous?.batchState?.isRunning == true) return
+        val hasActiveLoad = synchronized(loadJobLock) { loadJob?.isActive == true }
+        if (previous != null && hasActiveLoad) return
+
         if (previous == null) {
             exploreUiState.value = ExploreScanUiState.Scanning(
                 category = ExploreToolCategory.APP_CACHE_CLEANER,
@@ -281,22 +289,16 @@ class V08CacheCleanerDelegate(
     }
 
     private fun onConnectShizuku() {
-        val status = ShizukuBridge.inspectStatus(appContext)
-        when {
-            status.isReadyForPrivilegedScan -> launchCacheCleaner()
-            status.isBinderAlive -> {
-                val requested = ShizukuBridge.requestPermissionIfReady()
-                if (!requested) {
-                    onEmitSnackbar(R.string.explore_corpse_shizuku_not_running, emptyList())
-                }
+        scope.launch {
+            when (withContext(Dispatchers.IO) { ShizukuBridge.initiateConnection(appContext) }) {
+                ShizukuConnectOutcome.ALREADY_READY -> launchCacheCleaner()
+                ShizukuConnectOutcome.PERMISSION_REQUESTED -> Unit
+                ShizukuConnectOutcome.LAUNCHED_APP,
+                ShizukuConnectOutcome.NOT_RUNNING,
+                -> onEmitSnackbar(R.string.explore_corpse_shizuku_not_running, emptyList())
+                ShizukuConnectOutcome.NOT_INSTALLED ->
+                    onEmitSnackbar(R.string.explore_corpse_shizuku_not_installed, emptyList())
             }
-            status.isAppInstalled -> {
-                ShizukuBridge.createLaunchShizukuIntent(appContext)?.let { intent ->
-                    val _ = runCatching { appContext.startActivity(intent) }.isSuccess
-                }
-                onEmitSnackbar(R.string.explore_corpse_shizuku_not_running, emptyList())
-            }
-            else -> onEmitSnackbar(R.string.explore_corpse_shizuku_not_installed, emptyList())
         }
     }
 
@@ -327,11 +329,17 @@ class V08CacheCleanerDelegate(
                 startBatchJob(targets = targets, useShizuku = false)
             }
             CacheCleanerMode.SHIZUKU_BATCH -> {
-                if (!session.snapshot.protectionState.shizukuStatus.isReadyForPrivilegedScan) {
-                    onConnectShizuku()
-                    return
+                scope.launch {
+                    val isLiveReady = withContext(Dispatchers.IO) {
+                        ShizukuBridge.inspectStatus(appContext).isReadyForPrivilegedScan
+                    }
+                    if (!isLiveReady) {
+                        onEmitSnackbar(R.string.cache_cleaner_shizuku_disconnected_live, emptyList())
+                        onConnectShizuku()
+                        return@launch
+                    }
+                    startBatchJob(targets = targets, useShizuku = true)
                 }
-                startBatchJob(targets = targets, useShizuku = true)
             }
         }
     }
@@ -385,13 +393,36 @@ class V08CacheCleanerDelegate(
     }
 
     private fun onGuidedFinish() {
+        if (guidedFinishJob?.isActive == true) return
         val current = exploreUiState.value as? ExploreScanUiState.AppCacheCleaner ?: return
         val guided = current.session.guidedSession ?: return
-        val reclaimed = guided.totalReclaimedBytes
-        val clearedCount = guided.clearedCount
         val durationMs = (System.currentTimeMillis() - guidedStartedAtMs).coerceAtLeast(1L)
 
-        scope.launch {
+        // Tutup kartu sesi terlebih dahulu agar ketuk ganda tidak menggandakan catatan riwayat.
+        exploreUiState.value = ExploreScanUiState.AppCacheCleaner(
+            current.session.copy(guidedSession = null),
+        )
+
+        guidedFinishJob = scope.launch {
+            val refreshedItems = guided.items.map { item ->
+                if (item.isOpenedOnce) {
+                    val liveBytes = cacheStatsReader.measureAppCacheBytes(item.packageName)
+                        ?: item.currentCacheBytes
+                    val verified = item.isVerifiedCleared ||
+                        liveBytes < item.initialCacheBytes ||
+                        liveBytes == 0L
+                    item.copy(
+                        currentCacheBytes = liveBytes,
+                        isVerifiedCleared = verified,
+                    )
+                } else {
+                    item
+                }
+            }
+            val finalGuided = guided.copy(items = refreshedItems)
+            val reclaimed = finalGuided.totalReclaimedBytes
+            val clearedCount = finalGuided.clearedCount
+
             batchCoordinator.recordGuidedVerifiedSavings(
                 clearedPackagesCount = clearedCount,
                 reclaimedBytes = reclaimed,
@@ -399,7 +430,7 @@ class V08CacheCleanerDelegate(
             )
             val summary = CacheCleanSessionSummary(
                 mode = CacheCleanerMode.UNIVERSAL_GUIDED,
-                processedCount = guided.items.size,
+                processedCount = finalGuided.items.size,
                 clearedCount = clearedCount,
                 timedOutCount = 0,
                 reclaimedBytes = reclaimed,

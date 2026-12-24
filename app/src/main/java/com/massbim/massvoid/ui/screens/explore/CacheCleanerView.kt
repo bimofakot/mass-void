@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,8 +78,14 @@ fun CacheCleanerScreen(
 ) {
     BackHandler { onNavigateBack() }
 
+    var hasSkippedInitialResume by remember { mutableStateOf(false) }
+    val isBatchRunning by rememberUpdatedState(session.batchState.isRunning)
     LifecycleResumeEffect(Unit) {
-        actions.onRefresh()
+        if (!hasSkippedInitialResume) {
+            hasSkippedInitialResume = true
+        } else if (!isBatchRunning) {
+            actions.onRefresh()
+        }
         onPauseOrDispose { }
     }
 

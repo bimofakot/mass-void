@@ -1,11 +1,27 @@
 package com.massbim.massvoid.domain.scanner
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import rikka.shizuku.Shizuku
 import java.io.File
+
+enum class ShizukuConnectionState {
+    NOT_INSTALLED,
+    NOT_RUNNING,
+    NEEDS_PERMISSION,
+    READY,
+}
+
+enum class ShizukuConnectOutcome {
+    ALREADY_READY,
+    PERMISSION_REQUESTED,
+    LAUNCHED_APP,
+    NOT_RUNNING,
+    NOT_INSTALLED,
+}
 
 data class ShizukuStatusSnapshot(
     val isAppInstalled: Boolean,
@@ -14,19 +30,40 @@ data class ShizukuStatusSnapshot(
 ) {
     val isReadyForPrivilegedScan: Boolean
         get() = isBinderAlive && isPermissionGranted
+
+    val connectionState: ShizukuConnectionState
+        get() = when {
+            isReadyForPrivilegedScan -> ShizukuConnectionState.READY
+            isBinderAlive -> ShizukuConnectionState.NEEDS_PERMISSION
+            isAppInstalled -> ShizukuConnectionState.NOT_RUNNING
+            else -> ShizukuConnectionState.NOT_INSTALLED
+        }
 }
 
 /**
  * Pembungkus aman untuk Shizuku 13.1.5 yang bersifat 100% opsional.
- * Tidak pernah crash apabila aplikasi Shizuku tidak terpasang atau layanan binder belum aktif.
+ * Tidak pernah crash apabila aplikasi Shizuku tidak terpasang, layanan binder belum aktif,
+ * atau API melempar IllegalStateException / SecurityException.
  */
 object ShizukuBridge {
 
     const val SHIZUKU_PACKAGE_NAME: String = "moe.shizuku.privileged.api"
     const val REQUEST_CODE_SHIZUKU_PERMISSION: Int = 5001
 
+    private inline fun <T> runShizukuSafely(default: T, block: () -> T): T {
+        return try {
+            block()
+        } catch (_: IllegalStateException) {
+            default
+        } catch (_: SecurityException) {
+            default
+        } catch (_: UnsupportedOperationException) {
+            default
+        }
+    }
+
     fun isShizukuAppInstalled(context: Context): Boolean {
-        return runCatching {
+        return try {
             val pm = context.packageManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageInfo(SHIZUKU_PACKAGE_NAME, PackageManager.PackageInfoFlags.of(0L))
@@ -35,18 +72,23 @@ object ShizukuBridge {
                 pm.getPackageInfo(SHIZUKU_PACKAGE_NAME, 0)
             }
             true
-        }.getOrDefault(false)
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
     }
 
-    fun isBinderAlive(): Boolean {
-        return runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+    fun isBinderAlive(): Boolean = runShizukuSafely(default = false) {
+        Shizuku.pingBinder()
     }
 
-    fun isPermissionGranted(): Boolean {
-        return runCatching {
-            Shizuku.pingBinder() &&
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        }.getOrDefault(false)
+    fun isPermissionGranted(): Boolean = runShizukuSafely(default = false) {
+        Shizuku.pingBinder() &&
+            !Shizuku.isPreV11() &&
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }
 
     fun inspectStatus(context: Context): ShizukuStatusSnapshot {
@@ -65,30 +107,70 @@ object ShizukuBridge {
     ): Boolean {
         if (!isBinderAlive()) return false
         if (isPermissionGranted()) return true
-        return runCatching {
-            Shizuku.requestPermission(requestCode)
-            true
-        }.getOrDefault(false)
+        return runShizukuSafely(default = false) {
+            if (Shizuku.isPreV11()) {
+                false
+            } else {
+                Shizuku.requestPermission(requestCode)
+                true
+            }
+        }
     }
 
     fun addPermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        val _ = runCatching {
+        runShizukuSafely(default = Unit) {
             Shizuku.addRequestPermissionResultListener(listener)
         }
     }
 
     fun removePermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        val _ = runCatching {
+        runShizukuSafely(default = Unit) {
             Shizuku.removeRequestPermissionResultListener(listener)
         }
     }
 
     fun createLaunchShizukuIntent(context: Context): Intent? {
-        return runCatching {
+        return runShizukuSafely(default = null) {
             context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE_NAME)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-        }.getOrNull()
+        }
+    }
+
+    fun openShizukuApp(context: Context): Boolean {
+        val intent = createLaunchShizukuIntent(context) ?: return false
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
+
+    fun initiateConnection(context: Context): ShizukuConnectOutcome {
+        val status = inspectStatus(context)
+        return when (status.connectionState) {
+            ShizukuConnectionState.READY -> ShizukuConnectOutcome.ALREADY_READY
+            ShizukuConnectionState.NEEDS_PERMISSION -> {
+                if (requestPermissionIfReady()) {
+                    ShizukuConnectOutcome.PERMISSION_REQUESTED
+                } else {
+                    ShizukuConnectOutcome.NOT_RUNNING
+                }
+            }
+            ShizukuConnectionState.NOT_RUNNING -> {
+                if (openShizukuApp(context)) {
+                    ShizukuConnectOutcome.LAUNCHED_APP
+                } else {
+                    ShizukuConnectOutcome.NOT_RUNNING
+                }
+            }
+            ShizukuConnectionState.NOT_INSTALLED -> ShizukuConnectOutcome.NOT_INSTALLED
+        }
     }
 
     private const val DEFAULT_COMMAND_TIMEOUT_SECONDS: Long = 15L

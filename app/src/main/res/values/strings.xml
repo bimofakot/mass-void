@@ -685,4 +685,33 @@
     <string name="settings_github_unavailable">Browser atau aplikasi pembuka tautan tidak ditemukan di perangkat ini.</string>
     <string name="storage_permission_unavailable">Halaman izin penyimpanan tidak tersedia di perangkat ini.</string>
     <string name="bug_report_photo_picker_unavailable">Pemilih foto sistem tidak tersedia di perangkat ini.</string>
+
+    <!-- Stabilisasi v0.9.11: Izin, Anti-Blokir Bank, Shizuku, Worker & Pengaturan -->
+    <string name="storage_permission_denied_notice">Izin penyimpanan belum diberikan. Anda tetap dapat mengaktifkannya nanti lewat Pengaturan.</string>
+    <string name="storage_permission_permanent_title">Izin Penyimpanan Dinonaktifkan</string>
+    <string name="storage_permission_permanent_body">Sistem memblokir dialog izin otomatis karena sebelumnya ditolak permanen. Buka Info Aplikasi lalu aktifkan izin Penyimpanan secara manual untuk memindai dan membersihkan berkas.</string>
+    <string name="permission_rationale_open_settings">Buka Setelan</string>
+    <string name="permission_rationale_later">Nanti Saja</string>
+    <string name="notif_permission_permanent_title">Izin Notifikasi Dinonaktifkan</string>
+    <string name="notif_permission_permanent_body">Dialog izin notifikasi diblokir permanen oleh sistem. Buka Setelan Notifikasi untuk mengaktifkan progres pemindaian dan pengingat audit ringan.</string>
+    <string name="settings_dynamic_color_unsupported">Memerlukan Android 12+ (Material You). Warna bawaan Mass Void sedang digunakan.</string>
+    <string name="settings_bank_safety_title">Keamanan Aplikasi Perbankan &amp; E-Wallet</string>
+    <string name="settings_bank_safety_desc">Beberapa aplikasi bank dan e-wallet membatasi akses bila layanan Aksesibilitas dibiarkan menyala. Di Mass Void, fitur ini 100% opsional, terbatas hanya di layar Setelan sistem, dan otomatis dimatikan kembali setelah sesi selesai.</string>
+    <string name="settings_bank_safety_shizuku_note">Shizuku juga opsional dan tidak pernah berjalan tanpa izinmu. Seluruh fungsi inti tetap bekerja 100% non-root.</string>
+    <string name="settings_about_package_label">ID Paket</string>
+    <string name="settings_about_license_label">Lisensi</string>
+    <string name="settings_about_license_value">GNU GPL v3.0 (Sumber Terbuka)</string>
+    <string name="settings_about_privacy_label">Privasi</string>
+    <string name="settings_about_privacy_value">100% lokal • Tanpa iklan &amp; pelacak</string>
+    <string name="sys_action_disable_a11y">Matikan Sekarang</string>
+    <string name="sys_action_open_notif_settings">Setelan Notifikasi</string>
+    <string name="sys_check_a11y_bank_note">Otomatis dinonaktifkan (disableSelf) setelah sesi Mode Batch selesai agar aman untuk aplikasi perbankan &amp; e-wallet.</string>
+    <string name="sys_check_a11y_disabled_snackbar">Layanan Aksesibilitas dinonaktifkan.</string>
+    <string name="sys_check_notif_blocked_hint">Jika dialog sistem tidak muncul lagi, gunakan tombol Setelan Notifikasi untuk mengaktifkannya secara manual.</string>
+    <string name="sys_check_shizuku_state_not_installed">Status: Belum terpasang</string>
+    <string name="sys_check_shizuku_state_not_running">Status: Layanan belum berjalan</string>
+    <string name="sys_check_shizuku_state_needs_perm">Status: Menunggu izin</string>
+    <string name="sys_check_shizuku_state_ready">Status: Siap digunakan</string>
+    <string name="cache_cleaner_a11y_bank_safety">Otomatis mati setelah sesi selesai agar tidak mengganggu aplikasi perbankan/e-wallet.</string>
+    <string name="cache_cleaner_shizuku_disconnected_live">Koneksi atau izin Shizuku tidak lagi aktif. Hubungkan ulang lalu coba kembali.</string>
 </resources>

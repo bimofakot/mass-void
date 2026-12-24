@@ -98,7 +98,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Perbaikan update HTTP 304 lokal (`AppUpdateCoordinator`), cegah re-trigger `LaunchedEffect(verifiedApkFile)` saat rotasi (`AppUpdateDialog`), & cek `savedInstanceState == null` untuk shortcut (`MainActivity`).
   - Filter akurat `StorageVolumeDetector`, formatter SI konsisten, & `try-catch ActivityNotFoundException`.
 
-- [ ] **v0.9.11 — Izin, Anti-Blokir Bank, Shizuku, Worker & Pengaturan**
+- [x] **v0.9.11 — Izin, Anti-Blokir Bank, Shizuku, Worker & Pengaturan**
   - `disableSelf()` otomatis Aksesibilitas, deep-link OEM + *rationale*, 4-state Shizuku + `<queries>`, `Dynamic Color` API-aware, & bagian *Tentang* standar.
   - `AuditReminderWorker`: cek `daysSince < intervalDays` & jangan reset *initial delay* `UPDATE` tiap *cold start*.
   - Cache Cleaner: cegah *refresh* bertumpuk (`LifecycleResumeEffect`), 2× *back* aksesibilitas, pisahkan `AlreadyClearedOrDisabled`, cek live Shizuku, perbaiki `onGuidedFinish`, & hapus hardcode `/storage/emulated/0`.

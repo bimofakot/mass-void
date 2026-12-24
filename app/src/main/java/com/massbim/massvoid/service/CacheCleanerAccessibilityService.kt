@@ -24,6 +24,9 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
         app?.batchCacheCleanCoordinator?.registerAccessibilityBackHandler {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
+        app?.batchCacheCleanCoordinator?.registerAccessibilityDisableHandler {
+            disableSelfSafely()
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -85,12 +88,24 @@ class CacheCleanerAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         val app = application as? MassVoidApp
         app?.batchCacheCleanCoordinator?.stopBatch("Layanan Aksesibilitas dijeda oleh sistem.")
+        disableSelfSafely()
     }
 
     override fun onDestroy() {
         val app = application as? MassVoidApp
         app?.batchCacheCleanCoordinator?.registerAccessibilityBackHandler(null)
+        app?.batchCacheCleanCoordinator?.registerAccessibilityDisableHandler(null)
         super.onDestroy()
+    }
+
+    private fun disableSelfSafely() {
+        try {
+            disableSelf()
+        } catch (_: IllegalStateException) {
+            // Layanan sudah tidak terhubung ke sistem.
+        } catch (_: SecurityException) {
+            // Diabaikan bila sistem menolak penonaktifan mandiri.
+        }
     }
 
     private fun clickIfSafe(node: AccessibilityNodeInfo): Boolean {

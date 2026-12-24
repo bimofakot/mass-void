@@ -308,11 +308,7 @@ fun HomeScreen(
                             OemBatteryAdviceCard(
                                 advice = advice,
                                 onOpenBatterySettings = {
-                                    val _ = runCatching {
-                                        context.startActivity(
-                                            OemBatteryDetector.buildBatterySettingsIntent(context),
-                                        )
-                                    }
+                                    val _ = OemBatteryDetector.openBatterySettings(context)
                                 },
                                 onDismiss = onDismissOemAdvice,
                             )

@@ -18,6 +18,7 @@ enum class BatchCleanItemStatus {
     PENDING,
     IN_PROGRESS,
     CLEARED,
+    ALREADY_CLEAR,
     TIMED_OUT,
     NOT_FOUND,
     SKIPPED,

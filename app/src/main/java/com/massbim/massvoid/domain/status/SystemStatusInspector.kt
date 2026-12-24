@@ -16,6 +16,7 @@ import com.massbim.massvoid.core.util.StorageStatsProvider
 import com.massbim.massvoid.domain.appcontrol.UsageAccessHelper
 import com.massbim.massvoid.domain.cachecleaner.AndroidCacheStatsDataProvider
 import com.massbim.massvoid.domain.scanner.ShizukuBridge
+import com.massbim.massvoid.domain.scanner.ShizukuConnectionState
 import com.massbim.massvoid.domain.scanner.ShizukuStatusSnapshot
 import com.massbim.massvoid.worker.AuditReminderScheduler
 
@@ -40,8 +41,10 @@ enum class SystemCheckAction {
     OPEN_STORAGE_ACCESS,
     OPEN_USAGE_ACCESS,
     OPEN_ACCESSIBILITY,
+    DISABLE_ACCESSIBILITY,
     OPEN_APP_INFO,
     REQUEST_NOTIFICATIONS,
+    OPEN_NOTIFICATION_SETTINGS,
     OPEN_INSTALL_UNKNOWN_APPS,
     OPEN_BATTERY_SETTINGS,
     CONNECT_OR_OPEN_SHIZUKU,
@@ -219,10 +222,10 @@ class SystemStatusInspector(
                     } else {
                         SystemCheckAction.OPEN_ACCESSIBILITY
                     },
-                    secondaryAction = if (restrictedRelevant) {
-                        SystemCheckAction.OPEN_APP_INFO
-                    } else {
-                        null
+                    secondaryAction = when {
+                        a11yEnabled && !advProtection -> SystemCheckAction.DISABLE_ACCESSIBILITY
+                        restrictedRelevant -> SystemCheckAction.OPEN_APP_INFO
+                        else -> null
                     },
                 ),
             )
@@ -232,9 +235,14 @@ class SystemStatusInspector(
                     status = if (notifOk) SystemCheckStatus.GRANTED else SystemCheckStatus.OPTIONAL_INACTIVE,
                     isOptional = true,
                     primaryAction = if (notifOk) {
-                        SystemCheckAction.OPEN_APP_INFO
+                        SystemCheckAction.OPEN_NOTIFICATION_SETTINGS
                     } else {
                         SystemCheckAction.REQUEST_NOTIFICATIONS
+                    },
+                    secondaryAction = if (!notifOk && sdk >= Build.VERSION_CODES.TIRAMISU) {
+                        SystemCheckAction.OPEN_NOTIFICATION_SETTINGS
+                    } else {
+                        null
                     },
                 ),
             )
@@ -249,18 +257,16 @@ class SystemStatusInspector(
             add(
                 SystemCapabilityCheck(
                     id = SystemCheckId.SHIZUKU_BRIDGE,
-                    status = when {
-                        shizuku.isReadyForPrivilegedScan -> SystemCheckStatus.GRANTED
-                        else -> SystemCheckStatus.OPTIONAL_INACTIVE
+                    status = when (shizuku.connectionState) {
+                        ShizukuConnectionState.READY -> SystemCheckStatus.GRANTED
+                        ShizukuConnectionState.NOT_INSTALLED,
+                        ShizukuConnectionState.NOT_RUNNING,
+                        ShizukuConnectionState.NEEDS_PERMISSION,
+                        -> SystemCheckStatus.OPTIONAL_INACTIVE
                     },
                     isOptional = true,
-                    detailArg = when {
-                        shizuku.isReadyForPrivilegedScan -> "READY"
-                        shizuku.isBinderAlive -> "NEEDS_PERMISSION"
-                        shizuku.isAppInstalled -> "NOT_RUNNING"
-                        else -> "NOT_INSTALLED"
-                    },
-                    primaryAction = if (shizuku.isAppInstalled || shizuku.isBinderAlive) {
+                    detailArg = shizuku.connectionState.name,
+                    primaryAction = if (shizuku.connectionState != ShizukuConnectionState.NOT_INSTALLED) {
                         SystemCheckAction.CONNECT_OR_OPEN_SHIZUKU
                     } else {
                         SystemCheckAction.NONE
@@ -372,11 +378,7 @@ class SystemStatusInspector(
         }
 
         fun openBatterySettings(context: Context): Boolean {
-            val intent = OemBatteryDetector.buildBatterySettingsIntent(context)
-            return runCatching {
-                context.startActivity(intent)
-                true
-            }.getOrDefault(false)
+            return OemBatteryDetector.openBatterySettings(context)
         }
     }
 }
