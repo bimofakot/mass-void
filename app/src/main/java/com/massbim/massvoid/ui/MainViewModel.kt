@@ -38,6 +38,7 @@ import com.massbim.massvoid.domain.scanner.ScanResultSortOrder
 import com.massbim.massvoid.domain.scanner.ScanZone
 import com.massbim.massvoid.domain.scanner.ScreenshotAgeFilter
 import com.massbim.massvoid.domain.scanner.ShizukuBridge
+import com.massbim.massvoid.domain.scanner.ShizukuConnectOutcome
 import com.massbim.massvoid.domain.scanner.SpaceAuditResult
 import com.massbim.massvoid.domain.scanner.SpaceScanCoordinator
 import com.massbim.massvoid.domain.scanner.StorageVolumeDetector
@@ -191,6 +192,7 @@ class MainViewModel(
     private val _pendingShortcutAction = MutableStateFlow<MassVoidShortcutAction?>(null)
     val pendingShortcutAction: StateFlow<MassVoidShortcutAction?> = _pendingShortcutAction.asStateFlow()
 
+    @Volatile
     private var pendingShizukuReturnToStatus: Boolean = false
     private var activeLargeOldConfig = LargeOldFilterConfig()
     private var activeExploreCategory: ExploreToolCategory? = null
@@ -284,7 +286,11 @@ class MainViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val _ = TrashPurgeScheduler.ensureScheduled(appContext)
             val reminderDays = preferencesRepository.readAuditReminderIntervalDays()
-            val _ = AuditReminderScheduler.syncSchedule(appContext, reminderDays)
+            val _ = AuditReminderScheduler.syncSchedule(
+                context = appContext,
+                intervalDays = reminderDays,
+                preserveExistingSchedule = true,
+            )
             val _ = MassVoidShortcutRouter.syncDynamicShortcuts(appContext)
         }
     }
@@ -641,27 +647,37 @@ class MainViewModel(
     }
 
     fun connectShizukuForCorpseFinder() {
-        val status = ShizukuBridge.inspectStatus(appContext)
-        when {
-            status.isReadyForPrivilegedScan -> {
-                emitSnackbar(R.string.explore_corpse_shizuku_granted)
-                startExploreScan(category = ExploreToolCategory.CORPSE_FINDER, isPullRefresh = true)
+        handleShizukuConnect(returnToStatus = false)
+    }
+
+    private fun handleShizukuConnect(returnToStatus: Boolean) {
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                ShizukuBridge.initiateConnection(appContext)
             }
-            status.isBinderAlive -> {
-                val requested = ShizukuBridge.requestPermissionIfReady()
-                if (!requested) {
+            when (outcome) {
+                ShizukuConnectOutcome.ALREADY_READY -> {
+                    pendingShizukuReturnToStatus = false
+                    emitSnackbar(R.string.explore_corpse_shizuku_granted)
+                    if (returnToStatus) {
+                        refreshSystemStatus()
+                    } else {
+                        startExploreScan(category = ExploreToolCategory.CORPSE_FINDER, isPullRefresh = true)
+                    }
+                }
+                ShizukuConnectOutcome.PERMISSION_REQUESTED -> {
+                    pendingShizukuReturnToStatus = returnToStatus
+                }
+                ShizukuConnectOutcome.LAUNCHED_APP,
+                ShizukuConnectOutcome.NOT_RUNNING,
+                -> {
+                    pendingShizukuReturnToStatus = false
                     emitSnackbar(R.string.explore_corpse_shizuku_not_running)
                 }
-            }
-            status.isAppInstalled -> {
-                val intent = ShizukuBridge.createLaunchShizukuIntent(appContext)
-                if (intent != null) {
-                    val _ = runCatching { appContext.startActivity(intent) }.isSuccess
+                ShizukuConnectOutcome.NOT_INSTALLED -> {
+                    pendingShizukuReturnToStatus = false
+                    emitSnackbar(R.string.explore_corpse_shizuku_not_installed)
                 }
-                emitSnackbar(R.string.explore_corpse_shizuku_not_running)
-            }
-            else -> {
-                emitSnackbar(R.string.explore_corpse_shizuku_not_installed)
             }
         }
     }
@@ -962,9 +978,18 @@ class MainViewModel(
     fun setAuditReminderIntervalDays(days: Int) {
         viewModelScope.launch {
             val sanitized = MassVoidPreferencesRepository.sanitizeAuditReminderDays(days)
+            val previousDays = withContext(Dispatchers.IO) {
+                preferencesRepository.readAuditReminderIntervalDays()
+            }
             preferencesRepository.setAuditReminderIntervalDays(sanitized)
             val _ = withContext(Dispatchers.IO) {
-                AuditReminderScheduler.syncSchedule(appContext, sanitized)
+                val shouldReset = sanitized != previousDays ||
+                    (sanitized > 0 && !AuditReminderScheduler.isReminderEnqueued(appContext))
+                AuditReminderScheduler.syncSchedule(
+                    context = appContext,
+                    intervalDays = sanitized,
+                    preserveExistingSchedule = !shouldReset,
+                )
             }
             refreshSystemStatus()
             if (sanitized <= 0) {
@@ -999,31 +1024,7 @@ class MainViewModel(
     }
 
     fun connectShizukuFromSystemStatus() {
-        val status = ShizukuBridge.inspectStatus(appContext)
-        when {
-            status.isReadyForPrivilegedScan -> {
-                emitSnackbar(R.string.explore_corpse_shizuku_granted)
-                refreshSystemStatus()
-            }
-            status.isBinderAlive -> {
-                pendingShizukuReturnToStatus = true
-                val requested = ShizukuBridge.requestPermissionIfReady()
-                if (!requested) {
-                    pendingShizukuReturnToStatus = false
-                    emitSnackbar(R.string.explore_corpse_shizuku_not_running)
-                }
-            }
-            status.isAppInstalled -> {
-                val intent = ShizukuBridge.createLaunchShizukuIntent(appContext)
-                if (intent != null) {
-                    val _ = runCatching { appContext.startActivity(intent) }.isSuccess
-                }
-                emitSnackbar(R.string.explore_corpse_shizuku_not_running)
-            }
-            else -> {
-                emitSnackbar(R.string.explore_corpse_shizuku_not_installed)
-            }
-        }
+        handleShizukuConnect(returnToStatus = true)
     }
 
     fun acceptConsent() {
@@ -1047,7 +1048,8 @@ class MainViewModel(
 
     fun setDynamicColorEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            preferencesRepository.setDynamicColorEnabled(enabled)
+            val sanitized = MassVoidPreferencesRepository.sanitizeDynamicColor(enabled)
+            preferencesRepository.setDynamicColorEnabled(sanitized)
         }
     }
 
