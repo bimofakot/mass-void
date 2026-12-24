@@ -279,7 +279,9 @@ fun AppUpdateDialogHost(
 
         is UpdateUiState.ReadyToInstall -> {
             LaunchedEffect(updateState.verifiedApkFile) {
-                onLaunchInstall(updateState.release, updateState.verifiedApkFile)
+                if (!updateState.autoInstallLaunched) {
+                    onLaunchInstall(updateState.release, updateState.verifiedApkFile)
+                }
             }
 
             AlertDialog(

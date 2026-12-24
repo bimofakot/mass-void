@@ -26,7 +26,9 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        viewModel.dispatchShortcutFromIntent(intent)
+        if (savedInstanceState == null) {
+            viewModel.dispatchShortcutFromIntent(intent)
+        }
 
         splashScreen.setKeepOnScreenCondition {
             !viewModel.preferencesState.value.isLoaded
