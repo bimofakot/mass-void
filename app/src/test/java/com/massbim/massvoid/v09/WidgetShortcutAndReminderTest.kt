@@ -129,7 +129,7 @@ class WidgetShortcutAndReminderTest {
         assertFalse(denied.shouldNotify)
 
         val now = 1_700_864_000_000L
-        val active = AuditReminderEvaluator.evaluate(
+        val recent = AuditReminderEvaluator.evaluate(
             intervalDays = 7,
             totalBytes = 100_000L,
             freeBytes = 25_000L,
@@ -137,9 +137,21 @@ class WidgetShortcutAndReminderTest {
             nowEpochMs = now,
             notificationsAllowed = true,
         )
-        assertTrue(active.shouldNotify)
-        assertEquals(75, active.usedPercent)
-        assertEquals(3, active.daysSinceLastAudit)
+        assertFalse(recent.shouldNotify)
+        assertEquals(75, recent.usedPercent)
+        assertEquals(3, recent.daysSinceLastAudit)
+
+        val due = AuditReminderEvaluator.evaluate(
+            intervalDays = 7,
+            totalBytes = 100_000L,
+            freeBytes = 25_000L,
+            lastAuditEpochMs = now - (7 * 86_400_000L),
+            nowEpochMs = now,
+            notificationsAllowed = true,
+        )
+        assertTrue(due.shouldNotify)
+        assertEquals(75, due.usedPercent)
+        assertEquals(7, due.daysSinceLastAudit)
     }
 
     @Test
@@ -153,6 +165,9 @@ class WidgetShortcutAndReminderTest {
         assertEquals(14, repo.readAuditReminderIntervalDays())
 
         assertTrue(AuditReminderScheduler.syncSchedule(context, 7))
+        assertTrue(AuditReminderScheduler.isReminderEnqueued(context))
+
+        assertTrue(AuditReminderScheduler.syncSchedule(context, 7, preserveExistingSchedule = true))
         assertTrue(AuditReminderScheduler.isReminderEnqueued(context))
 
         assertTrue(AuditReminderScheduler.syncSchedule(context, 0))
