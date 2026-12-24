@@ -20,6 +20,7 @@ import com.massbim.massvoid.domain.scanner.AndroidThermalMonitor
 import com.massbim.massvoid.domain.scanner.DetectedStorageVolume
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
 import com.massbim.massvoid.domain.scanner.SpaceScanCoordinator
+import com.massbim.massvoid.domain.scanner.ThrottlePolicySnapshot
 import com.massbim.massvoid.domain.squeezer.CompressionPreset
 import com.massbim.massvoid.domain.squeezer.MediaSqueezerEngine
 import com.massbim.massvoid.domain.squeezer.SqueezerFilterMode
@@ -33,8 +34,11 @@ import com.massbim.massvoid.domain.trash.CleanupValidationSummary
 import com.massbim.massvoid.domain.trash.HybridTrashEngine
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.V07ToolsActions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -59,147 +63,200 @@ class V07ToolsDelegate(
     private val onAfterStorageMutated: suspend () -> Unit,
 ) {
 
-    fun launchTool(category: ExploreToolCategory, activeVolume: DetectedStorageVolume?) {
+    private val jobLock = Any()
+    private var activeScanJob: Job? = null
+
+    fun cancelActiveJobs() {
+        val jobToCancel = synchronized(jobLock) {
+            val current = activeScanJob
+            activeScanJob = null
+            current
+        }
+        jobToCancel?.cancel()
+    }
+
+    fun launchTool(
+        category: ExploreToolCategory,
+        activeVolume: DetectedStorageVolume?,
+        onCategoryStarted: () -> Unit = {},
+    ) {
         when (category) {
-            ExploreToolCategory.SWIPE_DECLUTTER -> startSwipeDeclutter(activeVolume)
-            ExploreToolCategory.MEDIA_SQUEEZER -> startMediaSqueezer(activeVolume)
-            ExploreToolCategory.APP_CONTROL -> startAppControl()
+            ExploreToolCategory.SWIPE_DECLUTTER -> startSwipeDeclutter(activeVolume, onCategoryStarted)
+            ExploreToolCategory.MEDIA_SQUEEZER -> startMediaSqueezer(activeVolume, onCategoryStarted)
+            ExploreToolCategory.APP_CONTROL -> startAppControl(onCategoryStarted)
             else -> Unit
         }
     }
 
-    private fun startSwipeDeclutter(activeVolume: DetectedStorageVolume?) {
+    private fun isBusyWithScan(): Boolean {
+        val hasActiveJob = synchronized(jobLock) { activeScanJob?.isActive == true }
+        return hasActiveJob || scanCoordinator.scanMutex.isLocked.value
+    }
+
+    private fun startLockedVolumeScan(
+        category: ExploreToolCategory,
+        activeVolume: DetectedStorageVolume?,
+        onCategoryStarted: () -> Unit,
+        scanner: suspend (
+            rootDir: File,
+            volumeLabel: String,
+            whitelist: Set<String>,
+            throttle: () -> ThrottlePolicySnapshot,
+        ) -> ExploreScanUiState,
+    ) {
         val rootDir = activeVolume?.rootDirectory
         if (activeVolume == null || rootDir == null) {
             exploreUiState.value = ExploreScanUiState.Error(
-                category = ExploreToolCategory.SWIPE_DECLUTTER,
+                category = category,
                 message = appContext.getString(R.string.v07_volume_unavailable),
             )
             return
         }
-        exploreUiState.value = ExploreScanUiState.Scanning(
+        if (isBusyWithScan()) {
+            onEmitSnackbar(R.string.v07_scan_busy, emptyList())
+            return
+        }
+
+        lateinit var launchedJob: Job
+        launchedJob = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val result = scanCoordinator.scanMutex.withScanLock {
+                    withContext(Dispatchers.Main.immediate) {
+                        onCategoryStarted()
+                        exploreUiState.value = ExploreScanUiState.Scanning(
+                            category = category,
+                            volumeLabel = activeVolume.label,
+                        )
+                    }
+                    val thermalMonitor = AndroidThermalMonitor(appContext)
+                    thermalMonitor.start()
+                    try {
+                        val whitelist = whitelistRepository.getAllSnapshot()
+                            .map { it.canonicalPath }
+                            .toSet()
+                        Result.success(
+                            scanner(rootDir, activeVolume.label, whitelist) {
+                                thermalMonitor.currentPolicy()
+                            },
+                        )
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (t: Throwable) {
+                        Result.failure(t)
+                    } finally {
+                        thermalMonitor.stop()
+                    }
+                }
+
+                if (result == null) {
+                    onEmitSnackbar(R.string.v07_scan_busy, emptyList())
+                    return@launch
+                }
+
+                result.onSuccess { readyState ->
+                    exploreUiState.value = readyState
+                }.onFailure { err ->
+                    exploreUiState.value = ExploreScanUiState.Error(
+                        category = category,
+                        message = err.message ?: appContext.getString(R.string.v07_scan_failed),
+                    )
+                }
+            } finally {
+                synchronized(jobLock) {
+                    if (activeScanJob === launchedJob) {
+                        activeScanJob = null
+                    }
+                }
+            }
+        }
+        synchronized(jobLock) {
+            activeScanJob = launchedJob
+        }
+        val _ = launchedJob.start()
+    }
+
+    private fun startSwipeDeclutter(
+        activeVolume: DetectedStorageVolume?,
+        onCategoryStarted: () -> Unit,
+    ) {
+        startLockedVolumeScan(
             category = ExploreToolCategory.SWIPE_DECLUTTER,
-            volumeLabel = activeVolume.label,
-        )
-
-        scope.launch {
-            val result = scanCoordinator.scanMutex.withScanLock {
-                val thermalMonitor = AndroidThermalMonitor(appContext)
-                thermalMonitor.start()
-                try {
-                    val whitelist = whitelistRepository.getAllSnapshot().map { it.canonicalPath }.toSet()
-                    Result.success(
-                        SwipeDeclutterScanner.scanMediaDeck(
-                            rootDirectory = rootDir,
-                            volumeLabel = activeVolume.label,
-                            whitelistedPaths = whitelist,
-                            throttlePolicyProvider = { thermalMonitor.currentPolicy() },
-                        ),
-                    )
-                } catch (t: Throwable) {
-                    Result.failure(t)
-                } finally {
-                    thermalMonitor.stop()
-                }
-            }
-
-            if (result == null) {
-                exploreUiState.value = ExploreScanUiState.Error(
-                    category = ExploreToolCategory.SWIPE_DECLUTTER,
-                    message = appContext.getString(R.string.v07_scan_busy),
-                )
-                return@launch
-            }
-
-            result.onSuccess { session ->
-                exploreUiState.value = ExploreScanUiState.SwipeDeclutter(session)
-            }.onFailure { err ->
-                exploreUiState.value = ExploreScanUiState.Error(
-                    category = ExploreToolCategory.SWIPE_DECLUTTER,
-                    message = err.message ?: appContext.getString(R.string.v07_scan_failed),
-                )
-            }
+            activeVolume = activeVolume,
+            onCategoryStarted = onCategoryStarted,
+        ) { rootDir, volumeLabel, whitelist, throttle ->
+            val session = SwipeDeclutterScanner.scanMediaDeck(
+                rootDirectory = rootDir,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelist,
+                throttlePolicyProvider = throttle,
+            )
+            ExploreScanUiState.SwipeDeclutter(session)
         }
     }
 
-    private fun startMediaSqueezer(activeVolume: DetectedStorageVolume?) {
-        val rootDir = activeVolume?.rootDirectory
-        if (activeVolume == null || rootDir == null) {
-            exploreUiState.value = ExploreScanUiState.Error(
-                category = ExploreToolCategory.MEDIA_SQUEEZER,
-                message = appContext.getString(R.string.v07_volume_unavailable),
+    private fun startMediaSqueezer(
+        activeVolume: DetectedStorageVolume?,
+        onCategoryStarted: () -> Unit,
+    ) {
+        startLockedVolumeScan(
+            category = ExploreToolCategory.MEDIA_SQUEEZER,
+            activeVolume = activeVolume,
+            onCategoryStarted = onCategoryStarted,
+        ) { rootDir, volumeLabel, whitelist, throttle ->
+            val session = mediaSqueezerEngine.scanCandidates(
+                rootDirectory = rootDir,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelist,
+                throttlePolicyProvider = throttle,
             )
+            ExploreScanUiState.MediaSqueezer(session)
+        }
+    }
+
+    private fun startAppControl(onCategoryStarted: () -> Unit = {}) {
+        val previousSession = (exploreUiState.value as? ExploreScanUiState.AppControl)?.session
+        if (previousSession == null && isBusyWithScan()) {
+            onEmitSnackbar(R.string.v07_scan_busy, emptyList())
             return
         }
-        exploreUiState.value = ExploreScanUiState.Scanning(
-            category = ExploreToolCategory.MEDIA_SQUEEZER,
-            volumeLabel = activeVolume.label,
-        )
-
-        scope.launch {
-            val result = scanCoordinator.scanMutex.withScanLock {
-                val thermalMonitor = AndroidThermalMonitor(appContext)
-                thermalMonitor.start()
-                try {
-                    val whitelist = whitelistRepository.getAllSnapshot().map { it.canonicalPath }.toSet()
-                    Result.success(
-                        mediaSqueezerEngine.scanCandidates(
-                            rootDirectory = rootDir,
-                            volumeLabel = activeVolume.label,
-                            whitelistedPaths = whitelist,
-                            throttlePolicyProvider = { thermalMonitor.currentPolicy() },
-                        ),
-                    )
-                } catch (t: Throwable) {
-                    Result.failure(t)
-                } finally {
-                    thermalMonitor.stop()
-                }
-            }
-
-            if (result == null) {
-                exploreUiState.value = ExploreScanUiState.Error(
-                    category = ExploreToolCategory.MEDIA_SQUEEZER,
-                    message = appContext.getString(R.string.v07_scan_busy),
-                )
-                return@launch
-            }
-
-            result.onSuccess { session ->
-                exploreUiState.value = ExploreScanUiState.MediaSqueezer(session)
-            }.onFailure { err ->
-                exploreUiState.value = ExploreScanUiState.Error(
-                    category = ExploreToolCategory.MEDIA_SQUEEZER,
-                    message = err.message ?: appContext.getString(R.string.v07_scan_failed),
-                )
-            }
-        }
-    }
-
-    private fun startAppControl() {
-        val previousSession = (exploreUiState.value as? ExploreScanUiState.AppControl)?.session
+        onCategoryStarted()
         if (previousSession == null) {
             exploreUiState.value = ExploreScanUiState.Scanning(
                 category = ExploreToolCategory.APP_CONTROL,
                 volumeLabel = appContext.getString(R.string.appcontrol_title),
             )
+        } else {
+            cancelActiveJobs()
         }
 
-        scope.launch {
-            val result = suspendRunCatching {
-                appControlAnalyzer.inspectInstalledApps()
-            }
-            result.onSuccess { snapshot ->
-                val nextSession = previousSession?.copy(snapshot = snapshot)
-                    ?: AppControlUiSession(snapshot = snapshot)
-                exploreUiState.value = ExploreScanUiState.AppControl(nextSession)
-            }.onFailure { err ->
-                exploreUiState.value = ExploreScanUiState.Error(
-                    category = ExploreToolCategory.APP_CONTROL,
-                    message = err.message ?: appContext.getString(R.string.v07_scan_failed),
-                )
+        lateinit var appControlJob: Job
+        appControlJob = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val result = suspendRunCatching {
+                    appControlAnalyzer.inspectInstalledApps()
+                }
+                result.onSuccess { snapshot ->
+                    val nextSession = previousSession?.copy(snapshot = snapshot)
+                        ?: AppControlUiSession(snapshot = snapshot)
+                    exploreUiState.value = ExploreScanUiState.AppControl(nextSession)
+                }.onFailure { err ->
+                    exploreUiState.value = ExploreScanUiState.Error(
+                        category = ExploreToolCategory.APP_CONTROL,
+                        message = err.message ?: appContext.getString(R.string.v07_scan_failed),
+                    )
+                }
+            } finally {
+                synchronized(jobLock) {
+                    if (activeScanJob === appControlJob) {
+                        activeScanJob = null
+                    }
+                }
             }
         }
+        synchronized(jobLock) {
+            activeScanJob = appControlJob
+        }
+        val _ = appControlJob.start()
     }
 
     fun pruneMissingSwiperItems() {

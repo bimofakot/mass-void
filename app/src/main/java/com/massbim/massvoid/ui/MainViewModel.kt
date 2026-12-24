@@ -26,6 +26,7 @@ import com.massbim.massvoid.data.repository.WhitelistRepository
 import com.massbim.massvoid.domain.SafUriResolver
 import com.massbim.massvoid.domain.WhitelistMatcher
 import com.massbim.massvoid.domain.scanner.DetectedStorageVolume
+import com.massbim.massvoid.domain.scanner.ExploreScanOutcome
 import com.massbim.massvoid.domain.scanner.ExploreToolCategory
 import com.massbim.massvoid.domain.scanner.FindingTypeFilter
 import com.massbim.massvoid.domain.scanner.LargeOldFilterConfig
@@ -69,7 +70,9 @@ import com.massbim.massvoid.widget.MassVoidWidgetUpdater
 import com.massbim.massvoid.worker.AuditReminderScheduler
 import com.massbim.massvoid.worker.TrashPurgeScheduler
 import rikka.shizuku.Shizuku
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -191,6 +194,7 @@ class MainViewModel(
     private var pendingShizukuReturnToStatus: Boolean = false
     private var activeLargeOldConfig = LargeOldFilterConfig()
     private var activeExploreCategory: ExploreToolCategory? = null
+    private var exploreScanJob: Job? = null
     private var pendingCleanupCategoryLabel: String = "SAFE_JUNK"
 
     private val v07ToolsDelegate = V07ToolsDelegate(
@@ -393,8 +397,12 @@ class MainViewModel(
             return
         }
 
-        activeExploreCategory = category
         if (category == ExploreToolCategory.APP_CACHE_CLEANER) {
+            if (!isPullRefresh && scanCoordinator.scanMutex.isLocked.value) {
+                emitSnackbar(R.string.v07_scan_busy)
+                return
+            }
+            activeExploreCategory = category
             v08CacheCleanerDelegate.launchCacheCleaner()
             return
         }
@@ -402,47 +410,77 @@ class MainViewModel(
             category == ExploreToolCategory.MEDIA_SQUEEZER ||
             category == ExploreToolCategory.APP_CONTROL
         ) {
-            v07ToolsDelegate.launchTool(category, activeVolume)
+            v07ToolsDelegate.launchTool(
+                category = category,
+                activeVolume = activeVolume,
+                onCategoryStarted = { activeExploreCategory = category },
+            )
             return
         }
-        val currentState = _exploreUiState.value
-        if (isPullRefresh && currentState is ExploreScanUiState.Ready) {
-            _exploreUiState.value = currentState.copy(isRefreshing = true)
-        } else {
-            _exploreUiState.value = ExploreScanUiState.Scanning(
-                category = category,
-                volumeLabel = activeVolume.label,
-            )
+
+        if (exploreScanJob?.isActive == true || scanCoordinator.scanMutex.isLocked.value) {
+            emitSnackbar(R.string.v07_scan_busy)
+            return
         }
 
-        viewModelScope.launch {
-            val result = scanCoordinator.executeExploreScan(
-                category = category,
-                volume = activeVolume,
-                largeOldConfig = activeLargeOldConfig,
-            )
-            result.onSuccess { scanResult ->
-                val defaultSelected = scanResult.items
-                    .filter { it.zone == ScanZone.SAFE && it.isDefaultChecked && !it.isProtectedOriginal }
-                    .map { it.id }
-                    .toSet()
-                val preservedFilter = (currentState as? ExploreScanUiState.Ready)?.takeIf { isPullRefresh }?.filterSort
-                    ?: ScanFilterSortState()
-                _exploreUiState.value = ExploreScanUiState.Ready(
-                    result = scanResult,
-                    selectedIds = defaultSelected,
-                    isMultiSelectMode = false,
-                    filterSort = preservedFilter,
-                    largeOldConfig = activeLargeOldConfig,
-                    isRefreshing = false,
-                )
-            }.onFailure { throwable ->
-                _exploreUiState.value = ExploreScanUiState.Error(
+        val currentState = _exploreUiState.value
+        lateinit var scanJob: Job
+        scanJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val outcome = scanCoordinator.executeExploreScan(
                     category = category,
-                    message = throwable.message ?: "Gagal memindai kategori ini.",
+                    volume = activeVolume,
+                    largeOldConfig = activeLargeOldConfig,
+                    onLockAcquired = {
+                        activeExploreCategory = category
+                        if (isPullRefresh && currentState is ExploreScanUiState.Ready) {
+                            _exploreUiState.value = currentState.copy(isRefreshing = true)
+                        } else {
+                            _exploreUiState.value = ExploreScanUiState.Scanning(
+                                category = category,
+                                volumeLabel = activeVolume.label,
+                            )
+                        }
+                    },
                 )
+                when (outcome) {
+                    is ExploreScanOutcome.Success -> {
+                        val scanResult = outcome.result
+                        val defaultSelected = scanResult.items
+                            .filter { it.zone == ScanZone.SAFE && it.isDefaultChecked && !it.isProtectedOriginal }
+                            .map { it.id }
+                            .toSet()
+                        val preservedFilter = (currentState as? ExploreScanUiState.Ready)
+                            ?.takeIf { isPullRefresh }
+                            ?.filterSort
+                            ?: ScanFilterSortState()
+                        _exploreUiState.value = ExploreScanUiState.Ready(
+                            result = scanResult,
+                            selectedIds = defaultSelected,
+                            isMultiSelectMode = false,
+                            filterSort = preservedFilter,
+                            largeOldConfig = activeLargeOldConfig,
+                            isRefreshing = false,
+                        )
+                    }
+                    is ExploreScanOutcome.Failure -> {
+                        _exploreUiState.value = ExploreScanUiState.Error(
+                            category = category,
+                            message = outcome.throwable.message ?: "Gagal memindai kategori ini.",
+                        )
+                    }
+                    is ExploreScanOutcome.Busy -> {
+                        emitSnackbar(R.string.v07_scan_busy)
+                    }
+                }
+            } finally {
+                if (exploreScanJob === scanJob) {
+                    exploreScanJob = null
+                }
             }
         }
+        exploreScanJob = scanJob
+        val _ = scanJob.start()
     }
 
     fun refreshActiveExploreScan() {
@@ -451,6 +489,10 @@ class MainViewModel(
     }
 
     fun closeExploreResults() {
+        exploreScanJob?.cancel()
+        exploreScanJob = null
+        v07ToolsDelegate.cancelActiveJobs()
+        v08CacheCleanerDelegate.cancelActiveJobs()
         activeExploreCategory = null
         _exploreUiState.value = ExploreScanUiState.Idle
     }

@@ -347,6 +347,15 @@ fun ExploreScreen(
                             LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            OutlinedButton(
+                                onClick = onCloseResults,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("explore_scanning_cancel_button"),
+                            ) {
+                                Text(text = stringResource(R.string.explore_scanning_cancel))
+                            }
                         }
                     }
                     SkeletonShimmerCard()

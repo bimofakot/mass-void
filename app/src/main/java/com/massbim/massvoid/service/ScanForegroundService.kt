@@ -20,7 +20,9 @@ import com.massbim.massvoid.core.util.LocaleFormatters
 import com.massbim.massvoid.domain.scanner.ScanProgressState
 import com.massbim.massvoid.domain.scanner.StorageVolumeDetector
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -29,6 +31,8 @@ import java.io.File
 class ScanForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val serviceJobLock = Any()
+    private var activeServiceScanJob: Job? = null
     private var lastNotificationUpdateElapsedMs: Long = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -39,6 +43,7 @@ class ScanForegroundService : Service() {
 
         when (intent?.action) {
             ACTION_STOP_SCAN -> {
+                cancelServiceScanJob()
                 coordinator.cancelActiveScan()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -46,21 +51,30 @@ class ScanForegroundService : Service() {
             }
 
             ACTION_START_SCAN, null -> {
-                ensureNotificationChannel()
-                val initialNotification = buildProgressNotification(ScanProgressState())
-                val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                } else {
-                    0
+                val serviceAlreadyScanning = synchronized(serviceJobLock) {
+                    activeServiceScanJob?.isActive == true
                 }
-                ServiceCompat.startForeground(
-                    this,
-                    NOTIFICATION_ID,
-                    initialNotification,
-                    serviceType,
-                )
+                if (!serviceAlreadyScanning) {
+                    ensureNotificationChannel()
+                    val initialNotification = buildProgressNotification(ScanProgressState())
+                    val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                    } else {
+                        0
+                    }
+                    ServiceCompat.startForeground(
+                        this,
+                        NOTIFICATION_ID,
+                        initialNotification,
+                        serviceType,
+                    )
+                }
 
                 if (coordinator.scanMutex.isLocked.value) {
+                    if (!serviceAlreadyScanning) {
+                        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
                     return START_NOT_STICKY
                 }
 
@@ -68,7 +82,8 @@ class ScanForegroundService : Service() {
                 val overrideRootPath = intent?.getStringExtra(EXTRA_OVERRIDE_ROOT_PATH)
                 val overrideRoot = overrideRootPath?.let { File(it) }
 
-                val scanJob = serviceScope.launch {
+                lateinit var scanJob: Job
+                scanJob = serviceScope.launch(start = CoroutineStart.LAZY) {
                     try {
                         val volumes = StorageVolumeDetector.detectVolumes(applicationContext)
                         val targetVolume = volumes.firstOrNull { it.id == requestedVolumeId }
@@ -85,6 +100,11 @@ class ScanForegroundService : Service() {
                             },
                         )
                     } finally {
+                        synchronized(serviceJobLock) {
+                            if (activeServiceScanJob === scanJob) {
+                                activeServiceScanJob = null
+                            }
+                        }
                         ServiceCompat.stopForeground(
                             this@ScanForegroundService,
                             ServiceCompat.STOP_FOREGROUND_REMOVE,
@@ -92,16 +112,41 @@ class ScanForegroundService : Service() {
                         stopSelf()
                     }
                 }
+                synchronized(serviceJobLock) {
+                    activeServiceScanJob = scanJob
+                }
                 coordinator.attachActiveJob(scanJob)
+                val _ = scanJob.start()
             }
         }
 
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        val coordinator = (application as? MassVoidApp)?.scanCoordinator
+        coordinator?.cancelActiveScan()
+        cancelServiceScanJob()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            super.onTimeout(startId, fgsType)
+        }
+    }
+
     override fun onDestroy() {
+        cancelServiceScanJob()
         super.onDestroy()
         serviceScope.cancel()
+    }
+
+    private fun cancelServiceScanJob() {
+        val job = synchronized(serviceJobLock) {
+            val current = activeServiceScanJob
+            activeServiceScanJob = null
+            current
+        }
+        job?.cancel()
     }
 
     private fun ensureNotificationChannel() {
