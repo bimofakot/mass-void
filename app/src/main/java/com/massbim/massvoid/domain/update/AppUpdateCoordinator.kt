@@ -2,8 +2,10 @@ package com.massbim.massvoid.domain.update
 
 import android.content.Context
 import android.content.Intent
+import com.massbim.core.network.update.GitHubUpdateClient
 import com.massbim.core.network.update.GitHubUpdateConfig
 import com.massbim.core.network.update.ReleaseUpdateInfo
+import com.massbim.core.network.update.SemVerComparator
 import com.massbim.core.update.ApkInstaller
 import com.massbim.core.update.ApkVerificationResult
 import com.massbim.core.update.InstallSessionStartResult
@@ -51,6 +53,7 @@ sealed interface UpdateUiState {
     data class ReadyToInstall(
         val release: ReleaseUpdateInfo,
         val verifiedApkFile: File,
+        val autoInstallLaunched: Boolean = false,
     ) : UpdateUiState
 
     data class Error(
@@ -79,6 +82,18 @@ class AppUpdateCoordinator(
     private val appContext: Context,
     private val preferencesRepository: MassVoidPreferencesRepository,
     private val sessionState: UpdateSessionState = UpdateSessionState(),
+    private val updateChecker: suspend (
+        config: GitHubUpdateConfig,
+        cachedEtag: String?,
+        cachedReleaseJson: String?,
+    ) -> UpdateCheckResult = { config, etag, releaseJson ->
+        UpdateChecker.check(
+            config = config,
+            cachedEtag = etag,
+            cachedReleaseJson = releaseJson,
+            enableVersionJsonFallback = true,
+        )
+    },
 ) {
     private val updateConfig = GitHubUpdateConfig(
         owner = "bimofakot",
@@ -161,26 +176,26 @@ class AppUpdateCoordinator(
         coldStartCheckAttempted = true
 
         val cached = preferencesRepository.readCachedReleaseMetadata()
-        val result = UpdateChecker.check(
-            config = updateConfig,
-            cachedEtag = cached.etag,
-            cachedReleaseJson = cached.releaseJson,
-            enableVersionJsonFallback = true,
+        val result = updateChecker(
+            updateConfig,
+            cached.etag,
+            cached.releaseJson,
         )
 
         when (result) {
             is UpdateCheckResult.UpdateAvailable -> {
                 persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
-                if (sessionState.shouldShowAutoPrompt(result.release.versionTag) &&
-                    _updateUiState.value is UpdateUiState.Hidden
-                ) {
-                    _updateUiState.value = UpdateUiState.Available(result.release)
-                }
+                showAutoPromptIfEligible(result.release)
             }
             is UpdateCheckResult.UpToDate -> {
                 persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
             }
-            is UpdateCheckResult.NotModified,
+            is UpdateCheckResult.NotModified -> {
+                val cachedRelease = evaluateCachedRelease(cached.releaseJson)
+                if (cachedRelease != null) {
+                    showAutoPromptIfEligible(cachedRelease)
+                }
+            }
             is UpdateCheckResult.IncompleteRelease,
             is UpdateCheckResult.Failed -> Unit
         }
@@ -189,11 +204,10 @@ class AppUpdateCoordinator(
     suspend fun checkManually(): ManualUpdateCheckStatus {
         _manualCheckStatus.value = ManualUpdateCheckStatus.Checking
         val cached = preferencesRepository.readCachedReleaseMetadata()
-        val result = UpdateChecker.check(
-            config = updateConfig,
-            cachedEtag = cached.etag,
-            cachedReleaseJson = cached.releaseJson,
-            enableVersionJsonFallback = true,
+        val result = updateChecker(
+            updateConfig,
+            null,
+            cached.releaseJson,
         )
 
         val finalStatus = when (result) {
@@ -206,13 +220,43 @@ class AppUpdateCoordinator(
                 persistCacheIfPrimary(result.fromFallback, result.etag, result.rawReleaseJson)
                 ManualUpdateCheckStatus.UpToDate
             }
-            is UpdateCheckResult.NotModified -> ManualUpdateCheckStatus.UpToDate
+            is UpdateCheckResult.NotModified -> {
+                val cachedRelease = evaluateCachedRelease(cached.releaseJson)
+                if (cachedRelease != null) {
+                    _updateUiState.value = UpdateUiState.Available(cachedRelease)
+                    ManualUpdateCheckStatus.UpdateAvailable(cachedRelease.versionTag)
+                } else {
+                    ManualUpdateCheckStatus.UpToDate
+                }
+            }
             is UpdateCheckResult.IncompleteRelease -> ManualUpdateCheckStatus.Error(result.reason)
             is UpdateCheckResult.Failed -> ManualUpdateCheckStatus.Error(result.message)
         }
 
         _manualCheckStatus.value = finalStatus
         return finalStatus
+    }
+
+    private fun showAutoPromptIfEligible(release: ReleaseUpdateInfo) {
+        if (sessionState.shouldShowAutoPrompt(release.versionTag) &&
+            _updateUiState.value is UpdateUiState.Hidden
+        ) {
+            _updateUiState.value = UpdateUiState.Available(release)
+        }
+    }
+
+    private fun evaluateCachedRelease(cachedReleaseJson: String?): ReleaseUpdateInfo? {
+        if (cachedReleaseJson.isNullOrBlank()) return null
+        val parsed = GitHubUpdateClient.parseReleaseJson(
+            rawJson = cachedReleaseJson,
+            config = updateConfig,
+        ) ?: return null
+        if (parsed.versionTag.isBlank() || parsed.apkDownloadUrl.isBlank()) return null
+        val isNewer = SemVerComparator.isNewerVersion(
+            candidateVersion = parsed.versionTag,
+            currentVersion = updateConfig.currentVersionName,
+        )
+        return parsed.takeIf { isNewer }
     }
 
     private suspend fun persistCacheIfPrimary(
@@ -368,6 +412,10 @@ class AppUpdateCoordinator(
         }
 
         activeInstallRelease = release
+        val currentState = _updateUiState.value
+        if (currentState is UpdateUiState.ReadyToInstall && !currentState.autoInstallLaunched) {
+            _updateUiState.value = currentState.copy(autoInstallLaunched = true)
+        }
         when (val startResult = ApkInstaller.installApk(appContext, apkFile)) {
             is InstallSessionStartResult.Started -> Unit
             is InstallSessionStartResult.PermissionRequired -> {

@@ -19,6 +19,7 @@ import com.massbim.massvoid.domain.scanner.ShizukuBridge
 import com.massbim.massvoid.ui.screens.explore.ExploreScanUiState
 import com.massbim.massvoid.ui.screens.explore.V08CacheCleanerActions
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -36,6 +37,8 @@ class V08CacheCleanerDelegate(
     private val onAfterStorageMutated: suspend () -> Unit,
 ) {
 
+    private val loadJobLock = Any()
+    private var loadJob: Job? = null
     private var batchJob: Job? = null
     private var guidedStartedAtMs: Long = 0L
 
@@ -50,6 +53,15 @@ class V08CacheCleanerDelegate(
         }
     }
 
+    fun cancelActiveJobs() {
+        val jobToCancel = synchronized(loadJobLock) {
+            val current = loadJob
+            loadJob = null
+            current
+        }
+        jobToCancel?.cancel()
+    }
+
     fun launchCacheCleaner() {
         val previous = (exploreUiState.value as? ExploreScanUiState.AppCacheCleaner)?.session
         if (previous == null) {
@@ -57,11 +69,15 @@ class V08CacheCleanerDelegate(
                 category = ExploreToolCategory.APP_CACHE_CLEANER,
                 volumeLabel = appContext.getString(R.string.cache_cleaner_title),
             )
+        } else {
+            cancelActiveJobs()
         }
 
-        scope.launch {
-            suspendRunCatching {
-                cacheStatsReader.readSnapshot()
+        lateinit var currentLoadJob: Job
+        currentLoadJob = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                suspendRunCatching {
+                    cacheStatsReader.readSnapshot()
             }.onSuccess { snapshot ->
                 val existingGuided = previous?.guidedSession?.let { guided ->
                     val refreshedItems = guided.items.map { item ->
@@ -123,7 +139,18 @@ class V08CacheCleanerDelegate(
                     message = err.message ?: appContext.getString(R.string.v07_scan_failed),
                 )
             }
+            } finally {
+                synchronized(loadJobLock) {
+                    if (loadJob === currentLoadJob) {
+                        loadJob = null
+                    }
+                }
+            }
         }
+        synchronized(loadJobLock) {
+            loadJob = currentLoadJob
+        }
+        val _ = currentLoadJob.start()
     }
 
     fun buildActions(): V08CacheCleanerActions = V08CacheCleanerActions(

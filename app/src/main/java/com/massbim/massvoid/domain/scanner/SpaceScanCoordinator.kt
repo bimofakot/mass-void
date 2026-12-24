@@ -6,12 +6,23 @@ import com.massbim.massvoid.data.local.dao.FileHashCacheDao
 import com.massbim.massvoid.data.repository.WhitelistRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+
+sealed interface ExploreScanOutcome {
+    data class Success(val result: ExploreScanResult) : ExploreScanOutcome
+    data class Failure(val throwable: Throwable) : ExploreScanOutcome
+    data object Busy : ExploreScanOutcome
+}
 
 /**
  * Mengoordinasikan siklus hidup pemindaian ruang penyimpanan antara
@@ -30,16 +41,24 @@ class SpaceScanCoordinator(
     private val _auditResult = MutableStateFlow<SpaceAuditResult?>(null)
     val auditResult: StateFlow<SpaceAuditResult?> = _auditResult.asStateFlow()
 
+    private val jobLock = Any()
+
     @Volatile
     private var activeJob: Job? = null
 
     fun attachActiveJob(job: Job) {
-        activeJob = job
+        synchronized(jobLock) {
+            activeJob = job
+        }
     }
 
     fun cancelActiveScan() {
-        activeJob?.cancel()
-        activeJob = null
+        val jobToCancel = synchronized(jobLock) {
+            val current = activeJob
+            activeJob = null
+            current
+        }
+        jobToCancel?.cancel()
     }
 
     fun launchFallbackInScope(
@@ -47,10 +66,11 @@ class SpaceScanCoordinator(
         volume: DetectedStorageVolume,
         overrideRoot: File? = null,
     ) {
-        val job = scope.launch {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             executeScan(volume = volume, overrideRoot = overrideRoot)
         }
         attachActiveJob(job)
+        val _ = job.start()
     }
 
     suspend fun executeScan(
@@ -59,6 +79,13 @@ class SpaceScanCoordinator(
         onProgressUpdate: suspend (ScanProgressState) -> Unit = {},
     ): SpaceAuditResult? {
         return scanMutex.withScanLock {
+            val currentJob = currentCoroutineContext()[Job]
+            synchronized(jobLock) {
+                if (activeJob == null && currentJob != null) {
+                    activeJob = currentJob
+                }
+            }
+
             val targetRoot = overrideRoot ?: volume.rootDirectory
             if (targetRoot == null) {
                 val err = ScanProgressState(
@@ -69,6 +96,7 @@ class SpaceScanCoordinator(
                 )
                 _progressState.value = err
                 onProgressUpdate(err)
+                clearActiveJobIfSame(currentJob)
                 return@withScanLock null
             }
 
@@ -114,12 +142,16 @@ class SpaceScanCoordinator(
                 onProgressUpdate(completedState)
                 result
             } catch (cancel: CancellationException) {
-                val cancelledState = _progressState.value.copy(
-                    phase = ScanPhase.CANCELLED,
-                    estimatedRemainingSeconds = null,
-                )
-                _progressState.value = cancelledState
-                onProgressUpdate(cancelledState)
+                // Terapkan NonCancellable di dalam kunci scanMutex agar pembaruan status batal
+                // selalu tuntas sebelum mutex terbuka untuk pemindaian berikutnya.
+                withContext(NonCancellable) {
+                    val cancelledState = _progressState.value.copy(
+                        phase = ScanPhase.CANCELLED,
+                        estimatedRemainingSeconds = null,
+                    )
+                    _progressState.value = cancelledState
+                    onProgressUpdate(cancelledState)
+                }
                 throw cancel
             } catch (throwable: Throwable) {
                 val errorState = _progressState.value.copy(
@@ -132,7 +164,7 @@ class SpaceScanCoordinator(
                 null
             } finally {
                 thermalMonitor.stop()
-                activeJob = null
+                clearActiveJobIfSame(currentJob)
             }
         }
     }
@@ -142,78 +174,107 @@ class SpaceScanCoordinator(
         volume: DetectedStorageVolume,
         largeOldConfig: LargeOldFilterConfig = LargeOldFilterConfig(),
         overrideRoot: File? = null,
-    ): Result<ExploreScanResult> {
-        val targetRoot = overrideRoot ?: volume.rootDirectory
-            ?: return Result.failure(IllegalStateException("Folder volume tidak dapat diakses langsung."))
+        onLockAcquired: suspend () -> Unit = {},
+    ): ExploreScanOutcome {
+        val lockedOutcome = scanMutex.withScanLock {
+            val targetRoot = overrideRoot ?: volume.rootDirectory
+                ?: return@withScanLock ExploreScanOutcome.Failure(
+                    IllegalStateException("Folder volume tidak dapat diakses langsung."),
+                )
 
-        val lockedResult = scanMutex.withScanLock {
+            withContext(Dispatchers.Main.immediate) {
+                onLockAcquired()
+            }
+
             val thermalMonitor = AndroidThermalMonitor(appContext)
             thermalMonitor.start()
             try {
-                val whitelistPaths = whitelistRepository.getAllSnapshot()
-                    .map { it.canonicalPath }
-                    .toSet()
-
-                val throttleProvider = { thermalMonitor.currentPolicy() }
-                val scanResult = when (category) {
-                    ExploreToolCategory.DUPLICATE_FILES -> ExactDuplicateFinder(
-                        fileHashCacheDao = fileHashCacheDao,
-                    ).analyze(
-                        rootDirectory = targetRoot,
-                        volumeLabel = volume.label,
-                        whitelistedPaths = whitelistPaths,
-                        throttlePolicyProvider = throttleProvider,
-                    )
-                    ExploreToolCategory.SIMILAR_BLURRY_PHOTOS -> SimilarPhotoFinder(
-                        fileHashCacheDao = fileHashCacheDao,
-                    ).analyze(
-                        rootDirectory = targetRoot,
-                        volumeLabel = volume.label,
-                        whitelistedPaths = whitelistPaths,
-                        throttlePolicyProvider = throttleProvider,
-                    )
-                    ExploreToolCategory.SMART_APK_MANAGER -> SmartApkAnalyzer(
-                        context = appContext,
-                    ).analyze(
-                        rootDirectory = targetRoot,
-                        volumeLabel = volume.label,
-                        whitelistedPaths = whitelistPaths,
-                        throttlePolicyProvider = throttleProvider,
-                    )
-                    ExploreToolCategory.SCREENSHOT_MANAGER -> ScreenshotManagerAnalyzer.analyze(
-                        rootDirectory = targetRoot,
-                        volumeLabel = volume.label,
-                        whitelistedPaths = whitelistPaths,
-                        throttlePolicyProvider = throttleProvider,
-                    )
-                    ExploreToolCategory.CORPSE_FINDER -> CorpseFinderAnalyzer(
-                        context = appContext,
-                    ).analyze(
-                        rootDirectory = targetRoot,
-                        volumeLabel = volume.label,
-                        whitelistedPaths = whitelistPaths,
-                        throttlePolicyProvider = throttleProvider,
-                    )
-                    else -> SafeJunkScanner.scanCategory(
-                        category = category,
-                        rootDirectory = targetRoot,
-                        volumeLabel = volume.label,
-                        whitelistedPaths = whitelistPaths,
-                        largeOldConfig = largeOldConfig,
-                        throttlePolicyProvider = throttleProvider,
-                    )
-                }
-                Result.success(scanResult)
+                val scanResult = runExploreCategoryAnalyzer(
+                    category = category,
+                    targetRoot = targetRoot,
+                    volumeLabel = volume.label,
+                    largeOldConfig = largeOldConfig,
+                    throttlePolicyProvider = { thermalMonitor.currentPolicy() },
+                )
+                ExploreScanOutcome.Success(scanResult)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (throwable: Throwable) {
-                Result.failure(throwable)
+                ExploreScanOutcome.Failure(throwable)
             } finally {
                 thermalMonitor.stop()
             }
         }
 
-        return lockedResult
-            ?: Result.failure(IllegalStateException("Proses audit lain sedang berjalan. Tunggu sebentar."))
+        return lockedOutcome ?: ExploreScanOutcome.Busy
+    }
+
+    private suspend fun runExploreCategoryAnalyzer(
+        category: ExploreToolCategory,
+        targetRoot: File,
+        volumeLabel: String,
+        largeOldConfig: LargeOldFilterConfig,
+        throttlePolicyProvider: () -> ThrottlePolicySnapshot,
+    ): ExploreScanResult {
+        val whitelistPaths = whitelistRepository.getAllSnapshot()
+            .map { it.canonicalPath }
+            .toSet()
+
+        return when (category) {
+            ExploreToolCategory.DUPLICATE_FILES -> ExactDuplicateFinder(
+                fileHashCacheDao = fileHashCacheDao,
+            ).analyze(
+                rootDirectory = targetRoot,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistPaths,
+                throttlePolicyProvider = throttlePolicyProvider,
+            )
+            ExploreToolCategory.SIMILAR_BLURRY_PHOTOS -> SimilarPhotoFinder(
+                fileHashCacheDao = fileHashCacheDao,
+            ).analyze(
+                rootDirectory = targetRoot,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistPaths,
+                throttlePolicyProvider = throttlePolicyProvider,
+            )
+            ExploreToolCategory.SMART_APK_MANAGER -> SmartApkAnalyzer(
+                context = appContext,
+            ).analyze(
+                rootDirectory = targetRoot,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistPaths,
+                throttlePolicyProvider = throttlePolicyProvider,
+            )
+            ExploreToolCategory.SCREENSHOT_MANAGER -> ScreenshotManagerAnalyzer.analyze(
+                rootDirectory = targetRoot,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistPaths,
+                throttlePolicyProvider = throttlePolicyProvider,
+            )
+            ExploreToolCategory.CORPSE_FINDER -> CorpseFinderAnalyzer(
+                context = appContext,
+            ).analyze(
+                rootDirectory = targetRoot,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistPaths,
+                throttlePolicyProvider = throttlePolicyProvider,
+            )
+            else -> SafeJunkScanner.scanCategory(
+                category = category,
+                rootDirectory = targetRoot,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistPaths,
+                largeOldConfig = largeOldConfig,
+                throttlePolicyProvider = throttlePolicyProvider,
+            )
+        }
+    }
+
+    private fun clearActiveJobIfSame(currentJob: Job?) {
+        synchronized(jobLock) {
+            if (activeJob === currentJob) {
+                activeJob = null
+            }
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.massbim.massvoid.ui.screens.settings
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -24,7 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -283,9 +284,13 @@ fun SettingsScreen(
                                                 Manifest.permission.POST_NOTIFICATIONS,
                                             ) == PackageManager.PERMISSION_GRANTED
                                             if (!granted) {
-                                                notificationPermissionLauncher.launch(
-                                                    Manifest.permission.POST_NOTIFICATIONS,
-                                                )
+                                                try {
+                                                    notificationPermissionLauncher.launch(
+                                                        Manifest.permission.POST_NOTIFICATIONS,
+                                                    )
+                                                } catch (_: ActivityNotFoundException) {
+                                                    onAuditReminderNeedsNotificationPermission()
+                                                }
                                             }
                                         }
                                     },
@@ -593,10 +598,19 @@ fun SettingsScreen(
                         OutlinedButton(
                             onClick = {
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(REPOSITORY_URL))
-                                context.startActivity(intent)
+                                try {
+                                    context.startActivity(intent)
+                                } catch (_: ActivityNotFoundException) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.settings_github_unavailable),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag("settings_open_github_button"),
                         ) {
                             Icon(

@@ -134,10 +134,18 @@ fun BugReportSheet(
                 onAddPhotoClick = {
                     val remaining = state.maxAttachments - state.attachments.size
                     val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    if (remaining >= 2) {
-                        multiPhotoPickerLauncher.launch(request)
-                    } else if (remaining == 1) {
-                        singlePhotoPickerLauncher.launch(request)
+                    try {
+                        if (remaining >= 2) {
+                            multiPhotoPickerLauncher.launch(request)
+                        } else if (remaining == 1) {
+                            singlePhotoPickerLauncher.launch(request)
+                        }
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.bug_report_photo_picker_unavailable),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     }
                 },
                 onRemoveAttachmentClick = bugReportViewModel::removeAttachment,

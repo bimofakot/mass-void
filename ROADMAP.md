@@ -92,7 +92,7 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - `TrashManifestJournalManager.kt` & `HybridTrashEngine.kt`: validasi *path traversal* `.trash_manifest.json` & perbaiki `inspectDisasterRecoveryCandidate` (hapus blokir `existingCount > 0`, filter kedaluwarsa, cek eksistensi URI).
   - `SafUriResolver.kt`: normalisasi `canonicalPath` & dukung provider selain `externalstorage`.
 
-- [ ] **v0.9.10 — Kontrol Scan, Mutex, FGS, Update & Storage**
+- [x] **v0.9.10 — Kontrol Scan, Mutex, FGS, Update & Storage**
   - Kontrol Batal/`BackHandler`, reset `scanMutex`, `NonCancellable`, `stopSelf()` + `onTimeout()` `ScanForegroundService`.
   - Jangan timpa `_exploreUiState` ke `Scanning` sebelum kunci mutex didapat (`MainViewModel` & `V07ToolsDelegate`).
   - Perbaikan update HTTP 304 lokal (`AppUpdateCoordinator`), cegah re-trigger `LaunchedEffect(verifiedApkFile)` saat rotasi (`AppUpdateDialog`), & cek `savedInstanceState == null` untuk shortcut (`MainActivity`).

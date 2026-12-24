@@ -1,49 +1,37 @@
 package com.massbim.massvoid.core.util
 
 import android.content.Context
-import android.content.res.Configuration
-import android.text.format.Formatter
+import com.massbim.core.common.util.LocaleFormatters as CoreLocaleFormatters
 import java.util.Locale
 
 /**
  * Standar pemformatan Mass Void:
- * - Tampilan UI memakai Locale("id", "ID") + Formatter.formatFileSize() (SI desimal: 1 GB = 1.000.000.000 B).
- * - Logika internal, query database, kunci preferensi, dan JSON wajib memakai Locale.ROOT.
+ * - Tampilan UI mendelegasikan penuh ke `com.massbim.core.common.util.LocaleFormatters`
+ *   dengan `id-ID` dan satuan SI desimal konsisten (1 KB = 1.000 B, 1 GB = 1.000.000.000 B).
+ * - Logika internal, query database, kunci preferensi, dan JSON memakai `Locale.ROOT`.
  */
 object LocaleFormatters {
 
-    val DISPLAY_LOCALE: Locale = Locale.forLanguageTag("id-ID")
-    val INTERNAL_LOCALE: Locale = Locale.ROOT
+    val DISPLAY_LOCALE: Locale = CoreLocaleFormatters.DISPLAY_LOCALE
+    val INTERNAL_LOCALE: Locale = CoreLocaleFormatters.INTERNAL_LOCALE
 
     fun formatFileSizeDisplay(context: Context, bytes: Long): String {
-        val safeBytes = bytes.coerceAtLeast(0L)
-        val localizedContext = createDisplayLocaleContext(context)
-        return Formatter.formatFileSize(localizedContext, safeBytes)
+        return CoreLocaleFormatters.formatFileSizeDisplay(context, bytes, DISPLAY_LOCALE)
     }
 
     fun formatShortFileSizeDisplay(context: Context, bytes: Long): String {
-        val safeBytes = bytes.coerceAtLeast(0L)
-        val localizedContext = createDisplayLocaleContext(context)
-        return Formatter.formatShortFileSize(localizedContext, safeBytes)
+        return CoreLocaleFormatters.formatShortFileSizeDisplay(context, bytes, DISPLAY_LOCALE)
     }
 
     fun formatPercentageDisplay(fraction: Float): String {
-        val clamped = fraction.coerceIn(0f, 1f) * 100f
-        return String.format(DISPLAY_LOCALE, "%.1f%%", clamped)
+        return CoreLocaleFormatters.formatPercentageDisplay(fraction, DISPLAY_LOCALE)
     }
 
     fun normalizeInternalKey(raw: String): String {
-        return raw.trim().lowercase(INTERNAL_LOCALE)
+        return CoreLocaleFormatters.normalizeInternalKey(raw)
     }
 
     fun formatInternalDecimal(value: Double, decimals: Int = 2): String {
-        return String.format(INTERNAL_LOCALE, "%.${decimals}f", value)
-    }
-
-    private fun createDisplayLocaleContext(context: Context): Context {
-        val config = Configuration(context.resources.configuration).apply {
-            setLocale(DISPLAY_LOCALE)
-        }
-        return context.createConfigurationContext(config)
+        return CoreLocaleFormatters.formatInternalDecimal(value, decimals)
     }
 }

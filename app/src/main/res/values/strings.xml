@@ -679,4 +679,10 @@
     <string name="explore_cat_all">Sampah &amp; Messenger</string>
     <string name="squeezer_badge_exif_gps">EXIF + GPS</string>
     <string name="squeezer_badge_exif_preserved">EXIF Terjaga</string>
+
+    <!-- Stabilisasi v0.9.10: Kontrol scan & perlindungan intent -->
+    <string name="explore_scanning_cancel">Batalkan</string>
+    <string name="settings_github_unavailable">Browser atau aplikasi pembuka tautan tidak ditemukan di perangkat ini.</string>
+    <string name="storage_permission_unavailable">Halaman izin penyimpanan tidak tersedia di perangkat ini.</string>
+    <string name="bug_report_photo_picker_unavailable">Pemilih foto sistem tidak tersedia di perangkat ini.</string>
 </resources>

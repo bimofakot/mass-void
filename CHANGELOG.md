@@ -2,6 +2,24 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.10] - 2026-12-24
+
+### Fixed
+- **Kontrol Scan, Mutex, & `ScanForegroundService` (`MainViewModel.kt`, `V07ToolsDelegate.kt`, `V08CacheCleanerDelegate.kt`, `SpaceScanCoordinator.kt`, `ScanForegroundService.kt`, `ExploreScreen.kt`):**
+  - Menyimpan `Job` coroutine (`CoroutineStart.LAZY` dengan lock sinkronisasi) untuk `startExploreScan`, `startSwipeDeclutter`, `startMediaSqueezer`, `APP_CONTROL`, dan `V08CacheCleanerDelegate`, lalu membatalkannya secara bersih saat `closeExploreResults()`, tombol **Batalkan**, atau `BackHandler` dipanggil agar `scanMutex` tidak pernah macet oleh coroutine yatim.
+  - Menahan pembaruan `_exploreUiState` ke `Scanning` / `isRefreshing = true` hingga kunci `scanMutex` benar-benar diperoleh (`onLockAcquired`); ketuk ganda atau bentrok dengan audit Beranda tidak menimpa progres scan aktif dan hanya menampilkan snackbar sibuk.
+  - Menangani pembatalan `SpaceScanCoordinator.executeScan` di dalam `scanMutex.withScanLock` memakai `withContext(NonCancellable)` agar status terbatalkan terkirim sebelum kunci dilepas tanpa *race condition*, serta mengaitkan `currentCoroutineContext()[Job]` bila `activeJob` belum terpasang.
+  - Menambahkan `stopSelf()` di `ScanForegroundService` saat `scanMutex` sudah terkunci oleh proses lain serta mengimplementasikan `onTimeout(startId: Int, fgsType: Int)` untuk Android 15–17 (`dataSync`).
+  - Menambahkan tombol eksplisit **Batalkan** (`heightIn(min = 48.dp)`) di layar pemindaian Jelajah selain `BackHandler`.
+- **Shortcut & Pembaruan Aplikasi (`MainActivity.kt`, `AppUpdateDialog.kt`, `AppUpdateCoordinator.kt`):**
+  - Membungkus `viewModel.dispatchShortcutFromIntent(intent)` di `MainActivity.onCreate` dengan `if (savedInstanceState == null)` agar rotasi layar tidak mengeksekusi ulang intent shortcut.
+  - Menambahkan penanda `autoInstallLaunched` pada `UpdateUiState.ReadyToInstall` sehingga `LaunchedEffect(updateState.verifiedApkFile)` di `AppUpdateDialog` tidak memicu ulang sesi installer saat rotasi/re-compose.
+  - Mengirim `cachedEtag = null` saat cek pembaruan manual di `AppUpdateCoordinator.checkManually()` dan mengevaluasi `UpdateCheckResult.NotModified` terhadap `cached.releaseJson` menggunakan `GitHubUpdateClient.parseReleaseJson` + `SemVerComparator.isNewerVersion` untuk mencegah HTTP 304 permanen dari DataStore.
+- **Deteksi Penyimpanan, Formatter SI, & Proteksi `ActivityNotFoundException` (`StorageVolumeDetector.kt`, `StorageStatsProvider.kt`, `LocaleFormatters.kt`, `HomeAuditComponents.kt`, `StoragePermissionLauncher.kt`, `SettingsScreen.kt`, `BugReportSheet.kt`, `SystemStatusScreen.kt`):**
+  - Menyaring volume `MEDIA_MOUNTED_READ_ONLY` dan entri bayangan di `StorageVolumeDetector`, serta mengganti label mentah (`android`, `caf-999`, UUID) menjadi label ramah awam tanpa duplikasi teks pada `HomeAuditComponents`.
+  - Menyeragamkan formatter ukuran penyimpanan ke SI desimal (`1000.0`, locale `id-ID`) lewat delegasi ke `com.massbim.core.common.util.LocaleFormatters` dan memusatkan pembacaan kapasitas di `StorageStatsProvider`.
+  - Membungkus `startActivity(intent)` / launcher izin & Photo Picker (`StoragePermissionLauncher.kt`, tombol Buka GitHub dan izin notifikasi di `SettingsScreen.kt`, Photo Picker di `BugReportSheet.kt`, dan izin notifikasi di `SystemStatusScreen.kt`) dengan `try-catch ActivityNotFoundException` disertai fallback aman dan pesan ramah pengguna.
+
 ## [0.9.9] - 2026-12-23
 
 ### Fixed
