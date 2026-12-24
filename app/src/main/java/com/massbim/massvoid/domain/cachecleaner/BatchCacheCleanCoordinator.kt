@@ -3,6 +3,7 @@ package com.massbim.massvoid.domain.cachecleaner
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.provider.Settings
 import com.massbim.massvoid.data.local.dao.CleanupHistoryDao
 import com.massbim.massvoid.data.local.entity.CleanupHistoryEntity
@@ -28,9 +29,18 @@ fun interface ShizukuCacheTrimRunner {
     suspend fun trimAppCaches(packages: List<String>): Boolean
 }
 
-class AndroidShizukuCacheTrimRunner : ShizukuCacheTrimRunner {
+class AndroidShizukuCacheTrimRunner(
+    private val primaryStorageRootProvider: () -> String? = {
+        runCatching { Environment.getExternalStorageDirectory()?.absolutePath }.getOrNull()
+    },
+) : ShizukuCacheTrimRunner {
     override suspend fun trimAppCaches(packages: List<String>): Boolean = withContext(Dispatchers.IO) {
         if (!ShizukuBridge.isPermissionGranted()) return@withContext false
+
+        val rootPath = primaryStorageRootProvider()
+            ?.trimEnd('/')
+            ?.let { ShizukuBridge.sanitizeAbsolutePath(it) }
+            ?: return@withContext false
 
         // Hapus isi folder cache eksternal hanya untuk paket yang dipilih pengguna
         // TANPA pernah menjalankan `pm clear` maupun `pm trim-caches` global agar efeknya jujur & terukur.
@@ -40,7 +50,7 @@ class AndroidShizukuCacheTrimRunner : ShizukuCacheTrimRunner {
         var allChunksSucceeded = true
         sanitized.chunked(25).forEach { chunk ->
             val pathsArg = chunk.joinToString(" ") { pkg ->
-                ShizukuBridge.singleQuoteShellArg("/storage/emulated/0/Android/data/$pkg/cache")
+                ShizukuBridge.singleQuoteShellArg("$rootPath/Android/data/$pkg/cache")
             }
             val cmd = "for d in $pathsArg; do [ -d \"\$d\" ] && find \"\$d\" -mindepth 1 -delete 2>/dev/null || true; done"
             val result = ShizukuBridge.executeShellCommand(
@@ -104,9 +114,20 @@ class BatchCacheCleanCoordinator(
     private var storageRowClickedForCurrentPackage: Boolean = false
 
     private var accessibilityBackAction: (() -> Unit)? = null
+    private var accessibilityDisableAction: (() -> Unit)? = null
 
     fun registerAccessibilityBackHandler(handler: (() -> Unit)?) {
         accessibilityBackAction = handler
+    }
+
+    fun registerAccessibilityDisableHandler(handler: (() -> Unit)?) {
+        accessibilityDisableAction = handler
+    }
+
+    fun requestAutoDisableAccessibility(): Boolean {
+        val action = accessibilityDisableAction ?: return false
+        action.invoke()
+        return true
     }
 
     fun isBatchSessionActive(): Boolean =
@@ -249,6 +270,7 @@ class BatchCacheCleanCoordinator(
                 signal.await()
             }
 
+            val hadClickedStorage = storageRowClickedForCurrentPackage
             countdownJob.cancel()
             activeTargetPackage = null
             pendingSignal = null
@@ -269,27 +291,27 @@ class BatchCacheCleanCoordinator(
                 break
             }
 
+            val backCount = if (hadClickedStorage) 2 else 1
             val itemStatus: BatchCleanItemStatus
             if (waitOutcome == null) {
                 // Watchdog 15 detik tercapai: auto-stop menunggu jendela ini.
                 consecutiveTimeouts++
                 itemStatus = BatchCleanItemStatus.TIMED_OUT
-                performAccessibilityBack()
+                performAccessibilityBack(backCount)
+            } else if (waitOutcome == BatchServiceSignal.ALREADY_CLEARED) {
+                consecutiveTimeouts = 0
+                performAccessibilityBack(backCount)
+                itemStatus = BatchCleanItemStatus.ALREADY_CLEAR
             } else {
                 consecutiveTimeouts = 0
-                if (waitOutcome == BatchServiceSignal.CLEAR_CACHE_CLICKED && settleDelayAfterClickMs > 0L) {
+                if (settleDelayAfterClickMs > 0L) {
                     delay(settleDelayAfterClickMs)
                 }
-                performAccessibilityBack()
+                performAccessibilityBack(backCount)
                 itemStatus = BatchCleanItemStatus.CLEARED
             }
 
-            val afterCache = cacheStatsReader.measureAppCacheBytes(target.packageName)
-                ?: if (itemStatus == BatchCleanItemStatus.CLEARED && waitOutcome == BatchServiceSignal.ALREADY_CLEARED) {
-                    0L
-                } else {
-                    initialCache
-                }
+            val afterCache = cacheStatsReader.measureAppCacheBytes(target.packageName) ?: initialCache
             val reclaimed = (initialCache - afterCache).coerceAtLeast(0L)
             totalReclaimed += reclaimed
 
@@ -350,6 +372,13 @@ class BatchCacheCleanCoordinator(
             results = results.toList(),
             abortReason = abortReason,
         )
+
+        // Nonaktifkan layanan Aksesibilitas otomatis setelah sesi selesai agar tidak mengganggu
+        // aplikasi perbankan/e-wallet yang memeriksa layanan Aksesibilitas aktif.
+        if (settleDelayAfterClickMs > 0L) {
+            delay(DISABLE_SELF_SETTLE_DELAY_MS)
+        }
+        val _ = requestAutoDisableAccessibility()
 
         CacheCleanSessionSummary(
             mode = CacheCleanerMode.ACCESSIBILITY_BATCH,
@@ -482,11 +511,20 @@ class BatchCacheCleanCoordinator(
         )
     }
 
-    private fun performAccessibilityBack() {
-        accessibilityBackAction?.invoke() ?: navigateBackInAccessibility()
+    private suspend fun performAccessibilityBack(count: Int = 1) {
+        val pressCount = count.coerceAtLeast(1)
+        repeat(pressCount) { index ->
+            if (index > 0 && settleDelayAfterClickMs > 0L) {
+                delay(BACK_PRESS_GAP_MS)
+            }
+            accessibilityBackAction?.invoke() ?: navigateBackInAccessibility()
+        }
     }
 
     companion object {
+        private const val BACK_PRESS_GAP_MS: Long = 220L
+        private const val DISABLE_SELF_SETTLE_DELAY_MS: Long = 250L
+
         fun openAccessibilitySettings(context: Context): Boolean {
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
