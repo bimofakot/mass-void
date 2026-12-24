@@ -64,8 +64,10 @@ object AuditReminderEvaluator {
             null
         }
 
+        val isDue = daysSince == null || daysSince >= intervalDays
+
         return AuditReminderDecision(
-            shouldNotify = true,
+            shouldNotify = isDue,
             usedPercent = usedPercent,
             daysSinceLastAudit = daysSince,
         )
@@ -82,10 +84,11 @@ class AuditReminderWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        if (isStopped) return Result.success()
         return suspendRunCatching {
             val prefsRepo = MassVoidPreferencesRepository(applicationContext)
             val intervalDays = prefsRepo.readAuditReminderIntervalDays()
-            if (intervalDays <= 0) {
+            if (intervalDays <= 0 || isStopped) {
                 return@suspendRunCatching Result.success()
             }
 
@@ -94,6 +97,9 @@ class AuditReminderWorker(
             }
 
             val overview = StorageStatsProvider.loadOverview(applicationContext)
+            if (isStopped) {
+                return@suspendRunCatching Result.success()
+            }
             val lastAuditMs = prefsRepo.readLastAuditEpochMs()
             val decision = AuditReminderEvaluator.evaluate(
                 intervalDays = intervalDays,
@@ -192,14 +198,20 @@ object AuditReminderScheduler {
     fun syncSchedule(
         context: Context,
         intervalDays: Int,
+        preserveExistingSchedule: Boolean = false,
     ): Boolean {
         val sanitizedDays = MassVoidPreferencesRepository.sanitizeAuditReminderDays(intervalDays)
-        return runCatching {
+        return try {
             val wm = WorkManager.getInstance(context.applicationContext)
             if (sanitizedDays <= 0) {
                 val _ = wm.cancelUniqueWork(UNIQUE_WORK_NAME)
                 true
             } else {
+                val policy = if (preserveExistingSchedule) {
+                    ExistingPeriodicWorkPolicy.KEEP
+                } else {
+                    ExistingPeriodicWorkPolicy.UPDATE
+                }
                 val constraints = Constraints.Builder()
                     .setRequiresBatteryNotLow(true)
                     .build()
@@ -212,22 +224,39 @@ object AuditReminderScheduler {
                     .build()
                 val _ = wm.enqueueUniquePeriodicWork(
                     UNIQUE_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.UPDATE,
+                    policy,
                     request,
                 )
                 true
             }
-        }.getOrDefault(false)
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     fun isReminderEnqueued(context: Context): Boolean {
-        return runCatching {
+        return try {
             val infos = WorkManager.getInstance(context.applicationContext)
                 .getWorkInfosForUniqueWork(UNIQUE_WORK_NAME)
-                .get()
+                .get(WORK_QUERY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             infos.any { info ->
                 info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.RUNNING
             }
-        }.getOrDefault(false)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: java.util.concurrent.ExecutionException) {
+            false
+        } catch (_: java.util.concurrent.TimeoutException) {
+            false
+        } catch (_: java.util.concurrent.CancellationException) {
+            false
+        }
     }
+
+    private const val WORK_QUERY_TIMEOUT_SECONDS: Long = 3L
 }
