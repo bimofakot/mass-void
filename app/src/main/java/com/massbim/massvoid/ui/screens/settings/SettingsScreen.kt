@@ -66,10 +66,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import com.massbim.massvoid.BuildConfig
 import com.massbim.massvoid.R
 import com.massbim.massvoid.data.preferences.UserPreferencesState
+import com.massbim.massvoid.domain.status.SystemStatusInspector
 import com.massbim.massvoid.domain.update.ManualUpdateCheckStatus
+import com.massbim.massvoid.ui.components.PermissionPermanentDenialDialog
+import com.massbim.massvoid.ui.components.findActivity
 import com.massbim.massvoid.ui.theme.ThemeMode
 
 private const val REPOSITORY_URL = "https://github.com/bimofakot/mass-void"
@@ -91,14 +95,44 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val isDynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var showBugReportSheet by rememberSaveable { mutableStateOf(false) }
+    var notifPromptAttempted by rememberSaveable { mutableStateOf(false) }
+    var showNotifPermanentDialog by rememberSaveable { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (!granted) {
             onAuditReminderNeedsNotificationPermission()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val activity = context.findActivity()
+                val permanentlyDenied = activity != null && notifPromptAttempted &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        activity,
+                        Manifest.permission.POST_NOTIFICATIONS,
+                    )
+                if (permanentlyDenied) {
+                    showNotifPermanentDialog = true
+                }
+            }
         }
+    }
+
+    if (showNotifPermanentDialog) {
+        PermissionPermanentDenialDialog(
+            title = stringResource(R.string.notif_permission_permanent_title),
+            body = stringResource(R.string.notif_permission_permanent_body),
+            openSettingsTestTag = "settings_notif_open_settings_button",
+            dismissTestTag = "settings_notif_later_button",
+            onOpenSettings = {
+                showNotifPermanentDialog = false
+                if (!SystemStatusInspector.openNotificationSettings(context)) {
+                    onAuditReminderNeedsNotificationPermission()
+                }
+            },
+            onDismiss = { showNotifPermanentDialog = false },
+        )
     }
 
     BoxWithConstraints(
@@ -284,11 +318,16 @@ fun SettingsScreen(
                                                 Manifest.permission.POST_NOTIFICATIONS,
                                             ) == PackageManager.PERMISSION_GRANTED
                                             if (!granted) {
+                                                notifPromptAttempted = true
                                                 try {
                                                     notificationPermissionLauncher.launch(
                                                         Manifest.permission.POST_NOTIFICATIONS,
                                                     )
                                                 } catch (_: ActivityNotFoundException) {
+                                                    showNotifPermanentDialog = true
+                                                    onAuditReminderNeedsNotificationPermission()
+                                                } catch (_: SecurityException) {
+                                                    showNotifPermanentDialog = true
                                                     onAuditReminderNeedsNotificationPermission()
                                                 }
                                             }
@@ -372,14 +411,19 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = stringResource(R.string.settings_dynamic_color_desc),
+                                    text = if (isDynamicColorSupported) {
+                                        stringResource(R.string.settings_dynamic_color_desc)
+                                    } else {
+                                        stringResource(R.string.settings_dynamic_color_unsupported)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Switch(
-                                checked = preferences.dynamicColorEnabled,
+                                checked = isDynamicColorSupported && preferences.dynamicColorEnabled,
                                 onCheckedChange = onToggleDynamicColor,
+                                enabled = isDynamicColorSupported,
                                 modifier = Modifier.testTag("dynamic_color_switch"),
                             )
                         }
@@ -440,6 +484,19 @@ fun SettingsScreen(
                             text = stringResource(R.string.settings_dev_info),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        AboutMetaRow(
+                            label = stringResource(R.string.settings_about_package_label),
+                            value = BuildConfig.APPLICATION_ID,
+                        )
+                        AboutMetaRow(
+                            label = stringResource(R.string.settings_about_license_label),
+                            value = stringResource(R.string.settings_about_license_value),
+                        )
+                        AboutMetaRow(
+                            label = stringResource(R.string.settings_about_privacy_label),
+                            value = stringResource(R.string.settings_about_privacy_value),
                         )
 
                         Surface(
@@ -624,6 +681,9 @@ fun SettingsScreen(
                     }
                 }
             }
+            val bankSafetyCard: @Composable () -> Unit = {
+                BankSafetyInfoCard(onOpenSystemStatus = onOpenSystemStatus)
+            }
             if (isWideLayout) {
                 item(key = "settings_preferences_grid") {
                     Row(
@@ -637,6 +697,7 @@ fun SettingsScreen(
                         ) {
                             trashRetentionCard()
                             appearanceCard()
+                            bankSafetyCard()
                         }
                         Column(
                             modifier = Modifier.weight(1f),
@@ -650,6 +711,7 @@ fun SettingsScreen(
             } else {
                 item(key = "settings_trash_retention") { trashRetentionCard() }
                 item(key = "settings_audit_reminder") { auditReminderCard() }
+                item(key = "settings_bank_safety") { bankSafetyCard() }
                 item(key = "settings_appearance") { appearanceCard() }
                 item(key = "settings_about") { aboutCard() }
             }
@@ -752,5 +814,87 @@ private fun SettingsNavCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun BankSafetyInfoCard(
+    onOpenSystemStatus: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_bank_safety_card"),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Shield,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(R.string.settings_bank_safety_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = stringResource(R.string.settings_bank_safety_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.settings_bank_safety_shizuku_note),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            OutlinedButton(
+                onClick = onOpenSystemStatus,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("settings_bank_safety_status_button"),
+            ) {
+                Text(text = stringResource(R.string.settings_system_status_title))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutMetaRow(
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 12.dp),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
