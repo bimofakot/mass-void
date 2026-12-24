@@ -235,12 +235,16 @@ fun StorageVolumesCard(
                                 modifier = Modifier.size(20.dp),
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val removableFallback = stringResource(R.string.home_volume_removable)
+                                val volumeTitle = when {
+                                    volume.isPrimary -> stringResource(R.string.home_volume_internal)
+                                    volume.label.isBlank() ||
+                                        volume.label.equals(removableFallback, ignoreCase = true) ->
+                                        removableFallback
+                                    else -> stringResource(R.string.home_volume_removable_named, volume.label)
+                                }
                                 Text(
-                                    text = if (volume.isPrimary) {
-                                        stringResource(R.string.home_volume_internal)
-                                    } else {
-                                        stringResource(R.string.home_volume_removable_named, volume.label)
-                                    },
+                                    text = volumeTitle,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.onPrimaryContainer

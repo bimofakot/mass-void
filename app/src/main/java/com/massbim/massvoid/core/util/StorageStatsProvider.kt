@@ -55,7 +55,7 @@ object StorageStatsProvider {
     }
 
     suspend fun loadOverview(context: Context): StorageOverviewSnapshot = withContext(Dispatchers.IO) {
-        val (total, free, source) = readCapacity(context)
+        val (total, free, source) = readPrimaryCapacity(context)
         val used = (total - free).coerceAtLeast(0L)
 
         val filesMeasurement = DiskBlockStat.measureDirectory(context.filesDir)
@@ -74,7 +74,7 @@ object StorageStatsProvider {
         )
     }
 
-    private fun readCapacity(context: Context): Triple<Long, Long, StorageStatsSource> {
+    fun readPrimaryCapacity(context: Context): Triple<Long, Long, StorageStatsSource> {
         val statsManagerResult = runCatching {
             val manager = context.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager
                 ?: error("StorageStatsManager unavailable")
@@ -87,14 +87,16 @@ object StorageStatsProvider {
             return statsManagerResult.getOrThrow()
         }
 
-        val statFsResult = runCatching {
-            val statFs = StatFs(Environment.getDataDirectory().path)
-            val total = statFs.totalBytes
-            val free = statFs.availableBytes
-            Triple(total.coerceAtLeast(0L), free.coerceIn(0L, total.coerceAtLeast(0L)), StorageStatsSource.STAT_FS)
-        }
-        return statFsResult.getOrElse {
-            Triple(0L, 0L, StorageStatsSource.STAT_FS)
-        }
+        val (total, free) = readPathCapacity(Environment.getDataDirectory().path)
+        return Triple(total, free, StorageStatsSource.STAT_FS)
+    }
+
+    fun readPathCapacity(path: String): Pair<Long, Long> {
+        return runCatching {
+            val statFs = StatFs(path)
+            val total = statFs.totalBytes.coerceAtLeast(0L)
+            val free = statFs.availableBytes.coerceIn(0L, total)
+            total to free
+        }.getOrDefault(0L to 0L)
     }
 }

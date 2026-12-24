@@ -1,12 +1,12 @@
 package com.massbim.massvoid.domain.scanner
 
-import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.os.Build
 import android.os.Environment
-import android.os.StatFs
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
+import com.massbim.massvoid.R
+import com.massbim.massvoid.core.util.StorageStatsProvider
 import com.massbim.massvoid.domain.WhitelistMatcher
 import java.io.File
 import java.util.Locale
@@ -26,6 +26,30 @@ data class DetectedStorageVolume(
 
 object StorageVolumeDetector {
 
+    private val RAW_SYSTEM_VOLUME_NAMES = setOf(
+        "android",
+        "emulated",
+        "primary",
+        "self",
+        "unknown",
+        "null",
+        "internal",
+        "internal storage",
+        "internal shared storage",
+        "shared storage",
+        "penyimpanan internal",
+        "penyimpanan bersama internal",
+    )
+
+    private val RAW_CHIPSET_OR_MOUNT_REGEX = Regex(
+        "^(?:caf|qcom|mtk|exynos|oem|vol|disk|blk|mtd|ubi|dm)[-_]?[0-9a-fA-F]+$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val HEX_VOLUME_ID_REGEX = Regex(
+        "^(?:[0-9a-fA-F]{4}(?:-[0-9a-fA-F]{4})+|[0-9a-fA-F]{6,}|\\d+)$",
+    )
+
     fun detectVolumes(context: Context): List<DetectedStorageVolume> {
         val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
         val volumes = storageManager?.storageVolumes.orEmpty()
@@ -34,17 +58,15 @@ object StorageVolumeDetector {
 
         for (volume in volumes) {
             val state = runCatching { volume.state }.getOrNull()
-            if (state != null &&
-                state != Environment.MEDIA_MOUNTED &&
-                state != Environment.MEDIA_MOUNTED_READ_ONLY
-            ) {
+            val isPrimary = volume.isPrimary
+            val uuid = volume.uuid
+            if (!isEligibleVolume(state = state, isPrimary = isPrimary, isRemovable = volume.isRemovable, uuid = uuid)) {
                 continue
             }
 
-            val isPrimary = volume.isPrimary
             val volumeId = when {
                 isPrimary -> "primary"
-                !volume.uuid.isNullOrBlank() -> volume.uuid!!
+                !uuid.isNullOrBlank() -> uuid
                 else -> "ext_${detected.size}"
             }
 
@@ -56,14 +78,18 @@ object StorageVolumeDetector {
             val canonical = resolvedRoot?.let { WhitelistMatcher.toCanonicalPath(it) }
             val (totalBytes, freeBytes) = readVolumeCapacity(context, resolvedRoot, isPrimary)
             val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
-            val description = runCatching { volume.getDescription(context) }.getOrNull()
-                ?.takeIf { it.isNotBlank() }
-                ?: if (isPrimary) "Penyimpanan Internal" else "MicroSD / USB OTG"
+            val rawDescription = runCatching { volume.getDescription(context) }.getOrNull()
+            val friendlyLabel = resolveFriendlyVolumeLabel(
+                context = context,
+                rawDescription = rawDescription,
+                isPrimary = isPrimary,
+                uuid = uuid,
+            )
 
             val canReadDirectly = resolvedRoot != null && resolvedRoot.exists() && resolvedRoot.canRead()
             detected += DetectedStorageVolume(
                 id = volumeId,
-                label = description,
+                label = friendlyLabel,
                 isPrimary = isPrimary,
                 isRemovable = volume.isRemovable,
                 rootDirectory = resolvedRoot,
@@ -82,7 +108,7 @@ object StorageVolumeDetector {
             val (totalBytes, freeBytes) = readVolumeCapacity(context, primaryDir, isPrimary = true)
             detected += DetectedStorageVolume(
                 id = "primary",
-                label = "Penyimpanan Internal",
+                label = context.getString(R.string.home_volume_internal),
                 isPrimary = true,
                 isRemovable = false,
                 rootDirectory = primaryDir,
@@ -95,6 +121,48 @@ object StorageVolumeDetector {
         }
 
         return detected.sortedByDescending { it.isPrimary }
+    }
+
+    internal fun isEligibleVolume(
+        state: String?,
+        isPrimary: Boolean,
+        isRemovable: Boolean,
+        uuid: String?,
+    ): Boolean {
+        if (state != null && state != Environment.MEDIA_MOUNTED) {
+            return false
+        }
+        if (!isPrimary && !isRemovable && uuid.isNullOrBlank()) {
+            return false
+        }
+        return true
+    }
+
+    internal fun resolveFriendlyVolumeLabel(
+        context: Context,
+        rawDescription: String?,
+        isPrimary: Boolean,
+        uuid: String?,
+    ): String {
+        if (isPrimary) {
+            return context.getString(R.string.home_volume_internal)
+        }
+        return sanitizeRemovableDescription(rawDescription, uuid)
+            ?: context.getString(R.string.home_volume_removable)
+    }
+
+    internal fun sanitizeRemovableDescription(
+        rawDescription: String?,
+        uuid: String?,
+    ): String? {
+        val trimmed = rawDescription?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val normalized = trimmed.lowercase(Locale.ROOT)
+        if (normalized in RAW_SYSTEM_VOLUME_NAMES) return null
+        if (!uuid.isNullOrBlank() && trimmed.equals(uuid.trim(), ignoreCase = true)) return null
+        if (RAW_CHIPSET_OR_MOUNT_REGEX.matches(trimmed)) return null
+        if (HEX_VOLUME_ID_REGEX.matches(trimmed)) return null
+        return trimmed
     }
 
     private fun resolveVolumeRoot(
@@ -141,30 +209,16 @@ object StorageVolumeDetector {
         isPrimary: Boolean,
     ): Pair<Long, Long> {
         if (isPrimary) {
-            val statsResult = runCatching {
-                val statsMgr = context.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager
-                    ?: error("StorageStatsManager unavailable")
-                val total = statsMgr.getTotalBytes(StorageManager.UUID_DEFAULT)
-                val free = statsMgr.getFreeBytes(StorageManager.UUID_DEFAULT)
-                if (total <= 0L) error("Invalid primary bytes")
-                total to free.coerceIn(0L, total)
-            }
-            if (statsResult.isSuccess) {
-                return statsResult.getOrThrow()
+            val (total, free, _) = StorageStatsProvider.readPrimaryCapacity(context)
+            if (total > 0L) {
+                return total to free
             }
         }
 
         val targetPath = when {
             rootDir != null && rootDir.exists() -> rootDir.path
-            isPrimary -> Environment.getDataDirectory().path
             else -> return 0L to 0L
         }
-
-        return runCatching {
-            val statFs = StatFs(targetPath)
-            val total = statFs.totalBytes.coerceAtLeast(0L)
-            val free = statFs.availableBytes.coerceIn(0L, total)
-            total to free
-        }.getOrDefault(0L to 0L)
+        return StorageStatsProvider.readPathCapacity(targetPath)
     }
 }

@@ -41,6 +41,9 @@ class FormatterLocaleTest {
             "Expected Indonesian decimal comma in '$formattedHalfGb'",
             formattedHalfGb.contains("1,50") || formattedHalfGb.contains("1,5"),
         )
+
+        assertEquals("1,02 KB", LocaleFormatters.formatFileSizeDisplay(context, 1_024L))
+        assertEquals("1,00 MB", LocaleFormatters.formatFileSizeDisplay(context, 1_000_000L))
     }
 
     @Test
