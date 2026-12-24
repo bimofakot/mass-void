@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.11] - 2026-12-24
+
+### Changed & Fixed
+- **Izin, Proteksi Anti-Blokir Bank, Shizuku, & Cache Cleaner (`ShizukuBridge.kt`, `AndroidManifest.xml`, `StoragePermissionLauncher.kt`, `CacheCleanerAccessibilityService.kt`, `BatchCacheCleanCoordinator.kt`, `CacheCleanerView.kt`, `CacheCleanerCards.kt`, `V08CacheCleanerDelegate.kt`, `MainViewModel.kt`):**
+  - Menambahkan 4 status koneksi `ShizukuConnectionState` (`NOT_INSTALLED`, `NOT_RUNNING`, `NEEDS_PERMISSION`, `READY`), `<queries>` untuk paket `moe.shizuku.privileged.api`, pelindung `isPreV11()`, pembungkus aman `runShizukuSafely` terhadap `IllegalStateException`/`SecurityException`/`UnsupportedOperationException`, dan memusatkan alur sambung via `ShizukuBridge.initiateConnection(context)` di `Dispatchers.IO`.
+  - Menambahkan dialog penjelasan ramah pengguna (`PermissionPermanentDenialDialog`) beserta *fallback* ke pengaturan sistem saat izin penyimpanan/notifikasi ditolak permanen.
+  - Memanggil `disableSelf()` otomatis di `CacheCleanerAccessibilityService` saat sesi batch selesai atau terputus (`onInterrupt()`), serta menambahkan edukasi anti-blokir perbankan/e-wallet dan aksi langsung `DISABLE_ACCESSIBILITY` di Status Sistem.
+  - Mencegah *refresh* bertumpuk pada `LifecycleResumeEffect` di `CacheCleanerView` (`rememberUpdatedState` + guard `isBatchRunning`), menambahkan *2× back* bila baris penyimpanan sempat diketuk, memisahkan status `ALREADY_CLEAR` tanpa memalsukan angka `0L` saat statistik null, melakukan pengecekan live Shizuku sebelum batch, memperbaiki `onGuidedFinish()` dengan pengukuran ulang langsung + guard ketuk ganda, serta menghapus hardcode `/storage/emulated/0` dengan provider root penyimpanan aman.
+- **Worker Pengingat & Pembersihan Sampah (`AuditReminderWorker.kt`, `TrashPurgeWorker.kt`, `MainViewModel.kt`, `WidgetShortcutAndReminderTest.kt`):**
+  - Memperbaiki `AuditReminderEvaluator.evaluate` agar hanya memicu notifikasi bila `daysSince == null || daysSince >= intervalDays`, serta menambahkan `preserveExistingSchedule` (`ExistingPeriodicWorkPolicy.KEEP` saat *cold start* / interval tidak berubah vs `UPDATE` saat berubah) agar *initial delay* WorkManager tidak ter-reset setiap kali aplikasi dibuka.
+  - Menambahkan pemeriksaan `isStopped`, kendala `setRequiresBatteryNotLow(true)`, batas waktu kueri `isReminderEnqueued` (3 detik + penanganan `InterruptedException`), serta *guard* `IllegalStateException`/`SecurityException` di `AuditReminderWorker` dan `TrashPurgeWorker`.
+- **OEM Battery, Pengaturan, Backup Rules, & UI (`OemBatteryDetector.kt`, `HomeScreen.kt`, `SystemStatusInspector.kt`, `SystemStatusScreen.kt`, `SettingsScreen.kt`, `MassVoidPreferences.kt`, `BugReportSheet.kt`, `backup_rules.xml`, `data_extraction_rules.xml`, `strings.xml`):**
+  - Menambahkan *deep-link* pengaturan baterai khusus OEM (Xiaomi/HyperOS, Samsung/OneUI, Oppo/Realme/ColorOS, Vivo/iQOO/FuntouchOS) dengan *fallback* AOSP aman di `OemBatteryDetector.openBatterySettings`.
+  - Membuat sakelar *Dynamic Color* sadar API (API 31+) dan tersanitasi di `MassVoidPreferences` dengan penanganan `IOException` pada `safeDataFlow`, menambahkan kartu edukasi keamanan aplikasi bank/e-wallet, serta melengkapi bagian *Tentang* standar (ID Paket, lisensi GNU GPL v3.0, privasi lokal).
+  - Menambahkan tindakan `OPEN_NOTIFICATION_SETTINGS` dan *fallback* dialog penolakan permanen `POST_NOTIFICATIONS` di `SystemStatusScreen` & `SettingsScreen`, mengecualikan `datastore/massvoid_preferences.preferences_pb` dari `backup_rules.xml` & `data_extraction_rules.xml`, serta menambahkan `.imePadding()` + `verticalScroll` di `BugReportSheet.kt`.
+
 ## [0.9.10] - 2026-12-24
 
 ### Fixed
