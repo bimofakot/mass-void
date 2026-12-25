@@ -7,6 +7,7 @@ import com.massbim.massvoid.domain.scanner.NonRecursiveFileWalker
 import com.massbim.massvoid.domain.scanner.ThermalLevel
 import com.massbim.massvoid.domain.scanner.ThrottlePolicySnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -19,6 +20,15 @@ object SwipeDeclutterScanner {
 
     private const val MAX_DECK_ITEMS = 500
 
+    private data class DeckCandidate(
+        val file: File,
+        val canonicalPath: String,
+        val parentDirCanonical: String,
+        val diskBytes: Long,
+        val logicalBytes: Long,
+        val lastModifiedEpochMs: Long,
+    )
+
     suspend fun scanMediaDeck(
         rootDirectory: File,
         volumeLabel: String,
@@ -28,7 +38,7 @@ object SwipeDeclutterScanner {
         },
         nowMsProvider: () -> Long = { System.currentTimeMillis() },
     ): SwipeDeclutterSessionState = withContext(Dispatchers.IO) {
-        val collected = ArrayList<SwipeDeckItem>()
+        val candidates = ArrayList<DeckCandidate>()
 
         NonRecursiveFileWalker.traverseVolume(
             rootDirectory = rootDirectory,
@@ -46,31 +56,45 @@ object SwipeDeclutterScanner {
                     if (!SwipeMediaExtensions.isSupportedImage(file.name)) return
                     if (isHiddenOrCacheNoise(canonicalPath, file.name)) return
 
-                    val extLower = MediaTypeClassifier.extractExtensionLower(file.name)
-                    val resolution = readImageResolutionLabel(canonicalPath)
-                    val bucket = SwipeDeckItem.classifySourceBucket(canonicalPath)
-
-                    collected.add(
-                        SwipeDeckItem(
-                            id = canonicalPath,
-                            name = file.name,
+                    candidates.add(
+                        DeckCandidate(
+                            file = file,
                             canonicalPath = canonicalPath,
-                            parentFolderPath = parentDirCanonical,
+                            parentDirCanonical = parentDirCanonical,
                             diskBytes = measured.allocatedBlockBytes,
                             logicalBytes = measured.logicalBytes,
                             lastModifiedEpochMs = file.lastModified(),
-                            extensionLower = extLower,
-                            sourceBucket = bucket,
-                            resolutionLabel = resolution,
                         ),
                     )
                 }
             },
         )
 
-        val prioritized = collected
+        val prioritizedCandidates = candidates
             .sortedByDescending { it.lastModifiedEpochMs }
             .take(MAX_DECK_ITEMS)
+
+        val prioritized = ArrayList<SwipeDeckItem>(prioritizedCandidates.size)
+        for (candidate in prioritizedCandidates) {
+            coroutineContext.ensureActive()
+            val extLower = MediaTypeClassifier.extractExtensionLower(candidate.file.name)
+            val resolution = readImageResolutionLabel(candidate.canonicalPath)
+            val bucket = SwipeDeckItem.classifySourceBucket(candidate.canonicalPath)
+            prioritized.add(
+                SwipeDeckItem(
+                    id = candidate.canonicalPath,
+                    name = candidate.file.name,
+                    canonicalPath = candidate.canonicalPath,
+                    parentFolderPath = candidate.parentDirCanonical,
+                    diskBytes = candidate.diskBytes,
+                    logicalBytes = candidate.logicalBytes,
+                    lastModifiedEpochMs = candidate.lastModifiedEpochMs,
+                    extensionLower = extLower,
+                    sourceBucket = bucket,
+                    resolutionLabel = resolution,
+                ),
+            )
+        }
 
         SwipeDeclutterEngine.createSession(
             volumeLabel = volumeLabel,
