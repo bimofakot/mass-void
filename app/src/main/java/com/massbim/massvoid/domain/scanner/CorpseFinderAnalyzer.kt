@@ -28,6 +28,7 @@ data class RestrictedSubdirMeasurement(
 
 interface CorpsePackageCatalog {
     fun loadInstalledIdentities(): List<InstalledAppIdentity>
+    fun isQueryRestricted(): Boolean = false
 }
 
 interface CorpseRestrictedStorageProvider {
@@ -39,16 +40,35 @@ class AndroidCorpsePackageCatalog(
     private val context: Context,
 ) : CorpsePackageCatalog {
 
+    @Volatile
+    private var lastQueryRestricted: Boolean = false
+
+    override fun isQueryRestricted(): Boolean = lastQueryRestricted
+
     override fun loadInstalledIdentities(): List<InstalledAppIdentity> {
         val pm = context.packageManager
-        val apps = runCatching {
+        var threwSecurity = false
+        val apps = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
             } else {
                 @Suppress("DEPRECATION")
                 pm.getInstalledApplications(0)
             }
-        }.getOrDefault(emptyList())
+        } catch (_: SecurityException) {
+            threwSecurity = true
+            emptyList()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+        val hasSystemCore = apps.any { it.packageName == "android" }
+        lastQueryRestricted = AndroidApkPackageInspector.isOemQueryRestricted(
+            installedCount = apps.size,
+            hasSystemCorePackage = hasSystemCore,
+            threwSecurityException = threwSecurity,
+            isRobolectricRuntime = Build.FINGERPRINT.equals("robolectric", ignoreCase = true),
+        )
 
         return apps.mapNotNull { info ->
             val pkg = info.packageName?.trim().orEmpty()
@@ -142,6 +162,8 @@ class CorpseFinderAnalyzer(
             "downloads",
             "documents",
             "pictures",
+            "photos",
+            "videos",
             "music",
             "movies",
             "notifications",
@@ -150,8 +172,33 @@ class CorpseFinderAnalyzer(
             "podcasts",
             "audiobooks",
             "recordings",
+            "callrecordings",
+            "voicerecorder",
+            "screenshots",
+            "bluetooth",
             "android",
             "lost.dir",
+            "system volume information",
+            "twrp",
+            "recovery",
+            "backup",
+            "backups",
+            "wallpapers",
+            "fonts",
+            "ebooks",
+            "subtitles",
+            "roms",
+            "temp",
+            "tmp",
+            "miui",
+            "hyperos",
+            "samsung",
+            "coloros",
+            "oplus",
+            "vivo",
+            "funtouch",
+            "huawei",
+            "honor",
             ".massvoid_trash",
             ".trash",
             ".thumbnails",
@@ -226,6 +273,25 @@ class CorpseFinderAnalyzer(
         }
 
         val installedIdentities = packageCatalog.loadInstalledIdentities()
+        if (packageCatalog.isQueryRestricted() || installedIdentities.isEmpty()) {
+            val endMs = nowMsProvider()
+            return@withContext ExploreScanResult(
+                toolCategory = ExploreToolCategory.CORPSE_FINDER,
+                volumeLabel = volumeLabel,
+                items = emptyList(),
+                scannedFilesCount = 0,
+                skippedProtectedCount = 0,
+                durationMs = (endMs - startMs).coerceAtLeast(0L),
+                completedAtEpochMs = endMs,
+                shizukuBannerVisible = !restrictedStorageProvider.isShizukuActive(),
+                shizukuActive = restrictedStorageProvider.isShizukuActive(),
+                oemNotice = if (packageCatalog.isQueryRestricted()) {
+                    "Daftar aplikasi dibatasi oleh sistem ROM. Pemindaian sisa aplikasi dihentikan agar aplikasi terpasang tidak salah ditandai."
+                } else {
+                    null
+                },
+            )
+        }
         val installedPackagesLower = installedIdentities.map { it.packageName }.toMutableSet().apply {
             add(ownPackageName.lowercase(Locale.ROOT))
         }
@@ -261,6 +327,9 @@ class CorpseFinderAnalyzer(
 
             if (!matchesInstalledApp(child.name, installedPackagesLower, installedLabelKeys)) {
                 val (diskBytes, logicalBytes) = measureDirectorySizeNonRecursive(child)
+                if (diskBytes <= 0L && logicalBytes <= 0L) {
+                    continue
+                }
                 findings.add(
                     ScanFindingItem(
                         id = canonical,
@@ -310,8 +379,16 @@ class CorpseFinderAnalyzer(
                         continue
                     }
 
+                    if (!looksLikePackageName(child.name)) {
+                        skippedProtected++
+                        continue
+                    }
+
                     if (!matchesInstalledPackage(child.name, installedPackagesLower)) {
                         val (diskBytes, logicalBytes) = measureDirectorySizeNonRecursive(child)
+                        if (diskBytes <= 0L && logicalBytes <= 0L) {
+                            continue
+                        }
                         findings.add(
                             ScanFindingItem(
                                 id = canonical,
@@ -364,7 +441,15 @@ class CorpseFinderAnalyzer(
                         continue
                     }
 
+                    if (!looksLikePackageName(entry.name)) {
+                        skippedProtected++
+                        continue
+                    }
+
                     if (!matchesInstalledPackage(entry.name, installedPackagesLower)) {
+                        if (entry.diskBytes <= 0L && entry.logicalBytes <= 0L) {
+                            continue
+                        }
                         findings.add(
                             ScanFindingItem(
                                 id = entry.canonicalPath,

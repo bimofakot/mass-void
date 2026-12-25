@@ -74,9 +74,12 @@ data class EmaSampleSnapshot(
  */
 class EmaEtaCalculator(
     private val alpha: Double = 0.30,
-    private val minElapsedMsForEta: Long = 800L,
+    private val minElapsedMsForEta: Long = 2_500L,
+    private val minSamplesForEta: Int = 2,
+    private val minFilesForEta: Int = 100,
 ) {
-    private var hasSample = false
+    private var sampleCount = 0
+    private var totalFilesTracked = 0
     private var smoothedFilesPerSec = 0.0
     private var smoothedBytesPerSec = 0.0
 
@@ -88,6 +91,10 @@ class EmaEtaCalculator(
         estimatedTotalBytes: Long,
         totalElapsedMs: Long,
     ): EmaSampleSnapshot {
+        if (deltaFiles > 0) {
+            totalFilesTracked += deltaFiles
+        }
+        var isSpeedStable = sampleCount >= minSamplesForEta
         if (deltaMs > 0L && (deltaFiles > 0 || deltaBytes > 0L)) {
             val deltaSeconds = (deltaMs.toDouble() / 1_000.0).coerceAtLeast(0.001)
             val instantFilesPerSec = (deltaFiles.coerceAtLeast(0).toDouble() / deltaSeconds)
@@ -95,27 +102,38 @@ class EmaEtaCalculator(
             val instantBytesPerSec = (deltaBytes.coerceAtLeast(0L).toDouble() / deltaSeconds)
                 .coerceIn(0.0, 10_000_000_000.0)
 
-            if (!hasSample) {
+            if (sampleCount == 0) {
                 smoothedFilesPerSec = instantFilesPerSec
                 smoothedBytesPerSec = instantBytesPerSec
-                hasSample = true
+                sampleCount = 1
+                isSpeedStable = false
             } else {
+                val previousBytesRate = smoothedBytesPerSec
                 smoothedFilesPerSec = (alpha * instantFilesPerSec) + ((1.0 - alpha) * smoothedFilesPerSec)
                 smoothedBytesPerSec = (alpha * instantBytesPerSec) + ((1.0 - alpha) * smoothedBytesPerSec)
+                sampleCount++
+                isSpeedStable = sampleCount >= minSamplesForEta &&
+                    (previousBytesRate <= 0.0 || instantBytesPerSec <= previousBytesRate * 5.0)
             }
         }
 
         val etaSeconds: Long? = if (
+            isSpeedStable &&
             totalElapsedMs >= minElapsedMsForEta &&
+            totalFilesTracked >= minFilesForEta &&
             estimatedTotalBytes > 0L &&
             totalBytesProcessed > 0L &&
-            smoothedBytesPerSec > 1.0
+            totalBytesProcessed < estimatedTotalBytes &&
+            smoothedBytesPerSec >= 1_024.0
         ) {
-            val remainingBytes = (estimatedTotalBytes - totalBytesProcessed).coerceAtLeast(0L)
-            if (remainingBytes == 0L) {
-                1L
+            val remainingBytes = estimatedTotalBytes - totalBytesProcessed
+            val rawEta = (remainingBytes.toDouble() / smoothedBytesPerSec).toLong()
+            val progressTooSmallForHugeEta =
+                rawEta > 3_600L && (totalBytesProcessed.toDouble() / estimatedTotalBytes.toDouble()) < 0.01
+            if (rawEta <= 0L || progressTooSmallForHugeEta) {
+                null
             } else {
-                ((remainingBytes.toDouble() / smoothedBytesPerSec).toLong()).coerceIn(1L, 86_400L)
+                rawEta.coerceIn(1L, 86_400L)
             }
         } else {
             null

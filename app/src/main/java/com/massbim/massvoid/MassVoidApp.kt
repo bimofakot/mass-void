@@ -13,8 +13,14 @@ import com.massbim.massvoid.domain.scanner.SpaceScanCoordinator
 import com.massbim.massvoid.domain.squeezer.MediaSqueezerEngine
 import com.massbim.massvoid.domain.trash.HybridTrashEngine
 import com.massbim.massvoid.domain.update.AppUpdateCoordinator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MassVoidApp : Application() {
+
+    private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val preferencesRepository: MassVoidPreferencesRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         MassVoidPreferencesRepository(applicationContext)
@@ -98,6 +104,8 @@ class MassVoidApp : Application() {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
         )
-        val _ = com.massbim.massvoid.shortcuts.MassVoidShortcutRouter.syncDynamicShortcuts(this)
+        startupScope.launch {
+            val _ = com.massbim.massvoid.shortcuts.MassVoidShortcutRouter.syncDynamicShortcuts(this@MassVoidApp)
+        }
     }
 }

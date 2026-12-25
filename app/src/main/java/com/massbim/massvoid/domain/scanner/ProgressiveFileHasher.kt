@@ -57,6 +57,7 @@ class ProgressiveFileHasher(
         const val SPARSE_CHUNK_BYTES: Int = 16_384 // 16 KB
         const val SPARSE_FULL_THRESHOLD_BYTES: Long = 49_152L // 48 KB (3 x 16 KB)
         private const val FULL_STREAM_BUFFER_BYTES: Int = 65_536 // 64 KB
+        private const val DB_UPSERT_BATCH_SIZE: Int = 64
     }
 
     suspend fun findExactDuplicatesFromDirectory(
@@ -195,6 +196,7 @@ class ProgressiveFileHasher(
 
         val cachedByPath = HashMap<String, FileHashCacheEntity?>()
         val sparseRecords = ArrayList<Pair<HashCandidateFile, String>>(stage2Queue.size)
+        val pendingStage2Upserts = ArrayList<FileHashCacheEntity>(DB_UPSERT_BATCH_SIZE)
 
         for (candidate in stage2Queue) {
             coroutineContext.ensureActive()
@@ -242,7 +244,11 @@ class ProgressiveFileHasher(
                         isMotionOrHdr = preservedHdr,
                         updatedAtEpochMs = nowMsProvider(),
                     )
-                    fileHashCacheDao.upsert(updatedEntry)
+                    pendingStage2Upserts.add(updatedEntry)
+                    if (pendingStage2Upserts.size >= DB_UPSERT_BATCH_SIZE) {
+                        fileHashCacheDao.upsertAll(pendingStage2Upserts)
+                        pendingStage2Upserts.clear()
+                    }
                     cachedByPath[candidate.canonicalPath] = updatedEntry
                 }
                 computed
@@ -257,6 +263,10 @@ class ProgressiveFileHasher(
                 val delayMs = throttlePolicyProvider().recommendedBatchDelayMs
                 if (delayMs > 0L) delay(delayMs)
             }
+        }
+        if (pendingStage2Upserts.isNotEmpty()) {
+            fileHashCacheDao.upsertAll(pendingStage2Upserts)
+            pendingStage2Upserts.clear()
         }
 
         val bySizeAndSparse = sparseRecords.groupBy { (candidate, sparse) ->
@@ -277,6 +287,7 @@ class ProgressiveFileHasher(
         var stage3Computed = 0
         var fullCacheHits = 0
         val fullRecords = ArrayList<HashedFileRecord>(stage3Queue.size)
+        val pendingStage3Upserts = ArrayList<FileHashCacheEntity>(DB_UPSERT_BATCH_SIZE)
 
         for ((candidate, sparseHash) in stage3Queue) {
             coroutineContext.ensureActive()
@@ -304,7 +315,11 @@ class ProgressiveFileHasher(
                         isMotionOrHdr = cached?.isMotionOrHdr ?: false,
                         updatedAtEpochMs = nowMsProvider(),
                     )
-                    fileHashCacheDao.upsert(updatedEntry)
+                    pendingStage3Upserts.add(updatedEntry)
+                    if (pendingStage3Upserts.size >= DB_UPSERT_BATCH_SIZE) {
+                        fileHashCacheDao.upsertAll(pendingStage3Upserts)
+                        pendingStage3Upserts.clear()
+                    }
                 }
                 computed
             }
@@ -324,6 +339,10 @@ class ProgressiveFileHasher(
                 val delayMs = throttlePolicyProvider().recommendedBatchDelayMs
                 if (delayMs > 0L) delay(delayMs)
             }
+        }
+        if (pendingStage3Upserts.isNotEmpty()) {
+            fileHashCacheDao.upsertAll(pendingStage3Upserts)
+            pendingStage3Upserts.clear()
         }
 
         val duplicateGroups = fullRecords

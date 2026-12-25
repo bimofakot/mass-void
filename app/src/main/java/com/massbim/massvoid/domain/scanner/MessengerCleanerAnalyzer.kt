@@ -88,6 +88,43 @@ object MessengerCleanerAnalyzer {
         val extensionLower: String,
     )
 
+    internal class SinglePassCollector(
+        storageRoot: File,
+    ) {
+        private val candidateRoots: List<MessengerRootSpec> = discoverMessengerRoots(storageRoot)
+        private val findings = ArrayList<ScanFindingItem>()
+        private val datedBackupsByFolder = LinkedHashMap<String, MutableList<BackupCandidate>>()
+
+        fun onFileVisited(
+            file: File,
+            canonicalPath: String,
+            parentDirCanonical: String,
+            measured: DiskBlockMeasurement,
+            lastModified: Long,
+        ): Boolean {
+            val matchedSpec = matchRootSpec(canonicalPath, candidateRoots) ?: return false
+            classifyVisitedFile(
+                spec = matchedSpec,
+                file = file,
+                canonicalPath = canonicalPath,
+                parentDirCanonical = parentDirCanonical,
+                measured = measured,
+                lastModified = lastModified,
+                findings = findings,
+                datedBackupsByFolder = datedBackupsByFolder,
+            )
+            return true
+        }
+
+        fun buildFindings(): List<ScanFindingItem> {
+            appendOlderDatedBackups(datedBackupsByFolder, findings)
+            return findings.toList()
+        }
+    }
+
+    internal fun createSinglePassCollector(storageRoot: File): SinglePassCollector =
+        SinglePassCollector(storageRoot)
+
     suspend fun analyze(
         rootDirectory: File,
         volumeLabel: String,
@@ -98,7 +135,6 @@ object MessengerCleanerAnalyzer {
         nowMsProvider: () -> Long = { System.currentTimeMillis() },
     ): ExploreScanResult {
         val startMs = nowMsProvider()
-        val rootCanonical = WhitelistMatcher.toCanonicalPath(rootDirectory)
         val candidateRoots = discoverMessengerRoots(rootDirectory)
 
         val visitedDirs = HashSet<String>()
@@ -130,100 +166,15 @@ object MessengerCleanerAnalyzer {
                         parentDirCanonical: String,
                         measured: DiskBlockMeasurement,
                     ) {
-                        val name = file.name
-                        val nameLower = name.lowercase(Locale.ROOT)
-                        if (nameLower == ".nomedia") return
-
-                        val extLower = MediaTypeClassifier.extractExtensionLower(name)
-                        val lastModified = file.lastModified()
-                        val relFromMessengerRoot = relativeSegmentsLower(canonicalPath, spec.canonicalPath)
-
-                        // 1. Perlindungan Wajib Folder Sent/ -> SELALU ScanZone.REVIEW
-                        if (isInsideSentSubfolder(relFromMessengerRoot)) {
-                            findings.add(
-                                ScanFindingItem(
-                                    id = canonicalPath,
-                                    name = name,
-                                    canonicalPath = canonicalPath,
-                                    parentFolderPath = parentDirCanonical,
-                                    diskBytes = measured.allocatedBlockBytes,
-                                    logicalBytes = measured.logicalBytes,
-                                    lastModifiedEpochMs = lastModified,
-                                    isDirectory = false,
-                                    zone = ScanZone.REVIEW,
-                                    toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
-                                    kind = JunkFindingKind.MESSENGER_SENT_MEDIA,
-                                    messengerApp = spec.app,
-                                    previewType = MediaTypeClassifier.classifyPreviewType(name, isDirectory = false),
-                                    extensionLower = extLower,
-                                    warningReason = "File di folder Sent/ mungkin berasal dari kamera atau dokumen unik yang tidak ingin dihapus otomatis.",
-                                    isDefaultChecked = false,
-                                ),
-                            )
-                            return
-                        }
-
-                        // 2. Database Backup (msgstore*.crypt*): lindungi msgstore.db.crypt* & backup terbaru
-                        if (isInDatabasesOrBackupFolder(relFromMessengerRoot) || nameLower.startsWith("msgstore")) {
-                            if (PRIMARY_MSGSTORE_REGEX.matches(nameLower)) {
-                                // Backup utama aktif — selalu lindungi
-                                return
-                            }
-                            if (DATED_MSGSTORE_REGEX.matches(nameLower)) {
-                                val groupKey = "${spec.app.id}|$parentDirCanonical"
-                                val bucket = datedBackupsByFolder.getOrPut(groupKey) { mutableListOf() }
-                                bucket.add(
-                                    BackupCandidate(
-                                        app = spec.app,
-                                        databasesFolderCanonical = parentDirCanonical,
-                                        file = file,
-                                        canonicalPath = canonicalPath,
-                                        parentDirCanonical = parentDirCanonical,
-                                        measured = measured,
-                                        lastModifiedEpochMs = lastModified,
-                                        extensionLower = extLower,
-                                    ),
-                                )
-                                return
-                            }
-                            // File database internal lain (wa.db.crypt*, stickers.db.crypt*, dll.) tetap dilindungi
-                            if (nameLower.contains(".db") || nameLower.contains(".crypt")) {
-                                return
-                            }
-                        }
-
-                        // 3. Klasifikasi sub-kategori Messenger (Cache/Status aman vs Media & Voice Note pribadi)
-                        val classification = classifyMessengerSubcategory(
-                            app = spec.app,
-                            segmentsLower = relFromMessengerRoot,
-                            extLower = extLower,
-                        ) ?: return
-
-                        val previewType = if (classification.kind == JunkFindingKind.MESSENGER_VOICE_NOTE) {
-                            PreviewMediaType.AUDIO
-                        } else {
-                            MediaTypeClassifier.classifyPreviewType(name, isDirectory = false)
-                        }
-
-                        findings.add(
-                            ScanFindingItem(
-                                id = canonicalPath,
-                                name = name,
-                                canonicalPath = canonicalPath,
-                                parentFolderPath = parentDirCanonical,
-                                diskBytes = measured.allocatedBlockBytes,
-                                logicalBytes = measured.logicalBytes,
-                                lastModifiedEpochMs = lastModified,
-                                isDirectory = false,
-                                zone = classification.zone,
-                                toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
-                                kind = classification.kind,
-                                messengerApp = spec.app,
-                                previewType = previewType,
-                                extensionLower = extLower,
-                                warningReason = classification.reason,
-                                isDefaultChecked = classification.isDefaultChecked,
-                            ),
+                        classifyVisitedFile(
+                            spec = spec,
+                            file = file,
+                            canonicalPath = canonicalPath,
+                            parentDirCanonical = parentDirCanonical,
+                            measured = measured,
+                            lastModified = file.lastModified(),
+                            findings = findings,
+                            datedBackupsByFolder = datedBackupsByFolder,
                         )
                     }
                 },
@@ -233,6 +184,148 @@ object MessengerCleanerAnalyzer {
             totalSkippedProtected += stats.skippedProtectedCount
         }
 
+        appendOlderDatedBackups(datedBackupsByFolder, findings)
+
+        val endMs = nowMsProvider()
+        val sortedFindings = findings.sortedWith(
+            compareBy<ScanFindingItem> { it.zone.ordinal }.thenByDescending { it.diskBytes },
+        )
+
+        return ExploreScanResult(
+            toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
+            volumeLabel = volumeLabel,
+            items = sortedFindings,
+            scannedFilesCount = totalFilesScanned,
+            skippedProtectedCount = totalSkippedProtected,
+            durationMs = (endMs - startMs).coerceAtLeast(0L),
+            completedAtEpochMs = endMs,
+        )
+    }
+
+    private fun matchRootSpec(
+        canonicalPath: String,
+        specs: List<MessengerRootSpec>,
+    ): MessengerRootSpec? {
+        val normalized = WhitelistMatcher.normalizePath(canonicalPath)
+        for (spec in specs) {
+            val root = spec.canonicalPath
+            if (normalized.startsWith("$root/")) {
+                return spec
+            }
+        }
+        return null
+    }
+
+    private fun classifyVisitedFile(
+        spec: MessengerRootSpec,
+        file: File,
+        canonicalPath: String,
+        parentDirCanonical: String,
+        measured: DiskBlockMeasurement,
+        lastModified: Long,
+        findings: MutableList<ScanFindingItem>,
+        datedBackupsByFolder: MutableMap<String, MutableList<BackupCandidate>>,
+    ) {
+        val name = file.name
+        val nameLower = name.lowercase(Locale.ROOT)
+        if (nameLower == ".nomedia") return
+
+        val extLower = MediaTypeClassifier.extractExtensionLower(name)
+        val relFromMessengerRoot = relativeSegmentsLower(canonicalPath, spec.canonicalPath)
+
+        // 1. Perlindungan Wajib Folder Sent/ -> SELALU ScanZone.REVIEW
+        if (isInsideSentSubfolder(relFromMessengerRoot)) {
+            findings.add(
+                ScanFindingItem(
+                    id = canonicalPath,
+                    name = name,
+                    canonicalPath = canonicalPath,
+                    parentFolderPath = parentDirCanonical,
+                    diskBytes = measured.allocatedBlockBytes,
+                    logicalBytes = measured.logicalBytes,
+                    lastModifiedEpochMs = lastModified,
+                    isDirectory = false,
+                    zone = ScanZone.REVIEW,
+                    toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
+                    kind = JunkFindingKind.MESSENGER_SENT_MEDIA,
+                    messengerApp = spec.app,
+                    previewType = MediaTypeClassifier.classifyPreviewType(name, isDirectory = false),
+                    extensionLower = extLower,
+                    warningReason = "File di folder Sent/ mungkin berasal dari kamera atau dokumen unik yang tidak ingin dihapus otomatis.",
+                    isDefaultChecked = false,
+                ),
+            )
+            return
+        }
+
+        // 2. Database Backup (msgstore*.crypt*): lindungi msgstore.db.crypt* & backup terbaru
+        if (isInDatabasesOrBackupFolder(relFromMessengerRoot) || nameLower.startsWith("msgstore")) {
+            if (PRIMARY_MSGSTORE_REGEX.matches(nameLower)) {
+                // Backup utama aktif — selalu lindungi
+                return
+            }
+            if (DATED_MSGSTORE_REGEX.matches(nameLower)) {
+                val groupKey = "${spec.app.id}|$parentDirCanonical"
+                val bucket = datedBackupsByFolder.getOrPut(groupKey) { mutableListOf() }
+                bucket.add(
+                    BackupCandidate(
+                        app = spec.app,
+                        databasesFolderCanonical = parentDirCanonical,
+                        file = file,
+                        canonicalPath = canonicalPath,
+                        parentDirCanonical = parentDirCanonical,
+                        measured = measured,
+                        lastModifiedEpochMs = lastModified,
+                        extensionLower = extLower,
+                    ),
+                )
+                return
+            }
+            // File database internal lain (wa.db.crypt*, stickers.db.crypt*, dll.) tetap dilindungi
+            if (nameLower.contains(".db") || nameLower.contains(".crypt")) {
+                return
+            }
+        }
+
+        // 3. Klasifikasi sub-kategori Messenger (Cache/Status aman vs Media & Voice Note pribadi)
+        val classification = classifyMessengerSubcategory(
+            app = spec.app,
+            segmentsLower = relFromMessengerRoot,
+            extLower = extLower,
+        ) ?: return
+
+        val previewType = if (classification.kind == JunkFindingKind.MESSENGER_VOICE_NOTE) {
+            PreviewMediaType.AUDIO
+        } else {
+            MediaTypeClassifier.classifyPreviewType(name, isDirectory = false)
+        }
+
+        findings.add(
+            ScanFindingItem(
+                id = canonicalPath,
+                name = name,
+                canonicalPath = canonicalPath,
+                parentFolderPath = parentDirCanonical,
+                diskBytes = measured.allocatedBlockBytes,
+                logicalBytes = measured.logicalBytes,
+                lastModifiedEpochMs = lastModified,
+                isDirectory = false,
+                zone = classification.zone,
+                toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
+                kind = classification.kind,
+                messengerApp = spec.app,
+                previewType = previewType,
+                extensionLower = extLower,
+                warningReason = classification.reason,
+                isDefaultChecked = classification.isDefaultChecked,
+            ),
+        )
+    }
+
+    private fun appendOlderDatedBackups(
+        datedBackupsByFolder: Map<String, MutableList<BackupCandidate>>,
+        findings: MutableList<ScanFindingItem>,
+    ) {
         // Lindungi file backup msgstore-*.crypt* terbaru di setiap folder Databases/
         for ((_, candidates) in datedBackupsByFolder) {
             if (candidates.size <= 1) {
@@ -267,21 +360,6 @@ object MessengerCleanerAnalyzer {
                 )
             }
         }
-
-        val endMs = nowMsProvider()
-        val sortedFindings = findings.sortedWith(
-            compareBy<ScanFindingItem> { it.zone.ordinal }.thenByDescending { it.diskBytes },
-        )
-
-        return ExploreScanResult(
-            toolCategory = ExploreToolCategory.MESSENGER_CLEANER,
-            volumeLabel = volumeLabel,
-            items = sortedFindings,
-            scannedFilesCount = totalFilesScanned,
-            skippedProtectedCount = totalSkippedProtected,
-            durationMs = (endMs - startMs).coerceAtLeast(0L),
-            completedAtEpochMs = endMs,
-        )
     }
 
     private fun discoverMessengerRoots(storageRoot: File): List<MessengerRootSpec> {

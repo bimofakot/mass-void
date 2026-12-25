@@ -87,6 +87,8 @@ object StorageVolumeDetector {
             )
 
             val canReadDirectly = resolvedRoot != null && resolvedRoot.exists() && resolvedRoot.canRead()
+            val hasPersistedSaf = !isPrimary && !canReadDirectly &&
+                com.massbim.massvoid.domain.SafUriResolver.hasPersistedPermissionForVolume(context, volumeId)
             detected += DetectedStorageVolume(
                 id = volumeId,
                 label = friendlyLabel,
@@ -97,7 +99,7 @@ object StorageVolumeDetector {
                 totalBytes = totalBytes,
                 freeBytes = freeBytes,
                 usedBytes = usedBytes,
-                needsSafAccess = !isPrimary && !canReadDirectly,
+                needsSafAccess = !isPrimary && !canReadDirectly && !hasPersistedSaf,
             )
         }
 

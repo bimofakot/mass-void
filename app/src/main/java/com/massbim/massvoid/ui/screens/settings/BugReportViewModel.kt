@@ -343,7 +343,7 @@ class BugReportViewModel(
         }
     }
 
-    private fun resolveDisplayName(uri: Uri): String {
+    private suspend fun resolveDisplayName(uri: Uri): String = withContext(Dispatchers.IO) {
         val queried = runCatching {
             appContext.contentResolver.query(
                 uri,
@@ -360,7 +360,7 @@ class BugReportViewModel(
                 }
             }
         }.getOrNull()
-        return queried?.takeIf { it.isNotBlank() } ?: "lampiran.jpg"
+        queried?.takeIf { it.isNotBlank() } ?: "lampiran.jpg"
     }
 
     private fun CompressedBugAttachment.toUiItem(): BugReportAttachmentItem {

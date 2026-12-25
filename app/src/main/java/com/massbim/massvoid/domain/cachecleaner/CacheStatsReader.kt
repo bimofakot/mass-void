@@ -18,13 +18,23 @@ import com.massbim.massvoid.domain.scanner.ShizukuBridge
 import com.massbim.massvoid.domain.scanner.ShizukuStatusSnapshot
 import com.massbim.massvoid.service.CacheCleanerAccessibilityService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.UUID
 
 interface CacheStatsDataProvider {
     fun hasUsageAccess(): Boolean
     fun readInstalledPackages(): Pair<List<RawInstalledPackageInfo>, Boolean>
     fun readAppCacheStat(packageName: String): AppCacheStat?
+    fun readAppCacheStat(packageName: String, storageUuid: UUID): AppCacheStat? =
+        readAppCacheStat(packageName)
+    fun resolveStorageUuid(packageName: String): UUID = StorageManager.UUID_DEFAULT
     fun isAccessibilityServiceEnabled(): Boolean
     fun isAdvancedProtectionEnabled(): Boolean
     fun inspectShizukuStatus(): ShizukuStatusSnapshot
@@ -43,13 +53,30 @@ class AndroidCacheStatsDataProvider(
     override fun readInstalledPackages(): Pair<List<RawInstalledPackageInfo>, Boolean> =
         appControlProvider.readInstalledPackages()
 
+    override fun resolveStorageUuid(packageName: String): UUID {
+        return runCatching {
+            val pm = context.packageManager
+            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getApplicationInfo(packageName, android.content.pm.PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getApplicationInfo(packageName, 0)
+            }
+            appInfo.storageUuid ?: StorageManager.UUID_DEFAULT
+        }.getOrDefault(StorageManager.UUID_DEFAULT)
+    }
+
     override fun readAppCacheStat(packageName: String): AppCacheStat? {
+        return readAppCacheStat(packageName, resolveStorageUuid(packageName))
+    }
+
+    override fun readAppCacheStat(packageName: String, storageUuid: UUID): AppCacheStat? {
         if (!hasUsageAccess()) return null
         val statsManager = context.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager
             ?: return null
         return runCatching {
             val stats = statsManager.queryStatsForPackage(
-                StorageManager.UUID_DEFAULT,
+                storageUuid,
                 packageName,
                 Process.myUserHandle(),
             )
@@ -144,31 +171,37 @@ class CacheStatsReader(
         val advancedProtection = dataProvider.isAdvancedProtectionEnabled()
         val shizukuStatus = dataProvider.inspectShizukuStatus()
 
-        val apps = packages
-            .asSequence()
-            .filter { it.packageName != selfPackageName }
-            .map { raw ->
-                val stats = if (hasUsageAccess) {
-                    dataProvider.readAppCacheStat(raw.packageName)
-                } else {
-                    null
+        val targetPackages = packages.filter { it.packageName != selfPackageName }
+        val ipcSemaphore = Semaphore(permits = MAX_CONCURRENT_IPC)
+
+        val apps = coroutineScope {
+            targetPackages.map { raw ->
+                async(ioDispatcher) {
+                    ensureActive()
+                    val stats = if (hasUsageAccess) {
+                        ipcSemaphore.withPermit {
+                            ensureActive()
+                            dataProvider.readAppCacheStat(raw.packageName, raw.storageUuid)
+                        }
+                    } else {
+                        null
+                    }
+                    AppCacheRecord(
+                        packageName = raw.packageName,
+                        appLabel = raw.appLabel,
+                        versionName = raw.versionName,
+                        isSystemApp = raw.isSystemApp,
+                        cacheBytes = stats?.cacheBytes ?: 0L,
+                        externalCacheBytes = stats?.externalCacheBytes ?: 0L,
+                        appBytes = stats?.appBytes ?: raw.totalApkBytes,
+                        dataBytes = stats?.dataBytes ?: 0L,
+                    )
                 }
-                AppCacheRecord(
-                    packageName = raw.packageName,
-                    appLabel = raw.appLabel,
-                    versionName = raw.versionName,
-                    isSystemApp = raw.isSystemApp,
-                    cacheBytes = stats?.cacheBytes ?: 0L,
-                    externalCacheBytes = stats?.externalCacheBytes ?: 0L,
-                    appBytes = stats?.appBytes ?: raw.totalApkBytes,
-                    dataBytes = stats?.dataBytes ?: 0L,
-                )
-            }
-            .sortedWith(
-                compareByDescending<AppCacheRecord> { it.cacheBytes }
-                    .thenBy { it.appLabel.lowercase(Locale.ROOT) },
-            )
-            .toList()
+            }.awaitAll()
+        }.sortedWith(
+            compareByDescending<AppCacheRecord> { it.cacheBytes }
+                .thenBy { it.appLabel.lowercase(Locale.ROOT) },
+        )
 
         val totalUserCache = apps
             .filter { !it.isSystemApp }
@@ -194,10 +227,12 @@ class CacheStatsReader(
     }
 
     suspend fun measureAppCacheBytes(packageName: String): Long? = withContext(ioDispatcher) {
-        dataProvider.readAppCacheStat(packageName)?.cacheBytes
+        val storageUuid = dataProvider.resolveStorageUuid(packageName)
+        dataProvider.readAppCacheStat(packageName, storageUuid)?.cacheBytes
     }
 
     companion object {
+        private const val MAX_CONCURRENT_IPC = 3
         fun filterAndSort(session: CacheCleanerUiSession): List<AppCacheRecord> {
             val query = session.searchQuery.trim().lowercase(Locale.ROOT)
             val filtered = session.snapshot.apps.filter { app ->

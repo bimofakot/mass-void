@@ -18,21 +18,24 @@ object DiskBlockStat {
     private const val POSIX_BLOCK_SIZE_BYTES = 512L
 
     fun measureFile(file: File): DiskBlockMeasurement {
-        if (!file.exists()) {
-            return DiskBlockMeasurement(0L, 0L, 0)
-        }
         return runCatching {
             val stat = Os.stat(file.absolutePath)
             val blocksBytes = (stat.st_blocks * POSIX_BLOCK_SIZE_BYTES).coerceAtLeast(0L)
             val logical = stat.st_size.coerceAtLeast(0L)
+            val isRegularFile = android.system.OsConstants.S_ISREG(stat.st_mode)
             DiskBlockMeasurement(
                 logicalBytes = logical,
                 allocatedBlockBytes = blocksBytes,
-                fileCount = if (file.isFile) 1 else 0,
+                fileCount = if (isRegularFile) 1 else 0,
             )
         }.getOrElse {
-            val fallbackSize = if (file.isFile) file.length().coerceAtLeast(0L) else 0L
-            DiskBlockMeasurement(fallbackSize, fallbackSize, if (file.isFile) 1 else 0)
+            if (!file.exists()) {
+                DiskBlockMeasurement(0L, 0L, 0)
+            } else {
+                val isRegularFile = file.isFile
+                val fallbackSize = if (isRegularFile) file.length().coerceAtLeast(0L) else 0L
+                DiskBlockMeasurement(fallbackSize, fallbackSize, if (isRegularFile) 1 else 0)
+            }
         }
     }
 

@@ -31,7 +31,10 @@ object ApkExtractor {
     private const val EXPORT_SUBFOLDER = "MassVoid_APKs"
     private const val SHARE_CACHE_DIR = "extracted_apks"
 
-    fun buildSafeExportFileName(app: InstalledAppRecord): String {
+    fun buildSafeExportFileName(
+        app: InstalledAppRecord,
+        isSplitBundle: Boolean = app.isSplitApk,
+    ): String {
         val cleanLabel = app.appLabel
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")
             .trim('_')
@@ -40,8 +43,27 @@ object ApkExtractor {
             .replace(Regex("[^A-Za-z0-9._-]+"), "_")
             .trim('_')
             .ifEmpty { app.versionCode.toString() }
-        val ext = if (app.isSplitApk) "apks" else "apk"
+        val ext = if (isSplitBundle) "apks" else "apk"
         return "${cleanLabel}_v${cleanVersion}.$ext"
+    }
+
+    private fun resolveReadableSplitApks(
+        baseApk: File,
+        splitPaths: List<String>,
+    ): List<File> {
+        val baseCanonical = runCatching { baseApk.canonicalPath }.getOrElse { baseApk.absolutePath }
+        val seen = HashSet<String>()
+        seen.add(baseCanonical)
+        val readable = ArrayList<File>(splitPaths.size)
+        for (rawPath in splitPaths) {
+            val file = File(rawPath)
+            if (!file.isFile || !file.canRead() || file.length() <= 0L) continue
+            val canonical = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+            if (seen.add(canonical)) {
+                readable.add(file)
+            }
+        }
+        return readable
     }
 
     suspend fun extractToDownloads(
@@ -57,11 +79,9 @@ object ApkExtractor {
             )
         }
 
-        val exportFileName = buildSafeExportFileName(app)
-        val splitFiles = app.splitApkPaths
-            .map { File(it) }
-            .filter { it.isFile && it.canRead() }
+        val splitFiles = resolveReadableSplitApks(sourceFile, app.splitApkPaths)
         val isSplitBundle = splitFiles.isNotEmpty()
+        val exportFileName = buildSafeExportFileName(app, isSplitBundle = isSplitBundle)
         val mimeType = if (isSplitBundle) "application/zip" else "application/vnd.android.package-archive"
 
         if (overrideExportDir == null && sdkInt >= Build.VERSION_CODES.Q) {
@@ -139,11 +159,10 @@ object ApkExtractor {
             }
         }
 
-        val exportName = buildSafeExportFileName(app)
+        val splitFiles = resolveReadableSplitApks(sourceFile, app.splitApkPaths)
+        val isSplitBundle = splitFiles.isNotEmpty()
+        val exportName = buildSafeExportFileName(app, isSplitBundle = isSplitBundle)
         val outFile = File(shareDir, exportName)
-        val splitFiles = app.splitApkPaths
-            .map { File(it) }
-            .filter { it.isFile && it.canRead() }
 
         val writeOk = runCatching {
             FileOutputStream(outFile, false).use { out ->
@@ -162,7 +181,7 @@ object ApkExtractor {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
         }.getOrNull() ?: return@withContext null
 
-        val mime = if (splitFiles.isNotEmpty()) "application/zip" else "application/vnd.android.package-archive"
+        val mime = if (isSplitBundle) "application/zip" else "application/vnd.android.package-archive"
         uri to mime
     }
 

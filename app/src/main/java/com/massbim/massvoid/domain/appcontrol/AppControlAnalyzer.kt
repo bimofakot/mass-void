@@ -12,9 +12,16 @@ import android.os.storage.StorageManager
 import androidx.core.content.pm.PackageInfoCompat
 import com.massbim.massvoid.domain.scanner.AndroidApkPackageInspector
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 
 data class RawInstalledPackageInfo(
     val packageName: String,
@@ -27,6 +34,7 @@ data class RawInstalledPackageInfo(
     val totalApkBytes: Long,
     val firstInstallTimeMs: Long,
     val lastUpdateTimeMs: Long,
+    val storageUuid: UUID = StorageManager.UUID_DEFAULT,
 )
 
 data class PackageStorageSizeStats(
@@ -40,6 +48,8 @@ interface AppControlDataProvider {
     fun readInstalledPackages(): Pair<List<RawInstalledPackageInfo>, Boolean>
     fun readLastTimeUsedMap(nowMs: Long): Map<String, Long>
     fun readStorageStats(packageName: String): PackageStorageSizeStats?
+    fun readStorageStats(packageName: String, storageUuid: UUID): PackageStorageSizeStats? =
+        readStorageStats(packageName)
 }
 
 class AndroidAppControlDataProvider(
@@ -105,6 +115,7 @@ class AndroidAppControlDataProvider(
                 totalApkBytes = apkBytes,
                 firstInstallTimeMs = pkgInfo.firstInstallTime,
                 lastUpdateTimeMs = pkgInfo.lastUpdateTime,
+                storageUuid = appInfo.storageUuid ?: StorageManager.UUID_DEFAULT,
             )
         }
         return records to isRestricted
@@ -131,12 +142,16 @@ class AndroidAppControlDataProvider(
     }
 
     override fun readStorageStats(packageName: String): PackageStorageSizeStats? {
+        return readStorageStats(packageName, StorageManager.UUID_DEFAULT)
+    }
+
+    override fun readStorageStats(packageName: String, storageUuid: UUID): PackageStorageSizeStats? {
         if (!hasUsageAccess()) return null
         val statsManager = context.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager
             ?: return null
         return runCatching {
             val storageStats = statsManager.queryStatsForPackage(
-                StorageManager.UUID_DEFAULT,
+                storageUuid,
                 packageName,
                 Process.myUserHandle(),
             )
@@ -186,43 +201,52 @@ class AppControlAnalyzer(
         val (rawPackages, isRestricted) = dataProvider.readInstalledPackages()
         val usageMap = if (hasUsageAccess) dataProvider.readLastTimeUsedMap(nowMs) else emptyMap()
 
-        val records = rawPackages
-            .filter { it.packageName != selfPackageName }
-            .map { raw ->
-                val storageStats = if (hasUsageAccess) {
-                    dataProvider.readStorageStats(raw.packageName)
-                } else {
-                    null
-                }
-                val lastUsed = if (hasUsageAccess) {
-                    usageMap[raw.packageName] ?: 0L
-                } else {
-                    null
-                }
-                val daysUnused = if (hasUsageAccess && lastUsed != null && lastUsed > 0L) {
-                    ((nowMs - lastUsed).coerceAtLeast(0L) / InstalledAppRecord.DAY_MS).toInt()
-                } else {
-                    null
-                }
+        val targetPackages = rawPackages.filter { it.packageName != selfPackageName }
+        val ipcSemaphore = Semaphore(permits = MAX_CONCURRENT_IPC)
 
-                InstalledAppRecord(
-                    packageName = raw.packageName,
-                    appLabel = raw.appLabel,
-                    versionName = raw.versionName,
-                    versionCode = raw.versionCode,
-                    isSystemApp = raw.isSystemApp,
-                    sourceApkPath = raw.sourceApkPath,
-                    splitApkPaths = raw.splitApkPaths,
-                    totalApkBytes = raw.totalApkBytes,
-                    storageAppBytes = storageStats?.appBytes ?: 0L,
-                    storageDataBytes = storageStats?.dataBytes ?: 0L,
-                    storageCacheBytes = storageStats?.cacheBytes ?: 0L,
-                    firstInstallTimeMs = raw.firstInstallTimeMs,
-                    lastUpdateTimeMs = raw.lastUpdateTimeMs,
-                    lastTimeUsedEpochMs = lastUsed,
-                    daysSinceLastUsed = daysUnused,
-                )
-            }
+        val records = coroutineScope {
+            targetPackages.map { raw ->
+                async(Dispatchers.IO) {
+                    ensureActive()
+                    val storageStats = if (hasUsageAccess) {
+                        ipcSemaphore.withPermit {
+                            ensureActive()
+                            dataProvider.readStorageStats(raw.packageName, raw.storageUuid)
+                        }
+                    } else {
+                        null
+                    }
+                    val lastUsed = if (hasUsageAccess) {
+                        usageMap[raw.packageName] ?: 0L
+                    } else {
+                        null
+                    }
+                    val daysUnused = if (hasUsageAccess && lastUsed != null && lastUsed > 0L) {
+                        ((nowMs - lastUsed).coerceAtLeast(0L) / InstalledAppRecord.DAY_MS).toInt()
+                    } else {
+                        null
+                    }
+
+                    InstalledAppRecord(
+                        packageName = raw.packageName,
+                        appLabel = raw.appLabel,
+                        versionName = raw.versionName,
+                        versionCode = raw.versionCode,
+                        isSystemApp = raw.isSystemApp,
+                        sourceApkPath = raw.sourceApkPath,
+                        splitApkPaths = raw.splitApkPaths,
+                        totalApkBytes = raw.totalApkBytes,
+                        storageAppBytes = storageStats?.appBytes ?: 0L,
+                        storageDataBytes = storageStats?.dataBytes ?: 0L,
+                        storageCacheBytes = storageStats?.cacheBytes ?: 0L,
+                        firstInstallTimeMs = raw.firstInstallTimeMs,
+                        lastUpdateTimeMs = raw.lastUpdateTimeMs,
+                        lastTimeUsedEpochMs = lastUsed,
+                        daysSinceLastUsed = daysUnused,
+                    )
+                }
+            }.awaitAll()
+        }
 
         AppControlSnapshot(
             apps = records,
@@ -233,6 +257,7 @@ class AppControlAnalyzer(
     }
 
     companion object {
+        private const val MAX_CONCURRENT_IPC = 3
         fun filterAndSort(
             session: AppControlUiSession,
             nowMs: Long = session.snapshot.capturedAtEpochMs,

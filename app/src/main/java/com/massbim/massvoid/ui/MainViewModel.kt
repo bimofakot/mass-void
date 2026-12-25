@@ -373,13 +373,17 @@ class MainViewModel(
 
     fun startSpaceAuditFromSafUri(uri: Uri) {
         viewModelScope.launch {
-            val resolved = withContext(Dispatchers.IO) {
-                takePersistableSafPermission(uri)
-                SafUriResolver.resolveTreeUri(appContext, uri)
+            val (persisted, resolved) = withContext(Dispatchers.IO) {
+                val ok = SafUriResolver.takePersistablePermission(appContext, uri)
+                val folder = SafUriResolver.resolveTreeUri(appContext, uri)
+                ok to folder
             }
             if (resolved == null) {
                 emitSnackbar(R.string.whitelist_saf_unresolvable)
                 return@launch
+            }
+            if (persisted) {
+                refreshStorageStats()
             }
             startSpaceAudit(overrideRoot = File(resolved.canonicalPath))
         }
@@ -1056,7 +1060,7 @@ class MainViewModel(
     fun addWhitelistFromSafUri(uri: Uri) {
         viewModelScope.launch {
             val resolved = withContext(Dispatchers.IO) {
-                takePersistableSafPermission(uri)
+                val _ = SafUriResolver.takePersistablePermission(appContext, uri)
                 SafUriResolver.resolveTreeUri(appContext, uri)
             }
             if (resolved == null) {
@@ -1216,19 +1220,6 @@ class MainViewModel(
             viewModelScope.launch {
                 _snackbarEvents.emit(item)
             }
-        }
-    }
-
-    private fun takePersistableSafPermission(uri: Uri) {
-        val resolver = appContext.contentResolver
-        val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        val rwTaken = runCatching {
-            resolver.takePersistableUriPermission(uri, rwFlags)
-        }.isSuccess
-        if (!rwTaken) {
-            val _ = runCatching {
-                resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }.isSuccess
         }
     }
 

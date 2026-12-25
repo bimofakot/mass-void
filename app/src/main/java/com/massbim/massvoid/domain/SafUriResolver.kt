@@ -1,6 +1,7 @@
 package com.massbim.massvoid.domain
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -60,6 +61,48 @@ object SafUriResolver {
         "com.hihonor.filemanager.documents",
         "com.google.android.apps.nbu.files.provider",
     )
+
+    fun takePersistablePermission(context: Context, uri: Uri): Boolean {
+        val resolver = context.contentResolver
+        val rwFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val rwSuccess = runCatching {
+            resolver.takePersistableUriPermission(uri, rwFlags)
+            true
+        }.getOrDefault(false)
+        val readSuccess = rwSuccess || runCatching {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            true
+        }.getOrDefault(false)
+        if (!readSuccess) return false
+        return runCatching {
+            resolver.persistedUriPermissions.any { persisted ->
+                persisted.uri == uri && persisted.isReadPermission
+            }
+        }.getOrDefault(readSuccess)
+    }
+
+    fun hasPersistedPermissionForVolume(context: Context, volumeId: String): Boolean {
+        val targetVolume = volumeId.trim().lowercase(Locale.ROOT)
+        if (targetVolume.isEmpty()) return false
+        val persistedList = runCatching {
+            context.contentResolver.persistedUriPermissions
+        }.getOrNull().orEmpty()
+        for (persisted in persistedList) {
+            if (!persisted.isReadPermission) continue
+            val uri = persisted.uri
+            val authority = uri.authority?.lowercase(Locale.ROOT)
+            if (authority != EXTERNAL_STORAGE_AUTHORITY) continue
+            val docId = extractTreeDocumentId(context, uri) ?: continue
+            val colonIndex = docId.indexOf(':')
+            val docVolume = (if (colonIndex >= 0) docId.substring(0, colonIndex) else docId)
+                .trim()
+                .lowercase(Locale.ROOT)
+            if (docVolume == targetVolume) {
+                return true
+            }
+        }
+        return false
+    }
 
     fun resolveTreeUri(context: Context, uri: Uri): ResolvedSafFolder? {
         return (resolveTreeUriDetailed(context, uri) as? SafResolutionResult.Success)?.folder

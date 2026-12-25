@@ -20,6 +20,15 @@ interface FileHashCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: FileHashCacheEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<FileHashCacheEntity>)
+
+    @Query("SELECT canonicalPath FROM file_hash_cache")
+    suspend fun getAllCanonicalPaths(): List<String>
+
     @Query("DELETE FROM file_hash_cache WHERE canonicalPath = :canonicalPath")
     suspend fun deleteByPath(canonicalPath: String): Int
+
+    @Query("DELETE FROM file_hash_cache WHERE canonicalPath IN (:paths)")
+    suspend fun deleteByPaths(paths: List<String>): Int
 }

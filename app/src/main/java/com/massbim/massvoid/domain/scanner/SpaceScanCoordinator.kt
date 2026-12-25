@@ -111,7 +111,7 @@ class SpaceScanCoordinator(
                     rootDirectory = targetRoot,
                     volumeId = volume.id,
                     volumeLabel = volume.label,
-                    estimatedVolumeUsedBytes = volume.usedBytes,
+                    estimatedVolumeUsedBytes = if (overrideRoot == null) volume.usedBytes else 0L,
                     whitelistedPaths = whitelistPaths,
                     throttlePolicyProvider = { thermalMonitor.currentPolicy() },
                     onProgress = { progress ->

@@ -23,6 +23,12 @@ class SimilarPhotoFinder(
     private val maxHammingDistance: Int = DHashCalculator.DEFAULT_MAX_SIMILAR_HAMMING_DISTANCE,
     private val blurVarianceThreshold: Double = DHashCalculator.DEFAULT_BLUR_VARIANCE_THRESHOLD,
 ) {
+    private data class SharpnessCacheKey(
+        val canonicalPath: String,
+        val fileSize: Long,
+        val lastModifiedMs: Long,
+    )
+
     private data class AnalyzedPhoto(
         val file: File,
         val canonicalPath: String,
@@ -34,6 +40,28 @@ class SimilarPhotoFinder(
         val sharpnessVariance: Double,
         val isBlurry: Boolean,
     )
+
+    companion object {
+        private const val DB_UPSERT_BATCH_SIZE = 64
+        private const val DB_DELETE_BATCH_SIZE = 200
+        private const val MAX_SHARPNESS_CACHE_ENTRIES = 4_000
+
+        private val sharpnessCache = object : LinkedHashMap<SharpnessCacheKey, Double>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<SharpnessCacheKey, Double>?): Boolean {
+                return size > MAX_SHARPNESS_CACHE_ENTRIES
+            }
+        }
+
+        private fun getCachedSharpness(key: SharpnessCacheKey): Double? = synchronized(sharpnessCache) {
+            sharpnessCache[key]
+        }
+
+        private fun putCachedSharpness(key: SharpnessCacheKey, value: Double) {
+            synchronized(sharpnessCache) {
+                sharpnessCache[key] = value
+            }
+        }
+    }
 
     suspend fun analyze(
         rootDirectory: File,
@@ -66,13 +94,22 @@ class SimilarPhotoFinder(
             },
         )
 
+        val rootCanonical = WhitelistMatcher.toCanonicalPath(rootDirectory)
         val analyzedPhotos = ArrayList<AnalyzedPhoto>(imageCandidates.size)
+        val seenImagePaths = HashSet<String>(imageCandidates.size)
+        val pendingUpserts = ArrayList<FileHashCacheEntity>(DB_UPSERT_BATCH_SIZE)
         var batchCounter = 0
 
         for ((file, canonicalPath, meta) in imageCandidates) {
             coroutineContext.ensureActive()
+            seenImagePaths.add(canonicalPath)
             val (parentDirCanonical, measured) = meta
             val lastModified = file.lastModified()
+            val sharpnessKey = SharpnessCacheKey(
+                canonicalPath = canonicalPath,
+                fileSize = measured.logicalBytes,
+                lastModifiedMs = lastModified,
+            )
 
             val cached = fileHashCacheDao.getByPath(canonicalPath)
             val cachedDHash = cached?.dHash64
@@ -85,11 +122,23 @@ class SimilarPhotoFinder(
                 cachedDHash != null
             ) {
                 dHash = cachedDHash
-                sharpness = DHashCalculator.computeSharpnessVarianceOnly(file) ?: blurVarianceThreshold
+                val cachedSharpness = getCachedSharpness(sharpnessKey)
+                sharpness = if (cachedSharpness != null) {
+                    cachedSharpness
+                } else {
+                    val computed = DHashCalculator.computeSharpnessVarianceOnly(file)
+                    if (computed != null) {
+                        putCachedSharpness(sharpnessKey, computed)
+                        computed
+                    } else {
+                        blurVarianceThreshold
+                    }
+                }
             } else {
                 val analysis = DHashCalculator.analyzeImage(file) ?: continue
                 dHash = analysis.dHash64
                 sharpness = analysis.sharpnessVariance
+                putCachedSharpness(sharpnessKey, sharpness)
 
                 val updatedCache = FileHashCacheEntity(
                     canonicalPath = canonicalPath,
@@ -115,7 +164,11 @@ class SimilarPhotoFinder(
                     isMotionOrHdr = cached?.isMotionOrHdr ?: false,
                     updatedAtEpochMs = nowMsProvider(),
                 )
-                fileHashCacheDao.upsert(updatedCache)
+                pendingUpserts.add(updatedCache)
+                if (pendingUpserts.size >= DB_UPSERT_BATCH_SIZE) {
+                    fileHashCacheDao.upsertAll(pendingUpserts)
+                    pendingUpserts.clear()
+                }
             }
 
             analyzedPhotos.add(
@@ -139,6 +192,12 @@ class SimilarPhotoFinder(
                 if (delayMs > 0L) delay(delayMs)
             }
         }
+        if (pendingUpserts.isNotEmpty()) {
+            fileHashCacheDao.upsertAll(pendingUpserts)
+            pendingUpserts.clear()
+        }
+
+        pruneMissingCacheEntries(rootCanonical, seenImagePaths)
 
         val findings = buildClusteredFindings(analyzedPhotos)
         val endMs = nowMsProvider()
@@ -154,7 +213,33 @@ class SimilarPhotoFinder(
         )
     }
 
-    private fun buildClusteredFindings(photos: List<AnalyzedPhoto>): List<ScanFindingItem> {
+    private suspend fun pruneMissingCacheEntries(
+        rootCanonical: String,
+        seenImagePaths: Set<String>,
+    ) {
+        if (rootCanonical.isEmpty()) return
+        val cachedPaths = fileHashCacheDao.getAllCanonicalPaths()
+        if (cachedPaths.isEmpty()) return
+
+        val missingBatch = ArrayList<String>(DB_DELETE_BATCH_SIZE)
+        for (path in cachedPaths) {
+            coroutineContext.ensureActive()
+            if (path in seenImagePaths) continue
+            if (!com.massbim.massvoid.domain.PathSecurityGuards.isWithinRoot(path, rootCanonical)) continue
+            if (!File(path).exists()) {
+                missingBatch.add(path)
+                if (missingBatch.size >= DB_DELETE_BATCH_SIZE) {
+                    val _ = fileHashCacheDao.deleteByPaths(missingBatch)
+                    missingBatch.clear()
+                }
+            }
+        }
+        if (missingBatch.isNotEmpty()) {
+            val _ = fileHashCacheDao.deleteByPaths(missingBatch)
+        }
+    }
+
+    private suspend fun buildClusteredFindings(photos: List<AnalyzedPhoto>): List<ScanFindingItem> {
         if (photos.isEmpty()) return emptyList()
 
         val n = photos.size
@@ -183,6 +268,7 @@ class SimilarPhotoFinder(
         }
 
         for (i in 0 until n) {
+            coroutineContext.ensureActive()
             val hashI = photos[i].dHash64
             for (j in (i + 1) until n) {
                 if (DHashCalculator.hammingDistance(hashI, photos[j].dHash64) <= maxHammingDistance) {
@@ -207,6 +293,7 @@ class SimilarPhotoFinder(
             .sortedByDescending { indices -> indices.sumOf { photos[it].diskBytes } }
 
         for (cluster in sortedClusters) {
+            coroutineContext.ensureActive()
             similarGroupCounter++
             val label = "Grup Mirip #$similarGroupCounter (${cluster.size} foto)"
             for (idx in cluster) {
@@ -226,6 +313,7 @@ class SimilarPhotoFinder(
 
         val findings = ArrayList<ScanFindingItem>()
         for (i in 0 until n) {
+            coroutineContext.ensureActive()
             val photo = photos[i]
             val isSimilar = i in similarIndices
             val isBlurry = photo.isBlurry
