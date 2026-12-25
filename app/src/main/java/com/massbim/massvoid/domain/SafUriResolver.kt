@@ -257,7 +257,7 @@ object SafUriResolver {
         val resolvedFile = if (relativePath.isEmpty()) {
             volumeRoot
         } else {
-            File(volumeRoot, relativePath.replace('\\', File.separatorChar))
+            File(volumeRoot, relativePath.replace('\\', '/'))
         }
 
         val canonical = WhitelistMatcher.toCanonicalPath(resolvedFile)
@@ -535,8 +535,8 @@ object SafUriResolver {
         // Fallback deteksi root eksternal melalui app-specific external dirs (API 26–29 & custom ROM)
         val externalAppDirs = context.getExternalFilesDirs(null)
         for (appDir in externalAppDirs) {
-            val path = appDir?.absolutePath ?: continue
-            val androidMarkerIndex = path.indexOf("${File.separator}Android${File.separator}")
+            val path = appDir?.absolutePath?.replace('\\', '/') ?: continue
+            val androidMarkerIndex = path.indexOf("/Android/")
             if (androidMarkerIndex > 0) {
                 val rootCandidate = File(path.substring(0, androidMarkerIndex))
                 if (rootCandidate.exists() && rootCandidate.isDirectory) {
@@ -602,8 +602,8 @@ object SafUriResolver {
 
         val externalAppDirs = context.getExternalFilesDirs(null)
         for (appDir in externalAppDirs) {
-            val path = appDir?.absolutePath ?: continue
-            val androidMarkerIndex = path.indexOf("${File.separator}Android${File.separator}")
+            val path = appDir?.absolutePath?.replace('\\', '/') ?: continue
+            val androidMarkerIndex = path.indexOf("/Android/")
             if (androidMarkerIndex > 0) {
                 val rootCandidate = File(path.substring(0, androidMarkerIndex))
                 if (rootCandidate.name.equals(volumeId, ignoreCase = true)) {

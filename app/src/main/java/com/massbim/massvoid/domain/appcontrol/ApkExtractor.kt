@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.massbim.massvoid.core.util.FileSafeguards
+import com.massbim.massvoid.domain.WhitelistMatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -51,14 +52,14 @@ object ApkExtractor {
         baseApk: File,
         splitPaths: List<String>,
     ): List<File> {
-        val baseCanonical = runCatching { baseApk.canonicalPath }.getOrElse { baseApk.absolutePath }
+        val baseCanonical = WhitelistMatcher.toCanonicalPath(baseApk)
         val seen = HashSet<String>()
         seen.add(baseCanonical)
         val readable = ArrayList<File>(splitPaths.size)
         for (rawPath in splitPaths) {
             val file = File(rawPath)
             if (!file.isFile || !file.canRead() || file.length() <= 0L) continue
-            val canonical = runCatching { file.canonicalPath }.getOrElse { file.absolutePath }
+            val canonical = WhitelistMatcher.toCanonicalPath(file)
             if (seen.add(canonical)) {
                 readable.add(file)
             }
@@ -145,6 +146,9 @@ object ApkExtractor {
     suspend fun prepareShareUri(
         context: Context,
         app: InstalledAppRecord,
+        uriResolver: (Context, String, File) -> Uri = { ctx, authority, file ->
+            FileProvider.getUriForFile(ctx, authority, file)
+        },
     ): Pair<Uri, String>? = withContext(Dispatchers.IO) {
         val sourceFile = File(app.sourceApkPath)
         if (!sourceFile.isFile || !sourceFile.canRead()) return@withContext null
@@ -178,7 +182,7 @@ object ApkExtractor {
         }
 
         val uri = runCatching {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+            uriResolver(context, "${context.packageName}.fileprovider", outFile)
         }.getOrNull() ?: return@withContext null
 
         val mime = if (isSplitBundle) "application/zip" else "application/vnd.android.package-archive"

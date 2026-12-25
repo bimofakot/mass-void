@@ -188,8 +188,8 @@ object StorageVolumeDetector {
         if (!uuid.isNullOrBlank()) {
             val externalDirs = context.getExternalFilesDirs(null)
             for (appDir in externalDirs) {
-                val path = appDir?.absolutePath ?: continue
-                val marker = path.indexOf("${File.separator}Android${File.separator}")
+                val path = appDir?.absolutePath?.replace('\\', '/') ?: continue
+                val marker = path.indexOf("/Android/")
                 if (marker > 0) {
                     val candidate = File(path.substring(0, marker))
                     if (candidate.name.equals(uuid, ignoreCase = true)) {

@@ -230,7 +230,7 @@ object TrashManifestJournalManager {
         if (PathSecurityGuards.containsNullByte(trimmed) || PathSecurityGuards.hasTraversalSegment(trimmed)) {
             return false
         }
-        if (!trimmed.startsWith("/")) return false
+        if (!PathSecurityGuards.isAbsolutePath(trimmed)) return false
 
         val normalizedRaw = WhitelistMatcher.normalizePath(trimmed)
         if (PathSecurityGuards.isPrivateAppPath(normalizedRaw)) return false
@@ -260,7 +260,7 @@ object TrashManifestJournalManager {
         val trashDirCanonical = WhitelistMatcher.toCanonicalPath(expectedTrashDir)
         val trashCanonical = WhitelistMatcher.toCanonicalPath(trashFile)
         if (trashDirCanonical.isEmpty() || trashCanonical.isEmpty()) return false
-        if (!trashCanonical.startsWith("$trashDirCanonical${File.separator}")) return false
+        if (!trashCanonical.startsWith("$trashDirCanonical/")) return false
 
         val resolvedTrashFile = File(trashCanonical)
         if (resolvedTrashFile.name in PROTECTED_TRASH_INTERNAL_NAMES) return false

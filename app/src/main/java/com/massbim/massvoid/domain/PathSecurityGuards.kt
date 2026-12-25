@@ -24,9 +24,21 @@ internal object PathSecurityGuards {
         }
     }
 
+    fun isAbsolutePath(path: String): Boolean {
+        if (path.startsWith("/")) return true
+        // Treat Windows drive-letter paths (e.g. C:/ or C:\) as absolute only on Windows JVM tests.
+        return File.separatorChar == '\\' &&
+            path.length >= 3 &&
+            path[0].isLetter() &&
+            path[1] == ':' &&
+            (path[2] == '/' || path[2] == '\\')
+    }
+
     fun isWithinRoot(candidateCanonical: String, rootCanonical: String): Boolean {
-        if (candidateCanonical.isEmpty() || rootCanonical.isEmpty()) return false
-        return candidateCanonical == rootCanonical ||
-            candidateCanonical.startsWith("$rootCanonical${File.separator}")
+        val candidate = WhitelistMatcher.normalizePath(candidateCanonical)
+        val root = WhitelistMatcher.normalizePath(rootCanonical)
+        if (candidate.isEmpty() || root.isEmpty()) return false
+        if (root == "/") return candidate.startsWith("/")
+        return candidate == root || candidate.startsWith("$root/")
     }
 }
