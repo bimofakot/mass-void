@@ -43,7 +43,7 @@ class SafUriResolverTest {
             secondaryVolumeResolver = { null },
         )
         assertNotNull(primaryDownload)
-        assertEquals(File(primaryRoot, "Download/Work").canonicalPath, primaryDownload!!.canonicalPath)
+        assertEquals(WhitelistMatcher.toCanonicalPath(File(primaryRoot, "Download/Work")), primaryDownload!!.canonicalPath)
 
         val homeDocs = SafUriResolver.resolveTreeDocumentId(
             documentId = "home:Reports",
@@ -52,7 +52,7 @@ class SafUriResolverTest {
         )
         assertNotNull(homeDocs)
         assertEquals(
-            File(primaryRoot, "${Environment.DIRECTORY_DOCUMENTS}/Reports").canonicalPath,
+            WhitelistMatcher.toCanonicalPath(File(primaryRoot, "${Environment.DIRECTORY_DOCUMENTS}/Reports")),
             homeDocs!!.canonicalPath,
         )
 
@@ -62,16 +62,16 @@ class SafUriResolverTest {
             secondaryVolumeResolver = { id -> if (id == "1234-5678") secondaryRoot else null },
         )
         assertNotNull(secondary)
-        assertEquals(File(secondaryRoot, "Music/Lossless").canonicalPath, secondary!!.canonicalPath)
+        assertEquals(WhitelistMatcher.toCanonicalPath(File(secondaryRoot, "Music/Lossless")), secondary!!.canonicalPath)
 
         val rawAllowed = SafUriResolver.resolveTreeDocumentId(
-            documentId = "raw:${secondaryRoot.absolutePath}/DCIM",
+            documentId = "raw:${WhitelistMatcher.toCanonicalPath(secondaryRoot)}/DCIM",
             primaryRoot = primaryRoot,
             secondaryVolumeResolver = { null },
             additionalAllowedRoots = listOf(secondaryRoot),
         )
         assertNotNull(rawAllowed)
-        assertEquals(File(secondaryRoot, "DCIM").canonicalPath, rawAllowed!!.canonicalPath)
+        assertEquals(WhitelistMatcher.toCanonicalPath(File(secondaryRoot, "DCIM")), rawAllowed!!.canonicalPath)
     }
 
     @Test
@@ -110,7 +110,7 @@ class SafUriResolverTest {
         )
 
         val rawNullByte = SafUriResolver.resolveTreeDocumentIdDetailed(
-            documentId = "raw:${primaryRoot.absolutePath}/Download/a\u0000b",
+            documentId = "raw:${WhitelistMatcher.toCanonicalPath(primaryRoot)}/Download/a\u0000b",
             primaryRoot = primaryRoot,
             secondaryVolumeResolver = { null },
         )
@@ -126,21 +126,25 @@ class SafUriResolverTest {
         val downloadsUri = Uri.parse("content://com.android.providers.downloads.documents/tree/downloads")
         val downloadsResult = SafUriResolver.resolveTreeUriDetailed(context, downloadsUri)
         assertTrue(downloadsResult is SafResolutionResult.Success)
-        val expectedDownloads = File(
-            @Suppress("DEPRECATION")
-            Environment.getExternalStorageDirectory(),
-            Environment.DIRECTORY_DOWNLOADS,
-        ).canonicalPath
+        val expectedDownloads = WhitelistMatcher.toCanonicalPath(
+            File(
+                @Suppress("DEPRECATION")
+                Environment.getExternalStorageDirectory(),
+                Environment.DIRECTORY_DOWNLOADS,
+            ),
+        )
         assertEquals(expectedDownloads, (downloadsResult as SafResolutionResult.Success).folder.canonicalPath)
 
         val oemUri = Uri.parse("content://com.sec.android.app.myfiles.documents/tree/primary%3ADocuments")
         val oemResult = SafUriResolver.resolveTreeUriDetailed(context, oemUri)
         assertTrue(oemResult is SafResolutionResult.Success)
-        val expectedDocs = File(
-            @Suppress("DEPRECATION")
-            Environment.getExternalStorageDirectory(),
-            "Documents",
-        ).canonicalPath
+        val expectedDocs = WhitelistMatcher.toCanonicalPath(
+            File(
+                @Suppress("DEPRECATION")
+                Environment.getExternalStorageDirectory(),
+                "Documents",
+            ),
+        )
         assertEquals(expectedDocs, (oemResult as SafResolutionResult.Success).folder.canonicalPath)
 
         val cloudUri = Uri.parse("content://com.google.android.apps.docs.storage/tree/doc123")

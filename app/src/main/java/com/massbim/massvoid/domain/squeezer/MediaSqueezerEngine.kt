@@ -12,6 +12,7 @@ import com.massbim.massvoid.data.local.dao.VoidTrashDao
 import com.massbim.massvoid.data.local.entity.CleanupHistoryEntity
 import com.massbim.massvoid.data.local.entity.VoidTrashEntity
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
+import com.massbim.massvoid.domain.PathSecurityGuards
 import com.massbim.massvoid.domain.WhitelistMatcher
 import com.massbim.massvoid.domain.scanner.MediaTypeClassifier
 import com.massbim.massvoid.domain.scanner.NonRecursiveFileWalker
@@ -118,9 +119,7 @@ class MediaSqueezerEngine(
             for (root in normalizedRoots) {
                 val rootCanonical = WhitelistMatcher.toCanonicalPath(root)
                 if (rootCanonical.isEmpty()) continue
-                if (normalizedTarget == rootCanonical ||
-                    normalizedTarget.startsWith("$rootCanonical${File.separator}")
-                ) {
+                if (PathSecurityGuards.isWithinRoot(normalizedTarget, rootCanonical)) {
                     return root
                 }
             }
@@ -278,7 +277,7 @@ class MediaSqueezerEngine(
                     originalDiskTotal += outcome.originalDiskBytes
                     finalDiskTotal += outcome.finalDiskBytes
                     if (outcome.backedUpToTrash) backedUpCount++
-                    updatedPaths += sourceFile.canonicalPath
+                    updatedPaths += WhitelistMatcher.toCanonicalPath(sourceFile)
                 }
                 is SingleCompressResult.SkippedAlreadyOptimal -> {
                     skippedOptimalCount++

@@ -15,12 +15,17 @@ import com.massbim.massvoid.domain.trash.HybridTrashEngine
 import com.massbim.massvoid.domain.update.AppUpdateCoordinator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class MassVoidApp : Application() {
 
     private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    internal var initialShortcutSyncJob: Job? = null
+        private set
 
     val preferencesRepository: MassVoidPreferencesRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         MassVoidPreferencesRepository(applicationContext)
@@ -104,7 +109,7 @@ class MassVoidApp : Application() {
             versionName = BuildConfig.VERSION_NAME,
             versionCode = BuildConfig.VERSION_CODE,
         )
-        startupScope.launch {
+        initialShortcutSyncJob = startupScope.launch {
             val _ = com.massbim.massvoid.shortcuts.MassVoidShortcutRouter.syncDynamicShortcuts(this@MassVoidApp)
         }
     }

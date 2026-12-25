@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.massbim.massvoid.MainActivity
+import com.massbim.massvoid.MassVoidApp
 import com.massbim.massvoid.data.local.dao.CleanupSummaryTuple
 import com.massbim.massvoid.data.preferences.MassVoidPreferencesRepository
 import com.massbim.massvoid.shortcuts.MassVoidShortcutAction
@@ -14,6 +15,7 @@ import com.massbim.massvoid.shortcuts.MassVoidShortcutRouter
 import com.massbim.massvoid.widget.WidgetSnapshotLoader
 import com.massbim.massvoid.worker.AuditReminderEvaluator
 import com.massbim.massvoid.worker.AuditReminderScheduler
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +36,9 @@ class WidgetShortcutAndReminderTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        runBlocking {
+            (context.applicationContext as? MassVoidApp)?.initialShortcutSyncJob?.join()
+        }
         if (!WorkManager.isInitialized()) {
             WorkManager.initialize(context, Configuration.Builder().build())
         }

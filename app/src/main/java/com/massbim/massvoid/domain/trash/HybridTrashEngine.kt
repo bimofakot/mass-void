@@ -933,18 +933,27 @@ class HybridTrashEngine(
 
     private fun entityId(entry: VoidTrashEntity): Long = entry.id
 
+    private fun normalizeTrashPathKey(rawTrashPath: String): String {
+        val trimmed = rawTrashPath.trim()
+        return if (trimmed.startsWith("content://", ignoreCase = true)) {
+            trimmed
+        } else {
+            WhitelistMatcher.normalizePath(trimmed)
+        }
+    }
+
     suspend fun inspectDisasterRecoveryCandidate(): DisasterRecoveryCandidate? = withContext(Dispatchers.IO) {
         val nowMs = nowMsProvider()
         val roots = volumeRootsProvider()
         val existingEntries = voidTrashDao.getAllSnapshot()
         val existingUuids = existingEntries.map { it.uuidName }.toSet()
-        val existingTrashPaths = existingEntries.map { it.trashPath }.toSet()
+        val existingTrashPaths = existingEntries.map { normalizeTrashPathKey(it.trashPath) }.toSet()
 
         val discovered = TrashManifestJournalManager.discoverRecoverableEntries(
             volumeRoots = roots,
             nowEpochMs = nowMs,
         ).filter { entry ->
-            entry.uuidName !in existingUuids && entry.trashPath !in existingTrashPaths
+            entry.uuidName !in existingUuids && normalizeTrashPathKey(entry.trashPath) !in existingTrashPaths
         }
         if (discovered.isEmpty()) return@withContext null
 

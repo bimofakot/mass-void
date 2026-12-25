@@ -182,6 +182,9 @@ class TrashManifestJournalTest {
                 writeText("outside")
             }
 
+            val volumeRootCanonical = WhitelistMatcher.toCanonicalPath(volumeRoot)
+            val validTrashCanonical = WhitelistMatcher.toCanonicalPath(validTrashFile)
+            val outsideFileCanonical = WhitelistMatcher.toCanonicalPath(outsideFile)
             val rawManifest = """
                 {
                   "schema_version": 1,
@@ -189,8 +192,8 @@ class TrashManifestJournalTest {
                   "items": [
                     {
                       "uuid_name": "uuid-dotdot",
-                      "original_path": "${volumeRoot.absolutePath}/Download/../../etc/passwd",
-                      "trash_path": "${validTrashFile.absolutePath}",
+                      "original_path": "$volumeRootCanonical/Download/../../etc/passwd",
+                      "trash_path": "$validTrashCanonical",
                       "file_size": 10,
                       "disk_blocks_bytes": 4096,
                       "mime_type": "text/plain",
@@ -202,7 +205,7 @@ class TrashManifestJournalTest {
                     {
                       "uuid_name": "uuid-private-data",
                       "original_path": "/data/data/com.massbim.massvoid/files/private.db",
-                      "trash_path": "${validTrashFile.absolutePath}",
+                      "trash_path": "$validTrashCanonical",
                       "file_size": 10,
                       "disk_blocks_bytes": 4096,
                       "mime_type": "text/plain",
@@ -214,7 +217,7 @@ class TrashManifestJournalTest {
                     {
                       "uuid_name": "uuid-private-user",
                       "original_path": "/data/user/0/com.massbim.massvoid/cache/token.txt",
-                      "trash_path": "${validTrashFile.absolutePath}",
+                      "trash_path": "$validTrashCanonical",
                       "file_size": 10,
                       "disk_blocks_bytes": 4096,
                       "mime_type": "text/plain",
@@ -225,8 +228,8 @@ class TrashManifestJournalTest {
                     },
                     {
                       "uuid_name": "uuid-nullbyte",
-                      "original_path": "${volumeRoot.absolutePath}/Download/a\u0000b.txt",
-                      "trash_path": "${validTrashFile.absolutePath}",
+                      "original_path": "$volumeRootCanonical/Download/a\u0000b.txt",
+                      "trash_path": "$validTrashCanonical",
                       "file_size": 10,
                       "disk_blocks_bytes": 4096,
                       "mime_type": "text/plain",
@@ -237,8 +240,8 @@ class TrashManifestJournalTest {
                     },
                     {
                       "uuid_name": "uuid-outside-trash",
-                      "original_path": "${volumeRoot.absolutePath}/Download/note.txt",
-                      "trash_path": "${outsideFile.absolutePath}",
+                      "original_path": "$volumeRootCanonical/Download/note.txt",
+                      "trash_path": "$outsideFileCanonical",
                       "file_size": 10,
                       "disk_blocks_bytes": 4096,
                       "mime_type": "text/plain",
@@ -249,7 +252,7 @@ class TrashManifestJournalTest {
                     },
                     {
                       "uuid_name": "uuid-bad-media-uri",
-                      "original_path": "${volumeRoot.absolutePath}/DCIM/pic.jpg",
+                      "original_path": "$volumeRootCanonical/DCIM/pic.jpg",
                       "trash_path": "file:///data/data/com.massbim.massvoid/pic.jpg",
                       "file_size": 10,
                       "disk_blocks_bytes": 4096,
@@ -261,8 +264,8 @@ class TrashManifestJournalTest {
                     },
                     {
                       "uuid_name": "uuid-valid",
-                      "original_path": "${volumeRoot.absolutePath}/Download/safe.txt",
-                      "trash_path": "${validTrashFile.absolutePath}",
+                      "original_path": "$volumeRootCanonical/Download/safe.txt",
+                      "trash_path": "$validTrashCanonical",
                       "file_size": 2,
                       "disk_blocks_bytes": 4096,
                       "mime_type": "text/plain",

@@ -565,11 +565,11 @@ object NonRecursiveFileWalker {
         rootCanonical: String,
         category: SpaceCategory,
     ): Pair<String, String>? {
-        val relativeRaw = fileCanonical.removePrefix(rootCanonical).trimStart(File.separatorChar)
-        if (relativeRaw.isEmpty() || !relativeRaw.contains(File.separatorChar)) {
+        val relativeRaw = fileCanonical.removePrefix(rootCanonical).trimStart('/')
+        if (relativeRaw.isEmpty() || !relativeRaw.contains('/')) {
             return null
         }
-        val segments = relativeRaw.split(File.separatorChar).filter { it.isNotEmpty() }
+        val segments = relativeRaw.split('/').filter { it.isNotEmpty() }
         if (segments.size < 2) return null
 
         val bucketSegmentsCount = when (category) {
@@ -594,16 +594,16 @@ object NonRecursiveFileWalker {
         }
 
         val taken = segments.take(bucketSegmentsCount)
-        val folderPath = "$rootCanonical${File.separator}${taken.joinToString(File.separator)}"
+        val folderPath = "$rootCanonical/${taken.joinToString("/")}"
         val displayName = taken.last()
         return folderPath to displayName
     }
 
     private fun relativePathLowerRoot(fileCanonical: String, rootCanonical: String): String {
         val raw = if (fileCanonical.startsWith(rootCanonical)) {
-            fileCanonical.removePrefix(rootCanonical).trimStart(File.separatorChar)
+            fileCanonical.removePrefix(rootCanonical).trimStart('/')
         } else {
-            fileCanonical.trimStart(File.separatorChar)
+            fileCanonical.trimStart('/')
         }
         return raw.lowercase(Locale.ROOT)
     }

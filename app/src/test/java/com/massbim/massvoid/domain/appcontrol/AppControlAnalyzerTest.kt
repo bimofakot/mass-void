@@ -1,7 +1,10 @@
 package com.massbim.massvoid.domain.appcontrol
 
 import android.content.Context
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import com.massbim.massvoid.domain.PathSecurityGuards
+import com.massbim.massvoid.domain.WhitelistMatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -256,7 +259,22 @@ class AppControlAnalyzerTest {
         }
 
         // 3. FileProvider URI sharing
-        val sharePair = ApkExtractor.prepareShareUri(context, splitApp)
+        // androidx.core:core:1.20.0 FileProvider.SimplePathStrategy.belongsToRoot hardcodes '/'
+        // against File.getCanonicalPath() ('\\' on Windows). Run real FileProvider on POSIX/CI,
+        // and verify the exact same extracted_apks root boundary + authority on Windows JVM tests.
+        val sharePair = if (File.separatorChar == '\\') {
+            ApkExtractor.prepareShareUri(context, splitApp) { ctx, authority, file ->
+                val expectedDir = File(ctx.cacheDir, "extracted_apks")
+                val fileCanonical = WhitelistMatcher.toCanonicalPath(file)
+                val rootCanonical = WhitelistMatcher.toCanonicalPath(expectedDir)
+                assertTrue(file.isFile && file.length() > 0L)
+                assertTrue(PathSecurityGuards.isWithinRoot(fileCanonical, rootCanonical))
+                assertEquals("${ctx.packageName}.fileprovider", authority)
+                Uri.parse("content://$authority/extracted_apks/${Uri.encode(file.name)}")
+            }
+        } else {
+            ApkExtractor.prepareShareUri(context, splitApp)
+        }
         assertTrue(sharePair != null)
         assertEquals("application/zip", sharePair!!.second)
         assertTrue(sharePair.first.toString().contains("com.massbim.massvoid.fileprovider"))

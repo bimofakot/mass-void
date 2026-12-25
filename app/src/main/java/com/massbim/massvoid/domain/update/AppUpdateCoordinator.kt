@@ -459,14 +459,10 @@ class AppUpdateCoordinator(
 
     private fun isStrictlyInsideDir(baseDir: File, candidate: File): Boolean {
         return runCatching {
-            val baseCanonical = baseDir.canonicalFile.path
-            val targetCanonical = candidate.canonicalFile.path
-            val prefix = if (baseCanonical.endsWith(File.separator)) {
-                baseCanonical
-            } else {
-                baseCanonical + File.separator
-            }
-            targetCanonical.startsWith(prefix)
+            val baseCanonical = com.massbim.massvoid.domain.WhitelistMatcher.toCanonicalPath(baseDir)
+            val targetCanonical = com.massbim.massvoid.domain.WhitelistMatcher.toCanonicalPath(candidate)
+            targetCanonical != baseCanonical &&
+                com.massbim.massvoid.domain.PathSecurityGuards.isWithinRoot(targetCanonical, baseCanonical)
         }.getOrDefault(false)
     }
 
