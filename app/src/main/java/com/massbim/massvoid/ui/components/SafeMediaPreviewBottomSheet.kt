@@ -1,5 +1,9 @@
 package com.massbim.massvoid.ui.components
 
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -58,6 +62,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -414,34 +421,89 @@ fun SafeMediaPreviewBottomSheet(
 private fun VoiceNoteAudioPreviewCard(
     canonicalPath: String,
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    var isPrepared by remember(canonicalPath) { mutableStateOf(false) }
     var isPlaying by remember(canonicalPath) { mutableStateOf(false) }
     var durationMs by remember(canonicalPath) { mutableIntStateOf(0) }
     var positionMs by remember(canonicalPath) { mutableIntStateOf(0) }
     var audioError by remember(canonicalPath) { mutableStateOf(false) }
     var playerRef by remember(canonicalPath) { mutableStateOf<MediaPlayer?>(null) }
 
+    val audioAttributes = remember {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    }
+    val focusRequest = remember(canonicalPath, audioAttributes) {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(audioAttributes)
+            .setOnAudioFocusChangeListener { change ->
+                if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                    change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+                ) {
+                    val mp = playerRef
+                    if (mp != null) {
+                        val _ = runCatching {
+                            if (mp.isPlaying) {
+                                mp.pause()
+                            }
+                        }
+                    }
+                    isPlaying = false
+                }
+            }
+            .build()
+    }
+
     DisposableEffect(canonicalPath) {
+        var disposed = false
         val created = runCatching {
             MediaPlayer().apply {
+                setAudioAttributes(audioAttributes)
+                setOnPreparedListener { mp ->
+                    if (!disposed) {
+                        durationMs = mp.duration.coerceAtLeast(0)
+                        isPrepared = true
+                    }
+                }
+                setOnCompletionListener {
+                    if (!disposed) {
+                        isPlaying = false
+                        positionMs = 0
+                        audioManager?.abandonAudioFocusRequest(focusRequest)
+                    }
+                }
+                setOnErrorListener { _, _, _ ->
+                    if (!disposed) {
+                        isPlaying = false
+                        isPrepared = false
+                        audioError = true
+                        audioManager?.abandonAudioFocusRequest(focusRequest)
+                    }
+                    true
+                }
                 setDataSource(canonicalPath)
-                prepare()
+                prepareAsync()
             }
         }.getOrNull()
 
         if (created != null) {
-            durationMs = created.duration.coerceAtLeast(0)
-            created.setOnCompletionListener {
-                isPlaying = false
-                positionMs = 0
-            }
             playerRef = created
         } else {
             audioError = true
         }
 
         onDispose {
+            disposed = true
             isPlaying = false
+            isPrepared = false
             playerRef = null
+            audioManager?.abandonAudioFocusRequest(focusRequest)
             created?.let { mp ->
                 val _ = runCatching {
                     if (mp.isPlaying) {
@@ -452,6 +514,27 @@ private fun VoiceNoteAudioPreviewCard(
                     mp.release()
                 }
             }
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, playerRef, focusRequest) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                val mp = playerRef
+                if (mp != null) {
+                    val _ = runCatching {
+                        if (mp.isPlaying) {
+                            mp.pause()
+                        }
+                    }
+                }
+                isPlaying = false
+                audioManager?.abandonAudioFocusRequest(focusRequest)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -500,21 +583,29 @@ private fun VoiceNoteAudioPreviewCard(
                 FilledIconButton(
                     onClick = {
                         val mp = playerRef ?: return@FilledIconButton
+                        if (!isPrepared) return@FilledIconButton
                         if (isPlaying) {
                             val _ = runCatching { mp.pause() }
+                            audioManager?.abandonAudioFocusRequest(focusRequest)
                             isPlaying = false
                         } else {
-                            val started = runCatching {
-                                mp.start()
-                                true
-                            }.getOrDefault(false)
-                            if (started) {
-                                isPlaying = true
-                            } else {
-                                audioError = true
+                            val focusResult = audioManager?.requestAudioFocus(focusRequest)
+                                ?: AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                            if (focusResult == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                                val started = runCatching {
+                                    mp.start()
+                                    true
+                                }.getOrDefault(false)
+                                if (started) {
+                                    isPlaying = true
+                                } else {
+                                    audioManager?.abandonAudioFocusRequest(focusRequest)
+                                    audioError = true
+                                }
                             }
                         }
                     },
+                    enabled = isPrepared,
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("preview_audio_play_pause"),

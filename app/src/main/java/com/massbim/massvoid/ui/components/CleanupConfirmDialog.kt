@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ fun CleanupConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var selectedMode by remember { mutableStateOf(CleanupMode.MOVE_TO_TRASH) }
+    var selectedMode by rememberSaveable { mutableStateOf(CleanupMode.MOVE_TO_TRASH) }
     val sizeDisplay = LocaleFormatters.formatFileSizeDisplay(context, summary.totalDiskBytes)
     val previewItems = remember(summary.validItems) {
         summary.validItems.take(MAX_PREVIEW_PATHS)

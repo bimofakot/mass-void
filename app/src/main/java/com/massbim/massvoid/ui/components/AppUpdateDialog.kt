@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -168,7 +169,7 @@ fun AppUpdateDialogHost(
                     TextButton(
                         onClick = onCancelDownload,
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("update_dialog_cancel_download"),
                     ) {
                         Text(text = stringResource(R.string.update_dialog_cancel))
@@ -224,7 +225,7 @@ fun AppUpdateDialogHost(
                         TextButton(
                             onClick = onCancelDownload,
                             modifier = Modifier
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("update_dialog_cancel_verify"),
                         ) {
                             Text(text = stringResource(R.string.update_dialog_cancel))
@@ -260,7 +261,7 @@ fun AppUpdateDialogHost(
                             }
                         },
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("update_perm_grant_button"),
                     ) {
                         Text(text = stringResource(R.string.update_perm_action))
@@ -269,7 +270,7 @@ fun AppUpdateDialogHost(
                 dismissButton = {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.update_dialog_later))
                     }
@@ -302,7 +303,7 @@ fun AppUpdateDialogHost(
                         onClick = {
                             onLaunchInstall(updateState.release, updateState.verifiedApkFile)
                         },
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.update_ready_install_action))
                     }
@@ -310,7 +311,7 @@ fun AppUpdateDialogHost(
                 dismissButton = {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(text = stringResource(R.string.module_sheet_close))
                     }
@@ -344,14 +345,14 @@ fun AppUpdateDialogHost(
                     if (updateState.release != null) {
                         Button(
                             onClick = { onStartDownload(updateState.release) },
-                            modifier = Modifier.height(48.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(text = stringResource(R.string.explore_error_retry))
                         }
                     } else {
                         Button(
                             onClick = onDismiss,
-                            modifier = Modifier.height(48.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(text = stringResource(R.string.module_sheet_close))
                         }
@@ -361,7 +362,7 @@ fun AppUpdateDialogHost(
                     if (updateState.release != null) {
                         TextButton(
                             onClick = onDismiss,
-                            modifier = Modifier.height(48.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Text(text = stringResource(R.string.module_sheet_close))
                         }

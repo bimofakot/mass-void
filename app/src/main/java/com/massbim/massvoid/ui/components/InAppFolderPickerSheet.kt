@@ -1,5 +1,6 @@
 package com.massbim.massvoid.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import com.massbim.massvoid.domain.WhitelistMatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.file.Files
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +102,10 @@ fun InAppFolderPickerSheet(
         hasStoragePermission = StorageStatsProvider.hasFullStoragePermission(context)
         subdirectories = withContext(Dispatchers.IO) {
             dir.listFiles()
-                ?.filter { child -> child.isDirectory && child.canRead() }
+                ?.filter { child ->
+                    val isSymlink = runCatching { Files.isSymbolicLink(child.toPath()) }.getOrDefault(false)
+                    child.isDirectory && !isSymlink && child.canRead()
+                }
                 ?.sortedWith { a, b -> WhitelistMatcher.compareCaseInsensitiveRoot(a.name, b.name) }
                 ?: emptyList()
         }
@@ -114,6 +119,12 @@ fun InAppFolderPickerSheet(
         } else {
             WhitelistMatcher.toCanonicalPath(activeDir) != activeRoot.canonicalPath &&
                 activeDir.parentFile != null
+        }
+    }
+
+    BackHandler(enabled = canNavigateUp) {
+        activeDir?.parentFile?.let { parent ->
+            currentDirectory = parent
         }
     }
 
@@ -353,7 +364,7 @@ fun InAppFolderPickerSheet(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("folder_picker_cancel_button"),
                 ) {
                     Text(text = stringResource(R.string.folder_picker_cancel))
@@ -367,7 +378,7 @@ fun InAppFolderPickerSheet(
                     enabled = activeDir != null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .testTag("folder_picker_select_button"),
                 ) {
                     Spacer(modifier = Modifier.size(2.dp))

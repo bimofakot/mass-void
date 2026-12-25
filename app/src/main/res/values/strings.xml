@@ -3,8 +3,9 @@
 
     <!-- Navigasi Utama -->
     <string name="nav_home">Beranda</string>
-    <string name="nav_explore">Jelajah &amp; Alat</string>
+    <string name="nav_explore">Jelajah</string>
     <string name="nav_trash">Sampah</string>
+    <string name="nav_trash_badge_desc">%1$d item di Sampah</string>
     <string name="nav_settings">Pengaturan</string>
 
     <!-- Onboarding & Persetujuan Awal -->
@@ -91,7 +92,7 @@
     <string name="settings_theme_system">Ikuti Sistem</string>
     <string name="settings_theme_light">Terang</string>
     <string name="settings_theme_dark">Gelap</string>
-    <string name="settings_dynamic_color_title">Dynamic Color (Material You)</string>
+    <string name="settings_dynamic_color_title">Warna Dinamis (Material You)</string>
     <string name="settings_dynamic_color_desc">Ikuti warna wallpaper perangkat (Android 12+). Bawaan nonaktif agar tampilan khas Mass Void terjaga.</string>
     <string name="settings_section_about">Tentang Mass Void</string>
     <string name="settings_version_badge">Versi %1$s (Build %2$d)</string>
@@ -188,12 +189,12 @@
     <string name="explore_tool_screenshot_desc">Kelola tangkapan layar lintas merk HP dengan pratinjau grid &amp; filter umur</string>
     <string name="explore_tool_corpse_title">Sisa Folder Aplikasi</string>
     <string name="explore_tool_corpse_desc">Temukan sisa folder aplikasi terhapus di penyimpanan publik &amp; opsi Shizuku</string>
-    <string name="explore_tool_swiper_title">Swipe Declutter</string>
+    <string name="explore_tool_swiper_title">Geser &amp; Pilah Foto</string>
     <string name="explore_tool_swiper_desc">Tinjau foto cepat dengan gestur geser kanan (simpan) atau kiri (Sampah) &amp; urungkan instan</string>
-    <string name="explore_tool_squeezer_title">Media Squeezer</string>
+    <string name="explore_tool_squeezer_title">Kompres Foto</string>
     <string name="explore_tool_squeezer_desc">Kompres foto hemat ruang dengan menjaga EXIF, Motion Photo, &amp; Ultra HDR</string>
     <string name="explore_tool_appcontrol_title">Kelola Aplikasi &amp; Ekstrak APK</string>
-    <string name="explore_tool_appcontrol_desc">Ekstrak Single/Split APK (.apks) ke Download &amp; deteksi aplikasi jarang dipakai</string>
+    <string name="explore_tool_appcontrol_desc">Ekstrak APK Tunggal/Terpisah (.apks) ke Download &amp; deteksi aplikasi jarang dipakai</string>
     <string name="explore_tool_cache_cleaner_title">Pembersih Cache Aplikasi</string>
     <string name="explore_tool_cache_cleaner_desc">Audit cache asli (StorageStatsManager) + Mode Universal &amp; Batch Aksesibilitas / Shizuku</string>
     <string name="explore_tool_active_badge">Aktif</string>
@@ -218,10 +219,10 @@
     <string name="explore_duplicate_protected_badge">Asli (Dilindungi)</string>
     <string name="explore_duplicate_protected_snackbar">Berkas asli dikunci demi keamanan dan tidak dapat dipilih untuk dihapus.</string>
     <string name="explore_corpse_android11_title">Batasan Akses Android 11+ (Android/data &amp; Android/obb)</string>
-    <string name="explore_corpse_android11_desc">Android 11 ke atas membatasi akses langsung ke folder Android/data dan Android/obb. Tanpa Shizuku, CorpseFinder tetap memindai sisa folder publik dan Android/media secara jujur dan aman.</string>
+    <string name="explore_corpse_android11_desc">Android 11 ke atas membatasi akses langsung ke folder Android/data dan Android/obb. Tanpa Shizuku, pemindai sisa folder tetap memeriksa folder publik dan Android/media secara jujur dan aman.</string>
     <string name="explore_corpse_shizuku_cta">Hubungkan Shizuku (Opsional)</string>
     <string name="explore_corpse_shizuku_active">Shizuku aktif — Pemindaian diperluas ke Android/data &amp; Android/obb.</string>
-    <string name="explore_corpse_shizuku_not_installed">Aplikasi Shizuku tidak terpasang. CorpseFinder tetap aman dipakai untuk folder publik.</string>
+    <string name="explore_corpse_shizuku_not_installed">Aplikasi Shizuku tidak terpasang. Pemindai Sisa Aplikasi tetap aman dipakai untuk folder publik.</string>
     <string name="explore_corpse_shizuku_not_running">Shizuku terpasang, tetapi layanan Shizuku belum aktif dijalankan.</string>
     <string name="explore_corpse_shizuku_granted">Izin Shizuku aktif! Memindai ulang termasuk Android/data &amp; Android/obb.</string>
     <string name="explore_corpse_shizuku_denied">Izin Shizuku ditolak. Pemindaian tetap berjalan di penyimpanan publik.</string>
@@ -351,7 +352,7 @@
     <string name="v07_scan_failed">Gagal memindai data pada volume yang dipilih.</string>
 
     <!-- Swipe Declutter ("Swiper") (v0.7.0) -->
-    <string name="swiper_title">Swipe Declutter</string>
+    <string name="swiper_title">Geser &amp; Pilah Foto</string>
     <string name="swiper_reviewed_suffix">ditinjau</string>
     <string name="swiper_sort_newest">Terbaru Dulu</string>
     <string name="swiper_sort_largest">Ukuran Terbesar</string>
@@ -381,7 +382,7 @@
     <string name="swiper_empty_desc">Coba ganti filter sumber media atau pindai ulang setelah menambahkan foto baru.</string>
 
     <!-- Media Squeezer (v0.7.0) -->
-    <string name="squeezer_title">Media Squeezer</string>
+    <string name="squeezer_title">Kompres Foto</string>
     <string name="squeezer_candidates_suffix">kandidat foto</string>
     <string name="squeezer_rescan_desc">Pindai ulang kandidat foto</string>
     <string name="squeezer_progress_title">Mengompres %1$d dari %2$d foto…</string>
@@ -424,18 +425,18 @@
     <string name="appcontrol_tab_all">Semua</string>
     <string name="appcontrol_tab_unused">Jarang Dipakai</string>
     <string name="appcontrol_tab_largest">Terbesar</string>
-    <string name="appcontrol_tab_split">Split APK</string>
+    <string name="appcontrol_tab_split">APK Terpisah</string>
     <string name="appcontrol_unused_threshold_label">Tidak dibuka ≥</string>
     <string name="appcontrol_include_system_apps">Tampilkan aplikasi sistem</string>
-    <string name="appcontrol_unused_needs_permission_title">Aktifkan Akses Penggunaan (Usage Access)</string>
+    <string name="appcontrol_unused_needs_permission_title">Aktifkan Akses Penggunaan</string>
     <string name="appcontrol_unused_needs_permission_desc">Mass Void membutuhkan izin Akses Penggunaan Android secara Just-in-Time untuk membaca kapan terakhir kali setiap aplikasi dibuka.</string>
     <string name="appcontrol_empty_title">Tidak ada aplikasi ditemukan</string>
     <string name="appcontrol_empty_desc">Ubah kata kunci pencarian, tab filter, atau aktifkan tampilan aplikasi sistem.</string>
     <string name="appcontrol_usage_access_title">Deteksi Aplikasi Jarang Dipakai (Just-in-Time)</string>
     <string name="appcontrol_usage_access_desc">Berikan izin Akses Penggunaan agar Mass Void bisa mendeteksi aplikasi yang tidak pernah dibuka 30–90 hari dan membaca ukuran aplikasi lebih akurat.</string>
     <string name="appcontrol_usage_access_cta">Aktifkan Akses Penggunaan</string>
-    <string name="appcontrol_badge_split_apk">Split APK (%1$d bagian)</string>
-    <string name="appcontrol_badge_single_apk">Single APK</string>
+    <string name="appcontrol_badge_split_apk">APK Terpisah (%1$d bagian)</string>
+    <string name="appcontrol_badge_single_apk">APK Tunggal</string>
     <string name="appcontrol_badge_system">Sistem</string>
     <string name="appcontrol_used_today">Dipakai hari ini</string>
     <string name="appcontrol_used_days_ago">Terakhir %1$d hari lalu</string>
@@ -451,27 +452,27 @@
     <string name="appcontrol_share_chooser_title">Bagikan APK %1$s</string>
 
     <!-- Dual-Mode App Cache Cleaner (v0.8.0) -->
-    <string name="cache_cleaner_a11y_service_label">Mass Void Cache Cleaner (Mode Batch)</string>
+    <string name="cache_cleaner_a11y_service_label">Pembersih Cache Mass Void (Mode Batch)</string>
     <string name="cache_cleaner_a11y_service_desc">Membantu mengetuk tombol \"Hapus cache\" secara bertahap pada layar Info Aplikasi saat kamu memulai Mode Batch di Mass Void. Tidak pernah mengetuk \"Hapus data\" dan otomatis berhenti dalam 15 detik.</string>
     <string name="cache_cleaner_title">Pembersih Cache Aplikasi</string>
     <string name="cache_cleaner_subtitle_count">%1$d aplikasi • Total cache: %2$s</string>
     <string name="cache_cleaner_refresh_desc">Muat ulang ukuran cache aplikasi</string>
     <string name="cache_cleaner_sort_largest">Cache Terbesar</string>
     <string name="cache_cleaner_sort_name">Nama A–Z</string>
-    <string name="cache_cleaner_usage_title">Aktifkan Akses Penggunaan (Usage Access)</string>
-    <string name="cache_cleaner_usage_desc">Mass Void membutuhkan izin Usage Access (PACKAGE_USAGE_STATS) secara Just-in-Time untuk membaca ukuran cache nyata setiap aplikasi dari StorageStatsManager sistem.</string>
+    <string name="cache_cleaner_usage_title">Aktifkan Akses Penggunaan</string>
+    <string name="cache_cleaner_usage_desc">Mass Void membutuhkan izin Akses Penggunaan (PACKAGE_USAGE_STATS) secara Just-in-Time untuk membaca ukuran cache nyata setiap aplikasi dari StorageStatsManager sistem.</string>
     <string name="cache_cleaner_usage_cta">Aktifkan Akses Penggunaan</string>
     <string name="cache_cleaner_mode_universal">Mode Universal</string>
     <string name="cache_cleaner_mode_batch">Mode Batch</string>
     <string name="cache_cleaner_mode_shizuku">Shizuku (Opsional)</string>
     <string name="cache_cleaner_oem_guide_title">Panduan %1$s</string>
     <string name="cache_cleaner_oem_guide_steps">1. Ketuk \"%1$s\" • 2. Pilih \"%2$s\"</string>
-    <string name="cache_cleaner_restricted_title">Panduan Restricted Settings (Android 13+)</string>
+    <string name="cache_cleaner_restricted_title">Panduan Setelan Terbatas (Android 13+)</string>
     <string name="cache_cleaner_restricted_desc">Jika tombol layanan Aksesibilitas Mass Void terlihat abu-abu atau diblokir Android 13+: buka Info Aplikasi Mass Void → ketuk ikon ⋮ pojok kanan atas → pilih \"Izinkan setelan terbatas\".</string>
     <string name="cache_cleaner_restricted_cta_app_info">Buka Info Mass Void</string>
     <string name="cache_cleaner_restricted_cta_a11y">Buka Aksesibilitas</string>
     <string name="cache_cleaner_adv_prot_title">Mode Perlindungan Lanjutan Aktif (Android 17+)</string>
-    <string name="cache_cleaner_adv_prot_desc">Advanced Protection Mode membatasi otomatisasi Aksesibilitas untuk aplikasi pihak ketiga. Mass Void otomatis mengarahkan ke Mode Universal (aman 100%) atau opsi Shizuku.</string>
+    <string name="cache_cleaner_adv_prot_desc">Mode Perlindungan Lanjutan membatasi otomatisasi Aksesibilitas untuk aplikasi pihak ketiga. Mass Void otomatis mengarahkan ke Mode Universal (aman 100%) atau opsi Shizuku.</string>
     <string name="cache_cleaner_a11y_ready_badge">Layanan Aksesibilitas Mode Batch sudah aktif (auto-stop 15 detik • anti Hapus Data).</string>
     <string name="cache_cleaner_shizuku_ready">Shizuku terhubung — siap memangkas cache eksternal &amp; meminta trim-caches sistem tanpa Hapus Data.</string>
     <string name="cache_cleaner_shizuku_connect">Hubungkan Shizuku</string>
@@ -495,10 +496,10 @@
     <string name="cache_cleaner_cta_batch">Bersihkan Otomatis</string>
     <string name="cache_cleaner_cta_enable_a11y">Aktifkan Aksesibilitas</string>
     <string name="cache_cleaner_cta_shizuku">Trim via Shizuku</string>
-    <string name="cache_cleaner_summary_title">Sesi Cache Cleaner Selesai</string>
+    <string name="cache_cleaner_summary_title">Sesi Pembersih Cache Selesai</string>
     <string name="cache_cleaner_summary_desc">Diproses: %1$d aplikasi • Berhasil: %2$d • Batas waktu 15 dtk: %3$d • Dihemat: %4$s</string>
     <string name="cache_cleaner_empty_title">Tidak ada aplikasi ber-cache ditemukan</string>
-    <string name="cache_cleaner_empty_desc">Cache aplikasi kosong, izin Usage Access belum aktif, atau filter terlalu sempit.</string>
+    <string name="cache_cleaner_empty_desc">Cache aplikasi kosong, izin Akses Penggunaan belum aktif, atau filter terlalu sempit.</string>
     <string name="cache_cleaner_snackbar_done">%1$d aplikasi diproses, ruang cache berkurang %2$s</string>
     <string name="cache_cleaner_snackbar_no_change">Sesi selesai. Tidak ada penurunan cache terukur di StorageStatsManager.</string>
     <string name="cache_cleaner_snackbar_a11y_required">Aktifkan Aksesibilitas Mass Void terlebih dahulu atau gunakan Mode Universal.</string>
@@ -520,8 +521,8 @@
     <string name="shortcut_audit_long">Audit Ruang Penyimpanan Cepat</string>
     <string name="shortcut_junk_short">Pindai Sampah</string>
     <string name="shortcut_junk_long">Pindai Sampah Aman &amp; Temp</string>
-    <string name="shortcut_cache_short">Cache Cleaner</string>
-    <string name="shortcut_cache_long">Buka App Cache Cleaner</string>
+    <string name="shortcut_cache_short">Cache</string>
+    <string name="shortcut_cache_long">Buka Pembersih Cache Aplikasi</string>
     <string name="shortcut_trash_short">Buka Sampah</string>
     <string name="shortcut_trash_long">Kelola Ruang Pemulihan Sampah</string>
 
@@ -548,7 +549,7 @@
     <string name="sys_status_back_desc">Kembali ke Pengaturan</string>
     <string name="sys_status_refresh_desc">Periksa ulang status sistem dan izin</string>
     <string name="sys_status_android_sdk">Android %1$s (API %2$d)</string>
-    <string name="sys_status_badge_adv_protection">Advanced Protection Aktif</string>
+    <string name="sys_status_badge_adv_protection">Perlindungan Lanjutan Aktif</string>
     <string name="sys_status_badge_power_save">Penghemat Baterai Aktif</string>
     <string name="sys_status_pill_granted">Aktif</string>
     <string name="sys_status_pill_optional">Opsional • Belum Aktif</string>
@@ -558,14 +559,14 @@
     <string name="sys_check_storage_title">Akses Semua File (Penyimpanan)</string>
     <string name="sys_check_storage_ok">Izin aktif. Mass Void dapat mengaudit direktori bersama, file residu, dan Sampah secara akurat.</string>
     <string name="sys_check_storage_missing">Belum aktif. Diperlukan untuk pemindaian sampah, duplikat, dan audit folder penyimpanan bersama.</string>
-    <string name="sys_check_usage_title">Akses Penggunaan (Usage Access)</string>
+    <string name="sys_check_usage_title">Akses Penggunaan</string>
     <string name="sys_check_usage_ok">Aktif. Mass Void dapat membaca ukuran cache asli via StorageStatsManager dan aplikasi jarang dipakai.</string>
-    <string name="sys_check_usage_missing">Opsional. Dibutuhkan hanya saat membuka App Cache Cleaner atau filter Unused Apps di AppControl.</string>
+    <string name="sys_check_usage_missing">Opsional. Dibutuhkan hanya saat membuka Pembersih Cache Aplikasi atau filter Jarang Dipakai di Kelola Aplikasi.</string>
     <string name="sys_check_a11y_title">Layanan Aksesibilitas Mode Batch</string>
     <string name="sys_check_a11y_ok">Layanan aktif dan siaga dengan auto-stop 15 detik khusus saat Mode Batch dijalankan.</string>
     <string name="sys_check_a11y_restricted">Opsional &amp; nonaktif. Pada Android 13+, buka Info Aplikasi Mass Void → ⋮ → \"Izinkan setelan terbatas\" bila toggle terlihat abu-abu.</string>
-    <string name="sys_check_a11y_adv_prot">Dibatasi oleh Android Advanced Protection Mode. Gunakan Mode Universal atau Shizuku di Cache Cleaner.</string>
-    <string name="sys_check_a11y_inactive">Opsional &amp; nonaktif. Anda tetap bisa membersihkan cache secara manual aman lewat Mode Universal.</string>
+    <string name="sys_check_a11y_adv_prot">Dibatasi oleh Mode Perlindungan Lanjutan Android. Gunakan Mode Universal atau Shizuku di Pembersih Cache.</string>
+    <string name="sys_check_a11y_inactive">Opsional &amp; nonaktif. Kamu tetap bisa membersihkan cache secara manual aman lewat Mode Universal.</string>
     <string name="sys_check_notif_title">Izin Notifikasi</string>
     <string name="sys_check_notif_ok">Diizinkan. Progres pemindaian, status Sampah, dan pengingat audit berkala dapat tampil rapi.</string>
     <string name="sys_check_notif_inactive">Opsional &amp; nonaktif. Aktifkan untuk melihat progres Audit Ruang saat app di-minimize atau pengingat audit.</string>
@@ -573,7 +574,7 @@
     <string name="sys_check_install_ok">Diizinkan untuk membuka installer APK rilis GitHub setelah verifikasi SHA-256 &amp; sertifikat berhasil.</string>
     <string name="sys_check_install_inactive">Opsional &amp; nonaktif. Hanya dibutuhkan jika kamu memakai fitur In-App Auto-Update dari GitHub Releases.</string>
     <string name="sys_check_shizuku_title">Jembatan Shizuku</string>
-    <string name="sys_check_shizuku_ready">Terhubung &amp; berizin. CorpseFinder dan Cache Cleaner dapat menjangkau cache eksternal Android 11+.</string>
+    <string name="sys_check_shizuku_ready">Terhubung &amp; berizin. Pemindai Sisa Aplikasi dan Pembersih Cache dapat menjangkau cache eksternal Android 11+.</string>
     <string name="sys_check_shizuku_needs_perm">Layanan Shizuku aktif, tetapi izin untuk Mass Void belum diberikan.</string>
     <string name="sys_check_shizuku_not_running">Aplikasi Shizuku terpasang, namun layanan latar belakangnya belum dijalankan.</string>
     <string name="sys_check_shizuku_not_installed">Tidak terpasang (opsional). Semua fitur utama Mass Void tetap berjalan 100% non-root.</string>
@@ -583,7 +584,7 @@
     <string name="sys_check_battery_optimized">Berjalan dalam optimasi baterai %1$s. Ubah ke Tanpa Pembatasan jika audit ribuan file terpotong.</string>
 
     <string name="sys_action_grant_storage">Berikan Izin File</string>
-    <string name="sys_action_grant_usage">Aktifkan Usage Access</string>
+    <string name="sys_action_grant_usage">Aktifkan Akses Penggunaan</string>
     <string name="sys_action_enable_a11y">Buka Aksesibilitas</string>
     <string name="sys_action_open_app_info">Info Aplikasi Mass Void</string>
     <string name="sys_action_enable_notif">Aktifkan Notifikasi</string>
@@ -687,7 +688,7 @@
     <string name="bug_report_photo_picker_unavailable">Pemilih foto sistem tidak tersedia di perangkat ini.</string>
 
     <!-- Stabilisasi v0.9.11: Izin, Anti-Blokir Bank, Shizuku, Worker & Pengaturan -->
-    <string name="storage_permission_denied_notice">Izin penyimpanan belum diberikan. Anda tetap dapat mengaktifkannya nanti lewat Pengaturan.</string>
+    <string name="storage_permission_denied_notice">Izin penyimpanan belum diberikan. Kamu tetap dapat mengaktifkannya nanti lewat Pengaturan.</string>
     <string name="storage_permission_permanent_title">Izin Penyimpanan Dinonaktifkan</string>
     <string name="storage_permission_permanent_body">Sistem memblokir dialog izin otomatis karena sebelumnya ditolak permanen. Buka Info Aplikasi lalu aktifkan izin Penyimpanan secara manual untuk memindai dan membersihkan berkas.</string>
     <string name="permission_rationale_open_settings">Buka Setelan</string>
@@ -714,4 +715,15 @@
     <string name="sys_check_shizuku_state_ready">Status: Siap digunakan</string>
     <string name="cache_cleaner_a11y_bank_safety">Otomatis mati setelah sesi selesai agar tidak mengganggu aplikasi perbankan/e-wallet.</string>
     <string name="cache_cleaner_shizuku_disconnected_live">Koneksi atau izin Shizuku tidak lagi aktif. Hubungkan ulang lalu coba kembali.</string>
+
+    <!-- Polish v0.9.13: Alur 2 Tahap & Pengelompokan Jelajah -->
+    <string name="explore_flow_step_1">1. Pilih &amp; Pindai</string>
+    <string name="explore_flow_step_2">2. Tinjau &amp; Bersihkan</string>
+    <string name="explore_group_quick_title">Pembersihan Cepat</string>
+    <string name="explore_group_quick_desc">Sampah aman, media pesan, file besar, dan tanda .nomedia</string>
+    <string name="explore_group_media_title">Media &amp; Berkas</string>
+    <string name="explore_group_media_desc">Duplikat, foto mirip, tangkapan layar, pilah cepat, dan kompresi</string>
+    <string name="explore_group_apps_title">Aplikasi &amp; Residu</string>
+    <string name="explore_group_apps_desc">Kelola APK, cache aplikasi, dan sisa folder terhapus</string>
+    <string name="explore_scan_all_card_desc">Jalankan pemindaian gabungan sampah aman dan media pesan dalam satu langkah.</string>
 </resources>

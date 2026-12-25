@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -294,7 +295,7 @@ fun StorageVolumesCard(
                             onClick = onRequestSafAccess,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("home_volume_saf_button"),
                         ) {
                             Icon(
@@ -437,7 +438,7 @@ fun LiveScanProgressCard(
                 onClick = onStopScan,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("home_stop_scan_button"),
             ) {
                 Icon(
@@ -513,7 +514,7 @@ fun OemBatteryAdviceCard(
                 onClick = onOpenBatterySettings,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("home_oem_battery_settings_button"),
             ) {
                 Text(text = stringResource(R.string.home_oem_battery_action))
