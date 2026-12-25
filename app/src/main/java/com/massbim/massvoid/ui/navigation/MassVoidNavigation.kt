@@ -20,9 +20,12 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,6 +42,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +86,7 @@ import com.massbim.massvoid.ui.screens.settings.SettingsScreen
 import com.massbim.massvoid.ui.screens.settings.SystemStatusScreen
 import com.massbim.massvoid.ui.screens.settings.WhitelistScreen
 import com.massbim.massvoid.ui.screens.trash.TrashScreen
+import com.massbim.massvoid.ui.theme.MassVoidTextStyles
 import com.massbim.massvoid.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -227,6 +233,8 @@ fun MassVoidMainShell(
     }
     val pendingMediaStoreConsent by pendingMediaStoreConsentState.collectAsStateWithLifecycle()
     val pendingShortcutAction by pendingShortcutActionState.collectAsStateWithLifecycle()
+    val trashedItemsForBadge by trashedItemsState.collectAsStateWithLifecycle()
+    val trashBadgeCount = trashedItemsForBadge.size
 
     val mediaStoreConsentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
@@ -288,8 +296,26 @@ fun MassVoidMainShell(
             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
             selectedTextColor = MaterialTheme.colorScheme.onSurface,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+        navigationRailItemColors = NavigationRailItemDefaults.colors(
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     )
+
+    val destinationLabels = MassVoidDestination.entries.associateWith { destination ->
+        stringResource(destination.labelRes)
+    }
+    val trashBadgeA11yDesc = if (trashBadgeCount > 0) {
+        stringResource(R.string.nav_trash_badge_desc, trashBadgeCount)
+    } else {
+        null
+    }
 
     NavigationSuiteScaffold(
         modifier = modifier.fillMaxSize(),
@@ -298,6 +324,9 @@ fun MassVoidMainShell(
         navigationSuiteItems = {
             MassVoidDestination.entries.forEach { destination ->
                 val isSelected = activeTabKey == destination.key
+                val labelText = destinationLabels.getValue(destination)
+                val showTrashBadge = destination == MassVoidDestination.TRASH && trashBadgeCount > 0
+                val badgeA11yDesc = if (showTrashBadge) trashBadgeA11yDesc else null
                 item(
                     selected = isSelected,
                     onClick = {
@@ -315,21 +344,55 @@ fun MassVoidMainShell(
                         }
                     },
                     icon = {
-                        Icon(
-                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                            contentDescription = stringResource(destination.labelRes),
-                        )
+                        if (showTrashBadge) {
+                            BadgedBox(
+                                badge = {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                                    ) {
+                                        Text(
+                                            text = if (trashBadgeCount > 99) "99+" else trashBadgeCount.toString(),
+                                            style = MassVoidTextStyles.CapacityCaption.copy(
+                                                fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                                lineHeight = MaterialTheme.typography.labelSmall.lineHeight,
+                                            ),
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                    contentDescription = null,
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                                contentDescription = null,
+                            )
+                        }
                     },
                     label = {
                         Text(
-                            text = stringResource(destination.labelRes),
+                            text = labelText,
                             maxLines = 2,
                             textAlign = TextAlign.Center,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
                     colors = itemColors,
-                    modifier = Modifier.testTag(destination.testTag),
+                    modifier = Modifier
+                        .testTag(destination.testTag)
+                        .then(
+                            if (badgeA11yDesc != null) {
+                                Modifier.semantics {
+                                    contentDescription = "$labelText, $badgeA11yDesc"
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 )
             }
         },

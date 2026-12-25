@@ -105,16 +105,16 @@ Proyek ini dikembangkan bertahap dengan prinsip 100% jujur tanpa fitur palsu. Se
   - Kecualikan `datastore/massvoid_preferences.preferences_pb` dari `backup_rules.xml` & `data_extraction_rules.xml`.
   - `BugReportSheet` (`.imePadding()` + `verticalScroll`) & fallback `POST_NOTIFICATIONS` permanen di `SystemStatusInspector`.
 
-- [ ] **v0.9.12 — Performa Scan, ETA Jujur, SAF & App/APK**
+- [x] **v0.9.12 — Performa Scan, ETA Jujur, SAF & App/APK**
   - Kurangi syscall walker, cegah scan ganda `ALL`, batch Room, ETA jujur, persistensi SAF SD Card, & perketat `CorpseFinderAnalyzer`.
   - `AppControlAnalyzer` & `CacheStatsReader`: gunakan `appInfo.storageUuid` & batasi konkurensi IPC.
   - `ApkExtractor`: beri ekstensi `.apks` hanya jika >1 split benar-benar terbaca.
   - `SimilarPhotoFinder` (simpan sharpness di cache + `ensureActive()` + *prune* DB), `SwipeDeclutterScanner` (potong sebelum decode), & pindahkan I/O shortcut/`resolveDisplayName` ke `Dispatchers.IO`.
 
-- [ ] **v0.9.13 — Navigasi, Kontras WCAG, Bahasa, State & Polish**
-  - Perombakan 4 navbar, alur 2 tahap (*Pindai → Tinjau & Bersihkan*), anti-template visual, & Kamus Bahasa Kanonik.
-  - Naikkan kontras `LightSecondary` (`Color.kt`) & simpan state alat Jelajah/dialog (`SavedStateHandle` / `rememberSaveable`).
-  - `SafeMediaPreviewBottomSheet`: `prepareAsync()`, `AudioFocus`, `OnErrorListener`, & jeda saat `ON_STOP`.
-  - `.heightIn(min = 48.dp)`, touch target widget, penggabungan fokus TalkBack, `tnum`, symlink + `BackHandler` di `InAppFolderPickerSheet`, sinkronisasi `localeFilters`, string hardcoded, audit font `Type.kt`, & `widget_loading_placeholder.xml`.
+- [x] **v0.9.13 — Navigasi, Kontras WCAG, Bahasa, State & Polish**
+  - Perapihan 4 navbar + badge Sampah, alur 2 tahap (*1. Pilih & Pindai → 2. Tinjau & Bersihkan*), pengelompokan alat Jelajah, & Kamus Bahasa Kanonik (`strings.xml`).
+  - Naikkan kontras `LightSecondary` (`Color.kt`) & `brand_secondary` (`colors.xml`) ke `#046C4E` serta simpan state dialog/menu/pilihan dengan `rememberSaveable`.
+  - `SafeMediaPreviewBottomSheet`: `prepareAsync()`, `AudioFocusRequest`, `OnErrorListener`, & jeda saat `ON_STOP`.
+  - `.heightIn(min = 48.dp)`, touch target widget, fokus TalkBack tab, `tnum` pada badge & subtitle hasil, serta filter symlink + `BackHandler` di `InAppFolderPickerSheet` & `WhitelistScreen`.
 
 - [ ] **v0.9.14 — Test Suite, Dead Code & Uji Perangkat Fisik

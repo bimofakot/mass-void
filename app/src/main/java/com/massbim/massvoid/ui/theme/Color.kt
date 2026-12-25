@@ -10,7 +10,7 @@ val LightOnPrimary = Color(0xFFFFFFFF)
 val LightPrimaryContainer = Color(0xFFE0E7FF)
 val LightOnPrimaryContainer = Color(0xFF0E1B66)
 
-val LightSecondary = Color(0xFF10B981)
+val LightSecondary = Color(0xFF046C4E)
 val LightOnSecondary = Color(0xFFFFFFFF)
 val LightSecondaryContainer = Color(0xFFD1FAE5)
 val LightOnSecondaryContainer = Color(0xFF044E36)

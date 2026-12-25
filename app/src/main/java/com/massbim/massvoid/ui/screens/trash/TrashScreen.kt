@@ -47,6 +47,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +92,12 @@ fun TrashScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
+    var selectedIds by rememberSaveable(
+        stateSaver = Saver(
+            save = { it.toLongArray() },
+            restore = { it.toSet() },
+        ),
+    ) { mutableStateOf(emptySet<Long>()) }
     var pendingPurgeDialog by remember { mutableStateOf<PendingPermanentPurgeConfirmation?>(null) }
 
     val validIds = remember(trashedItems) { trashedItems.map { it.id }.toSet() }

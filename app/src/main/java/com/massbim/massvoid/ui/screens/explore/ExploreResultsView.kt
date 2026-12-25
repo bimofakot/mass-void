@@ -69,6 +69,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,7 +148,7 @@ fun ExploreResultsView(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     var previewItem by remember { mutableStateOf<ScanFindingItem?>(null) }
-    var showSortMenu by remember { mutableStateOf(false) }
+    var showSortMenu by rememberSaveable { mutableStateOf(false) }
 
     val filteredItems = remember(state.result.items, state.filterSort) {
         ScanResultFilterSort.apply(state.result.items, state.filterSort)
@@ -258,7 +259,11 @@ fun ExploreResultsView(
                             state.result.volumeLabel,
                             state.result.items.size,
                         ),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MassVoidTextStyles.CapacityCaption.copy(
+                            fontFamily = MaterialTheme.typography.bodySmall.fontFamily,
+                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
+                            lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -313,6 +318,10 @@ fun ExploreResultsView(
                         }
                     }
                 }
+            }
+
+            if (!state.isMultiSelectMode) {
+                TwoStepFlowStrip(activeStep = 2)
             }
 
             // Search Bar Real-Time
