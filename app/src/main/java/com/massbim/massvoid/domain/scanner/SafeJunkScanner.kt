@@ -206,45 +206,15 @@ object SafeJunkScanner {
                 throttlePolicyProvider = throttlePolicyProvider,
                 nowMsProvider = nowMsProvider,
             )
-            ExploreToolCategory.ALL -> {
-                val safeAndReview = scanInternal(
-                    rootDirectory = rootDirectory,
-                    volumeLabel = volumeLabel,
-                    whitelistedPaths = whitelistedPaths,
-                    targetCategory = ExploreToolCategory.ALL,
-                    largeOldConfig = largeOldConfig,
-                    throttlePolicyProvider = throttlePolicyProvider,
-                    nowMsProvider = nowMsProvider,
-                )
-                val messenger = MessengerCleanerAnalyzer.analyze(
-                    rootDirectory = rootDirectory,
-                    volumeLabel = volumeLabel,
-                    whitelistedPaths = whitelistedPaths,
-                    throttlePolicyProvider = throttlePolicyProvider,
-                    nowMsProvider = nowMsProvider,
-                )
-                val mergedByPath = LinkedHashMap<String, ScanFindingItem>()
-                for (item in messenger.items) {
-                    mergedByPath[item.canonicalPath] = item
-                }
-                for (item in safeAndReview.items) {
-                    if (!mergedByPath.containsKey(item.canonicalPath)) {
-                        mergedByPath[item.canonicalPath] = item
-                    }
-                }
-                val combinedItems = mergedByPath.values.sortedWith(
-                    compareBy<ScanFindingItem> { it.zone.ordinal }.thenByDescending { it.diskBytes },
-                )
-                ExploreScanResult(
-                    toolCategory = ExploreToolCategory.ALL,
-                    volumeLabel = volumeLabel,
-                    items = combinedItems,
-                    scannedFilesCount = safeAndReview.scannedFilesCount,
-                    skippedProtectedCount = safeAndReview.skippedProtectedCount + messenger.skippedProtectedCount,
-                    durationMs = safeAndReview.durationMs + messenger.durationMs,
-                    completedAtEpochMs = messenger.completedAtEpochMs.coerceAtLeast(safeAndReview.completedAtEpochMs),
-                )
-            }
+            ExploreToolCategory.ALL -> scanInternal(
+                rootDirectory = rootDirectory,
+                volumeLabel = volumeLabel,
+                whitelistedPaths = whitelistedPaths,
+                targetCategory = ExploreToolCategory.ALL,
+                largeOldConfig = largeOldConfig,
+                throttlePolicyProvider = throttlePolicyProvider,
+                nowMsProvider = nowMsProvider,
+            )
             ExploreToolCategory.DUPLICATE_FILES,
             ExploreToolCategory.SIMILAR_BLURRY_PHOTOS,
             ExploreToolCategory.SMART_APK_MANAGER,
@@ -294,6 +264,11 @@ object SafeJunkScanner {
         val includeSafeJunk = targetCategory == ExploreToolCategory.SAFE_JUNK || targetCategory == ExploreToolCategory.ALL
         val includeLargeOld = targetCategory == ExploreToolCategory.LARGE_OLD_FILES || targetCategory == ExploreToolCategory.ALL
         val includeNomedia = targetCategory == ExploreToolCategory.NOMEDIA_AUDITOR || targetCategory == ExploreToolCategory.ALL
+        val messengerCollector = if (targetCategory == ExploreToolCategory.ALL) {
+            MessengerCleanerAnalyzer.createSinglePassCollector(rootDirectory)
+        } else {
+            null
+        }
 
         val stats = NonRecursiveFileWalker.traverseVolume(
             rootDirectory = rootDirectory,
@@ -337,6 +312,15 @@ object SafeJunkScanner {
                     val nameLower = name.lowercase(Locale.ROOT)
                     val extLower = MediaTypeClassifier.extractExtensionLower(name)
                     val lastModified = file.lastModified()
+                    if (messengerCollector != null) {
+                        val _ = messengerCollector.onFileVisited(
+                            file = file,
+                            canonicalPath = canonicalPath,
+                            parentDirCanonical = parentDirCanonical,
+                            measured = measured,
+                            lastModified = lastModified,
+                        )
+                    }
                     val relativePath = relativePathLowerRoot(canonicalPath, rootCanonical)
                     val isNomedia = nameLower == ".nomedia"
 
@@ -433,9 +417,25 @@ object SafeJunkScanner {
             findings.addAll(emptyFolderFindings)
         }
 
-        val sortedFindings = findings.sortedWith(
-            compareBy<ScanFindingItem> { it.zone.ordinal }.thenByDescending { it.diskBytes },
-        )
+        val sortedFindings = if (messengerCollector != null) {
+            val messengerFindings = messengerCollector.buildFindings()
+            val mergedByPath = LinkedHashMap<String, ScanFindingItem>(messengerFindings.size + findings.size)
+            for (item in messengerFindings) {
+                mergedByPath[item.canonicalPath] = item
+            }
+            for (item in findings) {
+                if (!mergedByPath.containsKey(item.canonicalPath)) {
+                    mergedByPath[item.canonicalPath] = item
+                }
+            }
+            mergedByPath.values.sortedWith(
+                compareBy<ScanFindingItem> { it.zone.ordinal }.thenByDescending { it.diskBytes },
+            )
+        } else {
+            findings.sortedWith(
+                compareBy<ScanFindingItem> { it.zone.ordinal }.thenByDescending { it.diskBytes },
+            )
+        }
 
         return ExploreScanResult(
             toolCategory = targetCategory,

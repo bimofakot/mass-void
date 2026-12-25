@@ -25,9 +25,20 @@ object NonRecursiveFileWalker {
     private val SECONDARY_EMULATED_PROFILE_REGEX = Regex("^/storage/emulated/(?!0(?:/|$))\\d+(?:/|$)")
     private val SECONDARY_USER_DATA_REGEX = Regex("^/data/user/(?!0(?:/|$))\\d+(?:/|$)")
 
+    private const val POSIX_BLOCK_SIZE_BYTES = 512L
+
     private data class WalkFrame(
         val directory: File,
         val depth: Int,
+        val canonicalPath: String,
+    )
+
+    private data class EntryStat(
+        val isSymlink: Boolean,
+        val isDirectory: Boolean,
+        val isFile: Boolean,
+        val logicalBytes: Long,
+        val allocatedBlockBytes: Long,
     )
 
     private class MutableFolderAccumulator(
@@ -59,15 +70,16 @@ object NonRecursiveFileWalker {
     ): SpaceAuditResult = withContext(Dispatchers.IO) {
         val startMs = nowMsProvider()
         val rootCanonical = WhitelistMatcher.toCanonicalPath(rootDirectory)
+        val rootStat = lstatEntry(rootDirectory)
 
-        if (!rootDirectory.exists() || !rootDirectory.isDirectory || !rootDirectory.canRead()) {
+        if (rootStat == null || !rootStat.isDirectory || rootStat.isSymlink) {
             return@withContext SpaceAuditResult(
                 volumeId = volumeId,
                 volumeLabel = volumeLabel,
                 totalFiles = 0,
                 totalDiskBytes = 0L,
                 totalLogicalBytes = 0L,
-                skippedProtectedCount = if (rootDirectory.exists()) 1 else 0,
+                skippedProtectedCount = if (rootStat != null) 1 else 0,
                 durationMs = (nowMsProvider() - startMs).coerceAtLeast(0L),
                 categories = emptyList(),
                 completedAtEpochMs = nowMsProvider(),
@@ -92,7 +104,7 @@ object NonRecursiveFileWalker {
 
         if (!WhitelistMatcher.isWhitelisted(rootCanonical, whitelistedPaths)) {
             visitedDirs.add(rootCanonical)
-            queue.addLast(WalkFrame(rootDirectory, depth = 0))
+            queue.addLast(WalkFrame(rootDirectory, depth = 0, canonicalPath = rootCanonical))
         } else {
             skippedProtectedCount++
         }
@@ -117,7 +129,8 @@ object NonRecursiveFileWalker {
             coroutineContext.ensureActive()
             val frame = queue.removeFirst()
             val dir = frame.directory
-            currentFolderDisplay = WhitelistMatcher.formatConcisePath(WhitelistMatcher.toCanonicalPath(dir))
+            val dirCanonical = frame.canonicalPath
+            currentFolderDisplay = WhitelistMatcher.formatConcisePath(dirCanonical)
 
             val children = runCatching { dir.listFiles() }.getOrNull()
             if (children == null) {
@@ -128,12 +141,17 @@ object NonRecursiveFileWalker {
             for (child in children) {
                 coroutineContext.ensureActive()
 
-                if (isSymbolicLink(child)) {
+                val entryStat = lstatEntry(child) ?: continue
+                if (entryStat.isSymlink) {
                     skippedProtectedCount++
                     continue
                 }
 
-                val childCanonical = WhitelistMatcher.toCanonicalPath(child)
+                val childCanonical = if (entryStat.isDirectory) {
+                    WhitelistMatcher.toCanonicalPath(child)
+                } else {
+                    composeChildCanonical(dirCanonical, child.name)
+                }
                 if (childCanonical.isEmpty()) continue
 
                 if (WhitelistMatcher.isWhitelisted(childCanonical, whitelistedPaths)) {
@@ -146,36 +164,33 @@ object NonRecursiveFileWalker {
                     continue
                 }
 
-                if (child.isDirectory) {
-                    if (!child.canRead()) {
-                        skippedProtectedCount++
-                        continue
-                    }
+                if (entryStat.isDirectory) {
                     if (frame.depth < MAX_DEPTH) {
                         if (visitedDirs.add(childCanonical)) {
-                            queue.addLast(WalkFrame(child, frame.depth + 1))
+                            queue.addLast(WalkFrame(child, frame.depth + 1, childCanonical))
                         } else {
                             skippedProtectedCount++
                         }
                     } else {
                         skippedProtectedCount++
                     }
-                } else if (child.isFile) {
+                } else if (entryStat.isFile) {
                     if (!visitedFiles.add(childCanonical)) {
                         continue
                     }
 
-                    val measured = DiskBlockStat.measureFile(child)
+                    val measuredAllocated = entryStat.allocatedBlockBytes
+                    val measuredLogical = entryStat.logicalBytes
                     totalFiles++
-                    totalDiskBytes += measured.allocatedBlockBytes
-                    totalLogicalBytes += measured.logicalBytes
+                    totalDiskBytes += measuredAllocated
+                    totalLogicalBytes += measuredLogical
                     batchFiles++
-                    batchBytes += measured.allocatedBlockBytes
+                    batchBytes += measuredAllocated
 
                     val category = classifyCategory(childCanonical, rootCanonical)
                     val accumulator = categoryAccumulators.getValue(category)
-                    accumulator.totalDiskBytes += measured.allocatedBlockBytes
-                    accumulator.totalLogicalBytes += measured.logicalBytes
+                    accumulator.totalDiskBytes += measuredAllocated
+                    accumulator.totalLogicalBytes += measuredLogical
                     accumulator.fileCount++
 
                     val folderGroup = resolveTopFolderBucket(
@@ -186,15 +201,15 @@ object NonRecursiveFileWalker {
                     if (folderGroup != null) {
                         val existing = accumulator.folders[folderGroup.first]
                         if (existing != null) {
-                            existing.diskBytes += measured.allocatedBlockBytes
-                            existing.logicalBytes += measured.logicalBytes
+                            existing.diskBytes += measuredAllocated
+                            existing.logicalBytes += measuredLogical
                             existing.fileCount++
                         } else {
                             accumulator.folders[folderGroup.first] = MutableFolderAccumulator(
                                 canonicalPath = folderGroup.first,
                                 displayName = folderGroup.second,
-                                diskBytes = measured.allocatedBlockBytes,
-                                logicalBytes = measured.logicalBytes,
+                                diskBytes = measuredAllocated,
+                                logicalBytes = measuredLogical,
                                 fileCount = 1,
                             )
                         }
@@ -213,7 +228,7 @@ object NonRecursiveFileWalker {
                             totalElapsedMs = (nowMs - startMs).coerceAtLeast(0L),
                         )
 
-                        if (nowMs - lastEmitMs >= PROGRESS_EMIT_INTERVAL_MS || batchFiles >= ThermalThrottleMonitor.DEFAULT_BATCH_SIZE) {
+                        if (nowMs - lastEmitMs >= PROGRESS_EMIT_INTERVAL_MS || totalFiles == batchFiles) {
                             onProgress(
                                 ScanProgressState(
                                     phase = ScanPhase.SCANNING,
@@ -323,12 +338,13 @@ object NonRecursiveFileWalker {
     ): TraversalStats = withContext(Dispatchers.IO) {
         val startMs = nowMsProvider()
         val rootCanonical = WhitelistMatcher.toCanonicalPath(rootDirectory)
+        val rootStat = lstatEntry(rootDirectory)
 
-        if (!rootDirectory.exists() || !rootDirectory.isDirectory || !rootDirectory.canRead()) {
+        if (rootStat == null || !rootStat.isDirectory) {
             val endMs = nowMsProvider()
             return@withContext TraversalStats(
                 scannedFilesCount = 0,
-                skippedProtectedCount = if (rootDirectory.exists()) 1 else 0,
+                skippedProtectedCount = if (rootStat != null) 1 else 0,
                 durationMs = (endMs - startMs).coerceAtLeast(0L),
                 completedAtEpochMs = endMs,
             )
@@ -341,10 +357,10 @@ object NonRecursiveFileWalker {
 
         if (!WhitelistMatcher.isWhitelisted(rootCanonical, whitelistedPaths) &&
             !isTrashVaultDirectory(rootCanonical) &&
-            !isSymbolicLink(rootDirectory)
+            !rootStat.isSymlink
         ) {
             if (visitedDirs.add(rootCanonical)) {
-                queue.addLast(WalkFrame(rootDirectory, depth = 0))
+                queue.addLast(WalkFrame(rootDirectory, depth = 0, canonicalPath = rootCanonical))
                 visitor.onDirectoryEntered(
                     directory = rootDirectory,
                     canonicalPath = rootCanonical,
@@ -360,7 +376,7 @@ object NonRecursiveFileWalker {
             coroutineContext.ensureActive()
             val frame = queue.removeFirst()
             val dir = frame.directory
-            val dirCanonical = WhitelistMatcher.toCanonicalPath(dir)
+            val dirCanonical = frame.canonicalPath
 
             val children = runCatching { dir.listFiles() }.getOrNull()
             if (children == null) {
@@ -372,13 +388,18 @@ object NonRecursiveFileWalker {
             for (child in children) {
                 coroutineContext.ensureActive()
 
-                if (isSymbolicLink(child)) {
+                val entryStat = lstatEntry(child) ?: continue
+                if (entryStat.isSymlink) {
                     skippedProtectedCount++
                     visitor.onDirectoryHasProtectedChild(dirCanonical)
                     continue
                 }
 
-                val childCanonical = WhitelistMatcher.toCanonicalPath(child)
+                val childCanonical = if (entryStat.isDirectory) {
+                    WhitelistMatcher.toCanonicalPath(child)
+                } else {
+                    composeChildCanonical(dirCanonical, child.name)
+                }
                 if (childCanonical.isEmpty()) continue
 
                 if (WhitelistMatcher.isWhitelisted(childCanonical, whitelistedPaths) ||
@@ -390,15 +411,10 @@ object NonRecursiveFileWalker {
                     continue
                 }
 
-                if (child.isDirectory) {
-                    if (!child.canRead()) {
-                        skippedProtectedCount++
-                        visitor.onDirectoryHasProtectedChild(dirCanonical)
-                        continue
-                    }
+                if (entryStat.isDirectory) {
                     if (frame.depth < MAX_DEPTH) {
                         if (visitedDirs.add(childCanonical)) {
-                            queue.addLast(WalkFrame(child, frame.depth + 1))
+                            queue.addLast(WalkFrame(child, frame.depth + 1, childCanonical))
                             visitor.onDirectoryEntered(
                                 directory = child,
                                 canonicalPath = childCanonical,
@@ -413,12 +429,16 @@ object NonRecursiveFileWalker {
                         skippedProtectedCount++
                         visitor.onDirectoryHasProtectedChild(dirCanonical)
                     }
-                } else if (child.isFile) {
+                } else if (entryStat.isFile) {
                     if (!visitedFiles.add(childCanonical)) {
                         continue
                     }
 
-                    val measured = DiskBlockStat.measureFile(child)
+                    val measured = com.massbim.massvoid.core.util.DiskBlockMeasurement(
+                        logicalBytes = entryStat.logicalBytes,
+                        allocatedBlockBytes = entryStat.allocatedBlockBytes,
+                        fileCount = 1,
+                    )
                     totalFiles++
                     batchFiles++
 
@@ -447,6 +467,58 @@ object NonRecursiveFileWalker {
             durationMs = (endMs - startMs).coerceAtLeast(0L),
             completedAtEpochMs = endMs,
         )
+    }
+
+    private fun lstatEntry(file: File): EntryStat? {
+        val osStat = runCatching {
+            val lstat = Os.lstat(file.absolutePath)
+            val isSymlink = OsConstants.S_ISLNK(lstat.st_mode)
+            val isDir = OsConstants.S_ISDIR(lstat.st_mode)
+            val isReg = OsConstants.S_ISREG(lstat.st_mode)
+            EntryStat(
+                isSymlink = isSymlink,
+                isDirectory = isDir,
+                isFile = isReg,
+                logicalBytes = if (isReg) lstat.st_size.coerceAtLeast(0L) else 0L,
+                allocatedBlockBytes = if (isReg) (lstat.st_blocks * POSIX_BLOCK_SIZE_BYTES).coerceAtLeast(0L) else 0L,
+            )
+        }.getOrNull()
+        if (osStat != null) {
+            return osStat
+        }
+
+        val isSymlinkFallback = runCatching {
+            java.nio.file.Files.isSymbolicLink(file.toPath())
+        }.getOrDefault(false)
+        if (isSymlinkFallback) {
+            return EntryStat(
+                isSymlink = true,
+                isDirectory = false,
+                isFile = false,
+                logicalBytes = 0L,
+                allocatedBlockBytes = 0L,
+            )
+        }
+        if (!file.exists()) return null
+        val isDir = file.isDirectory
+        val isReg = !isDir && file.isFile
+        val measured = if (isReg) DiskBlockStat.measureFile(file) else null
+        return EntryStat(
+            isSymlink = false,
+            isDirectory = isDir,
+            isFile = isReg,
+            logicalBytes = measured?.logicalBytes ?: 0L,
+            allocatedBlockBytes = measured?.allocatedBlockBytes ?: 0L,
+        )
+    }
+
+    private fun composeChildCanonical(dirCanonical: String, childName: String): String {
+        if (dirCanonical.isEmpty() || childName.isEmpty()) return ""
+        return if (dirCanonical == "/") {
+            WhitelistMatcher.normalizePath("/$childName")
+        } else {
+            WhitelistMatcher.normalizePath("$dirCanonical/$childName")
+        }
     }
 
     internal fun isSymbolicLink(file: File): Boolean {
