@@ -2,6 +2,22 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.13] - 2026-12-25
+
+### Changed & Polished
+- **Kontras WCAG AA Tema Terang (`Color.kt`, `colors.xml`):**
+  - Menaikkan kontras `LightSecondary` dan `brand_secondary` dari `#10B981` menjadi `#046C4E` agar teks, badge, dan ikon sekunder di tema terang memenuhi standar WCAG AA (≥ 5,2:1 di atas `LightSurfaceContainer` dan ≥ 6,4:1 dengan teks putih).
+- **Navigasi 4 Tab, Badge Sampah, & Alur 2 Tahap (`MassVoidNavigation.kt`, `ExploreScreen.kt`, `ExploreResultsView.kt`):**
+  - Memendekkan label tab `nav_explore` menjadi **Jelajah**, menyetel warna ikon/teks tak terpilih secara konsisten pada `NavigationBar` dan `NavigationRail` (`sw >= 600dp`), menghapus duplikasi `contentDescription` pada ikon tab, serta menambahkan badge jumlah item **Sampah** (`99+` dengan `tnum` dan deskripsi TalkBack).
+  - Mengelompokkan 13 alat Jelajah ke dalam 3 grup semantik (*Pembersihan Cepat*, *Media & Berkas*, *Aplikasi & Residu*), menonjolkan kartu pindai gabungan cepat di bagian atas, menghapus pengulangan badge `"Aktif"` pada setiap kartu, dan menambahkan indikator visual alur 2 tahap (**1. Pilih & Pindai → 2. Tinjau & Bersihkan**) tanpa mengubah struktur route maupun layout adaptif 2 kolom.
+- **Ketahanan State, Keamanan Pratinjau Audio, & Pemilih Folder (`HomeScreen.kt`, `TrashScreen.kt`, `CleanupConfirmDialog.kt`, `ExploreResultsView.kt`, `AppControlView.kt`, `SwipeDeclutterView.kt`, `CacheCleanerView.kt`, `WhitelistScreen.kt`, `SafeMediaPreviewBottomSheet.kt`, `InAppFolderPickerSheet.kt`):**
+  - Mengonversi state UI/dialog sementara (`showTechDetail`, `showTechInfo`, `selectedIds` Sampah dengan `Saver`, `selectedMode`, `showSortMenu` pada layar hasil/alat, serta `showInternalFolderPicker`) ke `rememberSaveable` dan menambahkan `BackHandler` di `WhitelistScreen` serta navigasi naik folder di `InAppFolderPickerSheet`.
+  - Memperbarui `VoiceNoteAudioPreviewCard` di `SafeMediaPreviewBottomSheet` agar memakai `prepareAsync()`, `AudioFocusRequest`, `OnErrorListener`, jeda otomatis saat `Lifecycle.Event.ON_STOP`, serta penjagaan `disposed`.
+  - Menyaring *symbolic link* (`Files.isSymbolicLink`) saat menelusuri subfolder di `InAppFolderPickerSheet`.
+- **Target Sentuh, Font Scaling, Widget, & Kamus Bahasa Kanonik (`ModulePreviewBottomSheet.kt`, `HomeAuditComponents.kt`, `AppUpdateDialog.kt`, `MassVoidStorageWidget.kt`, `strings.xml`):**
+  - Mengganti `.height(48.dp)` tetap menjadi `.heightIn(min = 48.dp)` agar aman saat skala font sistem diperbesar, serta membungkus tombol muat ulang widget dalam area sentuh `48.dp` dan memperbesar tinggi tombol aksi cepat pada mode diperluas.
+  - Menyelaraskan istilah Bahasa Indonesia di `strings.xml` (`Geser & Pilah Foto`, `Kompres Foto`, `APK Tunggal`/`APK Terpisah`, `Akses Penggunaan`, `Pemindai Sisa Aplikasi`, `Pembersih Cache Aplikasi`, `Setelan Terbatas`, `Mode Perlindungan Lanjutan`, `Warna Dinamis`), menyeragamkan sapaan menjadi `kamu`, dan menambahkan string baru untuk badge Sampah serta alur 2 tahap Jelajah.
+
 ## [0.9.12] - 2026-12-25
 
 ### Changed & Fixed
