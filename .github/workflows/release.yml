@@ -83,7 +83,7 @@ jobs:
         run: |
           set -o pipefail
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/release-logs/unit-tests.log"
+          ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee "$RUNNER_TEMP/release-logs/unit-tests.log"
 
       - name: Build Signed Release APK & Artifacts
         id: build_release
@@ -103,7 +103,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_FILE"
           chmod 600 "$KEYSTORE_FILE"
 
-          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/release-logs/assemble-release.log"
+          KEYSTORE_PATH="$KEYSTORE_FILE" ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/release-logs/assemble-release.log"
 
           APK_SOURCE=$(find app/build/outputs/apk/release -maxdepth 2 -name "*.apk" | head -n 1)
           if [ -z "$APK_SOURCE" ]; then
