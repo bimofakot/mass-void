@@ -16,10 +16,10 @@ object WhitelistMatcher {
         if (trimmed.isEmpty()) return ""
 
         val unified = trimmed
-            .replace('\\', File.separatorChar)
-            .replace(Regex("${Regex.escape(File.separator)}+"), File.separator)
+            .replace('\\', '/')
+            .replace(Regex("/+"), "/")
 
-        return if (unified.length > 1 && unified.endsWith(File.separatorChar)) {
+        return if (unified.length > 1 && unified.endsWith('/')) {
             unified.dropLast(1)
         } else {
             unified
@@ -33,7 +33,7 @@ object WhitelistMatcher {
 
     /**
      * Memeriksa apakah [candidateCanonicalPath] merupakan folder yang dilindungi atau subfolder di dalamnya.
-     * Menggunakan batas pemisah folder (`File.separator`) agar path bernama mirip seperti
+     * Menggunakan batas pemisah folder kanonis (`/`) agar path bernama mirip seperti
      * `/storage/emulated/0/FotoLama` tidak keliru dianggap cocok dengan `/storage/emulated/0/Foto`.
      */
     fun isWhitelisted(
@@ -49,8 +49,8 @@ object WhitelistMatcher {
             val normalizedWhitelisted = normalizePath(rawWhitelisted)
             if (normalizedWhitelisted.isEmpty()) continue
 
-            if (normalizedWhitelisted == File.separator) {
-                if (normalizedCandidate.startsWith(File.separator)) {
+            if (normalizedWhitelisted == "/") {
+                if (normalizedCandidate.startsWith("/")) {
                     return true
                 }
                 continue
@@ -62,7 +62,7 @@ object WhitelistMatcher {
 
             val prefixWithBoundary = StringBuilder(normalizedWhitelisted.length + 1)
                 .append(normalizedWhitelisted)
-                .append(File.separatorChar)
+                .append('/')
                 .toString()
 
             if (normalizedCandidate.startsWith(prefixWithBoundary)) {
@@ -75,9 +75,9 @@ object WhitelistMatcher {
     fun extractFolderDisplayName(canonicalPath: String): String {
         val normalized = normalizePath(canonicalPath)
         if (normalized.isEmpty()) return ""
-        if (normalized == File.separator) return File.separator
+        if (normalized == "/") return "/"
         if (normalized == PRIMARY_EMULATED_PREFIX) return "Penyimpanan Internal"
-        val lastSeparatorIndex = normalized.lastIndexOf(File.separatorChar)
+        val lastSeparatorIndex = normalized.lastIndexOf('/')
         return if (lastSeparatorIndex >= 0 && lastSeparatorIndex < normalized.length - 1) {
             normalized.substring(lastSeparatorIndex + 1)
         } else {
@@ -89,7 +89,7 @@ object WhitelistMatcher {
         val normalized = normalizePath(canonicalPath)
         return when {
             normalized == PRIMARY_EMULATED_PREFIX -> "Penyimpanan Internal"
-            normalized.startsWith("$PRIMARY_EMULATED_PREFIX${File.separatorChar}") -> {
+            normalized.startsWith("$PRIMARY_EMULATED_PREFIX/") -> {
                 "Penyimpanan Internal" + normalized.removePrefix(PRIMARY_EMULATED_PREFIX)
             }
             else -> normalized
