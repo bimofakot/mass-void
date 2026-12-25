@@ -247,7 +247,7 @@ class HybridTrashEngineTest {
         val _ = database.voidTrashDao().upsert(
             VoidTrashEntity(
                 uuidName = "uuid-unavailable",
-                originalPath = "${volumeRoot.absolutePath}/DCIM/temp1.jpg",
+                originalPath = "${WhitelistMatcher.toCanonicalPath(volumeRoot)}/DCIM/temp1.jpg",
                 trashPath = unavailableUri.toString(),
                 fileSize = 1000L,
                 diskBlocksBytes = 4096L,
@@ -261,7 +261,7 @@ class HybridTrashEngineTest {
         val _ = database.voidTrashDao().upsert(
             VoidTrashEntity(
                 uuidName = "uuid-missing",
-                originalPath = "${volumeRoot.absolutePath}/DCIM/temp2.jpg",
+                originalPath = "${WhitelistMatcher.toCanonicalPath(volumeRoot)}/DCIM/temp2.jpg",
                 trashPath = missingUri.toString(),
                 fileSize = 1000L,
                 diskBlocksBytes = 4096L,
@@ -310,7 +310,7 @@ class HybridTrashEngineTest {
         val deletedId = database.voidTrashDao().upsert(
             VoidTrashEntity(
                 uuidName = "uuid-del-201",
-                originalPath = "${volumeRoot.absolutePath}/DCIM/a.jpg",
+                originalPath = "${WhitelistMatcher.toCanonicalPath(volumeRoot)}/DCIM/a.jpg",
                 trashPath = deletedUri.toString(),
                 fileSize = 2000L,
                 diskBlocksBytes = 4096L,
@@ -324,7 +324,7 @@ class HybridTrashEngineTest {
         val unavailableId = database.voidTrashDao().upsert(
             VoidTrashEntity(
                 uuidName = "uuid-unavail-202",
-                originalPath = "${volumeRoot.absolutePath}/DCIM/b.jpg",
+                originalPath = "${WhitelistMatcher.toCanonicalPath(volumeRoot)}/DCIM/b.jpg",
                 trashPath = unavailableUri.toString(),
                 fileSize = 2000L,
                 diskBlocksBytes = 4096L,
