@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -502,7 +503,7 @@ private fun StorageCapacityDashboardCard(
     sourceTechDetail: String,
 ) {
     val reduceMotion = LocalReduceMotion.current
-    var showTechDetail by remember { mutableStateOf(false) }
+    var showTechDetail by rememberSaveable { mutableStateOf(false) }
     val animatedFractionState = animateFloatAsState(
         targetValue = usedFraction,
         animationSpec = if (reduceMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -724,7 +725,7 @@ private fun AppStorageUsageCard(
 ) {
     val reduceMotion = LocalReduceMotion.current
     var showDetails by remember(startExpanded) { mutableStateOf(startExpanded) }
-    var showTechInfo by remember { mutableStateOf(false) }
+    var showTechInfo by rememberSaveable { mutableStateOf(false) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),

@@ -185,18 +185,24 @@ class MassVoidStorageWidget : GlanceAppWidget() {
 
                 Box(
                     modifier = GlanceModifier
-                        .size(32.dp)
-                        .background(WidgetColors.CardSurface)
-                        .cornerRadius(10.dp)
+                        .size(48.dp)
                         .clickable(actionRunCallback<RefreshStorageWidgetAction>()),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        provider = ImageProvider(R.drawable.ic_widget_refresh),
-                        contentDescription = context.getString(R.string.widget_refresh_desc),
-                        colorFilter = ColorFilter.tint(WidgetColors.OnSurface),
-                        modifier = GlanceModifier.size(16.dp),
-                    )
+                    Box(
+                        modifier = GlanceModifier
+                            .size(32.dp)
+                            .background(WidgetColors.CardSurface)
+                            .cornerRadius(10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_widget_refresh),
+                            contentDescription = context.getString(R.string.widget_refresh_desc),
+                            colorFilter = ColorFilter.tint(WidgetColors.OnSurface),
+                            modifier = GlanceModifier.size(16.dp),
+                        )
+                    }
                 }
             }
 
@@ -263,6 +269,7 @@ class MassVoidStorageWidget : GlanceAppWidget() {
             Spacer(modifier = GlanceModifier.defaultWeight())
 
             // Aksi cepat bawah
+            val actionHeight = if (showExtendedDetails) 48.dp else 40.dp
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -270,9 +277,9 @@ class MassVoidStorageWidget : GlanceAppWidget() {
                 Box(
                     modifier = GlanceModifier
                         .defaultWeight()
-                        .height(34.dp)
+                        .height(actionHeight)
                         .background(WidgetColors.Primary)
-                        .cornerRadius(10.dp)
+                        .cornerRadius(12.dp)
                         .clickable(actionStartActivity(auditIntent)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -292,9 +299,9 @@ class MassVoidStorageWidget : GlanceAppWidget() {
                     Box(
                         modifier = GlanceModifier
                             .defaultWeight()
-                            .height(34.dp)
+                            .height(actionHeight)
                             .background(WidgetColors.SecondaryContainer)
-                            .cornerRadius(10.dp)
+                            .cornerRadius(12.dp)
                             .clickable(actionStartActivity(cacheIntent)),
                         contentAlignment = Alignment.Center,
                     ) {
