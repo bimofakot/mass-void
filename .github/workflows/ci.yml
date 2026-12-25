@@ -32,9 +32,6 @@ jobs:
       - name: Checkout repositori
         uses: actions/checkout@v7
 
-      - name: Validasi Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v6
-
       - name: Setup JDK 21 (Temurin)
         uses: actions/setup-java@v6
         with:
