@@ -2,6 +2,26 @@
 
 Semua perubahan penting pada **Mass Void** dicatat dalam berkas ini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.9.12] - 2026-12-25
+
+### Changed & Fixed
+- **Performa Walker, Pemindaian Tunggal Mode `ALL`, Batch Room, ETA Jujur, SAF, & CorpseFinder (`NonRecursiveFileWalker.kt`, `DiskBlockStat.kt`, `SafeJunkScanner.kt`, `MessengerCleanerAnalyzer.kt`, `FileHashCacheDao.kt`, `ProgressiveFileHasher.kt`, `ScanProgressState.kt`, `SpaceScanCoordinator.kt`, `SafUriResolver.kt`, `StorageVolumeDetector.kt`, `MainViewModel.kt`, `CorpseFinderAnalyzer.kt`):**
+  - Mengurangi syscall berlebih pada `NonRecursiveFileWalker` dan `DiskBlockStat` dengan satu panggilan `Os.lstat`/`Os.stat` terpadu, cache `canonicalPath` di `WalkFrame`, komposisi path anak tanpa `canonicalPath` ulang untuk file reguler non-symlink, serta menghapus `canRead()` redundan.
+  - Menghilangkan pemindaian ganda pada mode `ALL` melalui `MessengerCleanerAnalyzer.SinglePassCollector` dalam satu lintasan `traverseVolume`.
+  - Menambahkan operasi batch (`upsertAll`, `getAllCanonicalPaths`, `deleteByPaths`) di `FileHashCacheDao` tanpa mengubah skema Room dan memigrasikan `ProgressiveFileHasher` ke *batch upsert*.
+  - Memperketat `EmaEtaCalculator` agar tidak menampilkan estimasi palsu di awal, saat kecepatan tidak stabil, saat melewati batas ukuran estimasi, atau saat memindai subfolder SAF (`overrideRoot != null`).
+  - Memusatkan persistensi izin SAF di `SafUriResolver` (`takePersistablePermission` & `hasPersistedPermissionForVolume`) dan memakainya di `StorageVolumeDetector` serta `MainViewModel`.
+  - Memperketat `CorpseFinderAnalyzer`: menghentikan pemindaian secara jujur saat kueri paket dibatasi OEM (`isQueryRestricted`), memperluas daftar pengecualian folder standar/OEM, mewajibkan format nama paket di `Android/media|data|obb`, dan melewati folder kosong 0 byte.
+- **AppControl, CacheStatsReader, & ApkExtractor (`AppControlAnalyzer.kt`, `CacheStatsReader.kt`, `ApkExtractor.kt`):**
+  - Menggunakan `appInfo.storageUuid` secara tepat pada `StorageStatsManager.queryStatsForPackage` dan membatasi konkurensi IPC dengan `Semaphore(3)` agar terhindar dari throttle/ANR sistem.
+  - Menentukan ekstensi `.apks` hanya jika > 1 APK (base + minimal 1 split APK unik yang benar-benar terbaca & berukuran > 0 byte); bila hanya 1 base APK terbaca, tetap memakai `.apk` dan MIME APK tunggal.
+- **SimilarPhotoFinder, SwipeDeclutterScanner, & `Dispatchers.IO` (`SimilarPhotoFinder.kt`, `SwipeDeclutterScanner.kt`, `BugReportViewModel.kt`, `MassVoidApp.kt`):**
+  - Menyimpan skor *sharpness* dalam cache memori terbatas di `SimilarPhotoFinder`, melakukan *batch upsert*, menambahkan `ensureActive()` pada loop pengelompokan berat, serta memangkas entri `file_hash_cache` di bawah root pindai yang filenya sudah hilang.
+  - Menyaring, mengurutkan, dan memotong kandidat hingga `MAX_DECK_ITEMS` sebelum memproses decode dimensi bitmap di `SwipeDeclutterScanner`.
+  - Memindahkan sinkronisasi dynamic shortcut saat *cold start* (`MassVoidApp.onCreate`) dan kueri `resolveDisplayName` (`BugReportViewModel`) ke `Dispatchers.IO`.
+- **Kompatibilitas Unit Test Windows (`WhitelistMatcher.kt`):**
+  - Mengganti seluruh penggunaan `File.separator` dan `File.separatorChar` menjadi `"/"` dan `'/'` agar normalisasi dan pencocokan path selalu konsisten lintas Linux maupun Windows.
+
 ## [0.9.11] - 2026-12-24
 
 ### Changed & Fixed
