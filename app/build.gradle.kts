@@ -1,3 +1,26 @@
+import java.io.StringReader
+import java.util.Properties
+
+val versionPropsText = providers
+  .fileContents(rootProject.layout.projectDirectory.file("version.properties"))
+  .asText
+  .get()
+val versionProps = Properties().apply { load(StringReader(versionPropsText)) }
+
+val appVersionMajor = versionProps.getProperty("VERSION_MAJOR")?.trim()?.toInt()
+  ?: error("VERSION_MAJOR tidak ditemukan di version.properties")
+val appVersionMinor = versionProps.getProperty("VERSION_MINOR")?.trim()?.toInt()
+  ?: error("VERSION_MINOR tidak ditemukan di version.properties")
+val appVersionPatch = versionProps.getProperty("VERSION_PATCH")?.trim()?.toInt()
+  ?: error("VERSION_PATCH tidak ditemukan di version.properties")
+val appVersionBuild = versionProps.getProperty("VERSION_BUILD")?.trim()?.toInt() ?: 0
+
+val computedVersionCode =
+  (appVersionMajor * 1_000_000) +
+    (appVersionMinor * 10_000) +
+    (appVersionPatch * 100) +
+    appVersionBuild
+val computedVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -18,8 +41,8 @@ android {
     applicationId = "com.massbim.massvoid"
     minSdk = 26
     targetSdk = 37
-    versionCode = 913
-    versionName = "0.9.13"
+    versionCode = computedVersionCode
+    versionName = computedVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -30,11 +53,22 @@ android {
 
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
+      val keystorePath =
+        System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+          ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
-      storePassword = System.getenv("KEYSTORE_PASSWORD") ?: System.getenv("STORE_PASSWORD")
-      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      storePassword =
+        System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("STORE_PASSWORD")
+      keyAlias =
+        System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
+          ?: "upload"
+      keyPassword =
+        System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+          ?: System.getenv("KEY_PASSWORD")
     }
   }
 
